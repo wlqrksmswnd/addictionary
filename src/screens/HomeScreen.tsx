@@ -1,0 +1,325 @@
+import { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { getHomeSummary } from '../api/home';
+import { ScoreSparkline } from '../components/ScoreSparkline';
+import { Button3D } from '../components/ui/Button3D';
+import { Card } from '../components/ui/Card';
+import { Icon } from '../components/ui/Icon';
+import { ListenControls } from '../components/ui/ListenControls';
+import { ProgressBar } from '../components/ui/ProgressBar';
+import { StatPill } from '../components/ui/StatPill';
+import { colors, DEPTH, font, radius, scoreColors, spacing, weight } from '../constants/theme';
+import type { RootStackParamList } from '../navigation/types';
+import type { HomeSummary, SoundPairId, WeakSound } from '../types/api';
+
+type LoadState =
+  | { status: 'loading' }
+  | { status: 'error'; message: string }
+  | { status: 'ready'; data: HomeSummary };
+
+export function HomeScreen() {
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const insets = useSafeAreaInsets();
+  const [state, setState] = useState<LoadState>({ status: 'loading' });
+  const [refreshing, setRefreshing] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      const data = await getHomeSummary();
+      setState({ status: 'ready', data });
+    } catch (e) {
+      setState({ status: 'error', message: e instanceof Error ? e.message : '알 수 없는 오류가 발생했어요.' });
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await load();
+    setRefreshing(false);
+  };
+
+  const retry = () => {
+    setState({ status: 'loading' });
+    load();
+  };
+
+  const goPractice = (text: string, sentenceId: string) => navigation.navigate('Practice', { text, sentenceId });
+  // popTo: 이미 있는 탭 화면에서 탭만 바꿈 (React Navigation 7의 navigate는 같은 화면을 새로 쌓을 수 있음)
+  const goGame = (pair?: SoundPairId) => navigation.popTo('MainTabs', { screen: 'Game', params: { pair } });
+  const goLibrary = () => navigation.popTo('MainTabs', { screen: 'Library' });
+
+  const data = state.status === 'ready' ? state.data : null;
+
+  return (
+    <View style={styles.screen}>
+      {/* 상단 상태줄 */}
+      <View style={[styles.topBar, { paddingTop: insets.top + spacing.sm }]}>
+        <Text style={styles.brand}>addictionary</Text>
+        {data && (
+          <View style={styles.stats}>
+            <StatPill
+              icon={<Icon name="flame" size={22} color={data.streakDays > 0 ? colors.yellow : colors.disabledDark} />}
+              value={String(data.streakDays)}
+              color={data.streakDays > 0 ? colors.yellowDark : colors.disabledText}
+              accessibilityLabel={`${data.streakDays}일 연속 연습`}
+            />
+            <StatPill
+              icon={<Icon name="target" size={22} color={colors.sky} />}
+              value={`${data.dailyGoal.done}/${data.dailyGoal.target}`}
+              color={colors.skyDark}
+              accessibilityLabel={`오늘 목표 ${data.dailyGoal.target}문장 중 ${data.dailyGoal.done}문장 완료`}
+            />
+          </View>
+        )}
+      </View>
+
+      <ScrollView
+        contentContainerStyle={styles.content}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+      >
+        {state.status === 'loading' && (
+          <View style={styles.center}>
+            <ActivityIndicator color={colors.primary} size="large" />
+            <Text style={styles.muted}>오늘의 연습을 준비하고 있어요…</Text>
+          </View>
+        )}
+
+        {state.status === 'error' && (
+          <Card style={styles.center}>
+            <Text style={styles.cardTitle}>불러오지 못했어요</Text>
+            <Text style={styles.muted}>{state.message}</Text>
+            <Button3D title="다시 시도" variant="secondary" onPress={retry} style={styles.retryBtn} />
+          </Card>
+        )}
+
+        {data && <HomeContent data={data} onPractice={goPractice} onGame={goGame} onLibrary={goLibrary} />}
+      </ScrollView>
+    </View>
+  );
+}
+
+type ContentProps = {
+  data: HomeSummary;
+  onPractice: (text: string, sentenceId: string) => void;
+  onGame: (pair?: SoundPairId) => void;
+  onLibrary: () => void;
+};
+
+function HomeContent({ data, onPractice, onGame, onLibrary }: ContentProps) {
+  const { recommended, weakSounds, recentScores, dailyGoal } = data;
+  const goalLeft = Math.max(dailyGoal.target - dailyGoal.done, 0);
+
+  return (
+    <>
+      <Text style={styles.greeting}>
+        {goalLeft > 0 ? `오늘 목표까지 ${goalLeft}문장 남았어요!` : '오늘 목표 달성! 한 문장 더 해볼까요?'}
+      </Text>
+
+      {/* 오늘의 추천 문장 — 히어로 카드 */}
+      {recommended && (
+        <View style={styles.hero}>
+          <View style={styles.heroTag}>
+            <Icon name="sparkle" size={14} color={colors.yellow} />
+            <Text style={styles.heroTagText}>오늘의 추천 · {recommended.reason}</Text>
+          </View>
+          <Text style={styles.heroSentence}>{recommended.text}</Text>
+          <View style={styles.heroListen}>
+            <ListenControls text={recommended.text} onColor size={40} />
+          </View>
+          <Button3D
+            title="연습 시작"
+            variant="white"
+            size="lg"
+            icon={<Icon name="mic" size={20} color={colors.primary} />}
+            onPress={() => onPractice(recommended.text, recommended.id)}
+            accessibilityLabel={`추천 문장 연습 시작: ${recommended.text}`}
+          />
+        </View>
+      )}
+
+      {/* 내 취약 소리 — 세트 카드 목록 */}
+      <SectionTitle title="내가 약한 소리" hint={weakSounds.length > 0 ? '눌러서 게임으로 연습' : undefined} />
+      {weakSounds.length === 0 ? (
+        <Card>
+          <Text style={styles.muted}>몇 문장만 연습하면 약한 소리를 찾아드릴게요.</Text>
+        </Card>
+      ) : (
+        <View style={styles.list}>
+          {weakSounds.slice(0, 3).map((s, i) => (
+            <WeakSoundCard key={s.id} sound={s} rank={i + 1} onPress={() => onGame(s.id)} />
+          ))}
+        </View>
+      )}
+
+      {/* 최근 점수 */}
+      <SectionTitle title="최근 점수" />
+      <Card>
+        {recentScores.length === 0 ? (
+          <View style={styles.center}>
+            <Text style={styles.cardTitle}>아직 기록이 없어요</Text>
+            <Text style={styles.muted}>첫 문장을 연습해보세요.</Text>
+          </View>
+        ) : (
+          <>
+            <RecentScoreHeader scores={recentScores.map((p) => p.score)} />
+            <ScoreSparkline points={recentScores} />
+          </>
+        )}
+      </Card>
+
+      {/* 빠른 시작 */}
+      <SectionTitle title="빠른 시작" />
+      <View style={styles.quickRow}>
+        <Button3D
+          style={styles.flex1}
+          size="lg"
+          title="문장 연습"
+          subtitle="내 문장으로"
+          icon={<Icon name="mic" size={22} color={colors.textOnColor} />}
+          onPress={onLibrary}
+        />
+        <Button3D
+          style={styles.flex1}
+          size="lg"
+          variant="sky"
+          title="게임 하기"
+          subtitle="ship / sheep"
+          icon={<Icon name="headphones" size={22} color={colors.textOnColor} />}
+          onPress={() => onGame(weakSounds[0]?.id)}
+        />
+      </View>
+    </>
+  );
+}
+
+function SectionTitle({ title, hint }: { title: string; hint?: string }) {
+  return (
+    <View style={styles.sectionRow}>
+      <Text style={styles.sectionTitle}>{title}</Text>
+      {hint ? <Text style={styles.sectionHint}>{hint}</Text> : null}
+    </View>
+  );
+}
+
+function WeakSoundCard({ sound, rank, onPress }: { sound: WeakSound; rank: number; onPress: () => void }) {
+  const c = scoreColors(sound.score);
+  return (
+    <Card onPress={onPress} style={styles.weakCard} accessibilityLabel={`약한 소리 ${rank}위 ${sound.label}, ${sound.score}점, 게임으로 연습하기`}>
+      <View style={[styles.weakBadge, { backgroundColor: c.bg, borderColor: c.fg }]}>
+        <Text style={[styles.weakBadgeText, { color: c.text }]} numberOfLines={1} adjustsFontSizeToFit>
+          {sound.label}
+        </Text>
+      </View>
+      <View style={styles.weakBody}>
+        <View style={styles.weakTitleRow}>
+          <Text style={styles.weakExample} numberOfLines={1}>
+            {sound.example}
+          </Text>
+          <Text style={[styles.weakScore, { color: c.text }]}>{sound.score}점</Text>
+        </View>
+        <ProgressBar value={sound.score / 100} color={c.fg} height={10} />
+      </View>
+      <Icon name="chevronRight" size={18} color={colors.borderDark} />
+    </Card>
+  );
+}
+
+function RecentScoreHeader({ scores }: { scores: number[] }) {
+  const latest = scores[scores.length - 1];
+  const prev = scores.length > 1 ? scores[scores.length - 2] : null;
+  const diff = prev === null ? null : latest - prev;
+  const up = diff !== null && diff >= 0;
+  return (
+    <View style={styles.scoreHeader}>
+      <Text style={[styles.scoreBig, { color: scoreColors(latest).text }]}>{latest}</Text>
+      <Text style={styles.scoreUnit}>점</Text>
+      {diff !== null && (
+        <View style={[styles.diffPill, { backgroundColor: up ? colors.goodSoft : colors.poorSoft }]}>
+          <Text style={[styles.diffText, { color: up ? colors.goodText : colors.poorText }]}>
+            {up ? '▲' : '▼'} {Math.abs(diff)}점
+          </Text>
+        </View>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.background },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.sm,
+    borderBottomWidth: 2,
+    borderBottomColor: colors.border,
+    backgroundColor: colors.background,
+  },
+  brand: { fontSize: font.h2, fontWeight: weight.heavy, color: colors.primary, letterSpacing: -0.5 },
+  stats: { flexDirection: 'row', gap: spacing.xs },
+  content: { paddingHorizontal: spacing.lg, paddingTop: spacing.lg, paddingBottom: spacing.xxl },
+  greeting: { fontSize: font.title, fontWeight: weight.heavy, color: colors.text, marginBottom: spacing.md },
+  center: { alignItems: 'center', justifyContent: 'center', paddingVertical: spacing.xl, gap: spacing.sm },
+  muted: { fontSize: font.body, color: colors.textSub, textAlign: 'center' },
+  cardTitle: { fontSize: font.title, fontWeight: weight.heavy, color: colors.text },
+  retryBtn: { marginTop: spacing.sm, alignSelf: 'stretch' },
+  flex1: { flex: 1 },
+
+  hero: {
+    backgroundColor: colors.primary,
+    borderRadius: radius.card + 4,
+    borderBottomWidth: DEPTH + 2,
+    borderBottomColor: colors.primaryDark,
+    padding: spacing.xl,
+  },
+  heroTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: spacing.xs,
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs + 1,
+  },
+  heroTagText: { fontSize: font.small, fontWeight: weight.heavy, color: colors.textOnColor },
+  heroSentence: {
+    marginTop: spacing.lg,
+    marginBottom: spacing.md,
+    fontSize: font.h2 + 2,
+    lineHeight: 32,
+    fontWeight: weight.heavy,
+    color: colors.textOnColor,
+  },
+
+  heroListen: { marginBottom: spacing.lg },
+
+  sectionRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginTop: spacing.xl + 4, marginBottom: spacing.md },
+  sectionTitle: { fontSize: font.title + 2, fontWeight: weight.heavy, color: colors.text },
+  sectionHint: { fontSize: font.caption, color: colors.textSub, fontWeight: weight.bold },
+
+  list: { gap: spacing.md },
+  weakCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md },
+  weakBadge: { width: 56, height: 56, borderRadius: radius.chip, borderWidth: 2, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
+  weakBadgeText: { fontSize: font.title, fontWeight: weight.heavy },
+  weakBody: { flex: 1, gap: spacing.sm },
+  weakTitleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: spacing.sm },
+  weakExample: { flex: 1, fontSize: font.body, fontWeight: weight.bold, color: colors.text },
+  weakScore: { fontSize: font.body, fontWeight: weight.heavy },
+
+  scoreHeader: { flexDirection: 'row', alignItems: 'baseline', marginBottom: spacing.sm, gap: spacing.xs },
+  scoreBig: { fontSize: font.display, fontWeight: weight.heavy },
+  scoreUnit: { fontSize: font.body, color: colors.textSub, fontWeight: weight.bold },
+  diffPill: { marginLeft: 'auto', alignSelf: 'center', borderRadius: radius.pill, paddingHorizontal: spacing.md, paddingVertical: spacing.xs },
+  diffText: { fontSize: font.small, fontWeight: weight.heavy },
+
+  quickRow: { flexDirection: 'row', gap: spacing.md },
+});
