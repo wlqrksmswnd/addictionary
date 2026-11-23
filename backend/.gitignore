@@ -23,3 +23,6 @@ checkpoints/
 # raw datasets
 data/datasets/
 data/raw/
+
+# local sqlite
+*.db
