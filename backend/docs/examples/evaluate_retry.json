@@ -1,0 +1,11 @@
+{
+  "status": "retry",
+  "retry_reason": "no_speech",
+  "sentence": null,
+  "words": null,
+  "intonation": null,
+  "meta": {
+    "model_backend": "mock",
+    "latency_ms": 35.0
+  }
+}

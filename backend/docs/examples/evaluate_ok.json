@@ -1,0 +1,74 @@
+{
+  "status": "ok",
+  "retry_reason": null,
+  "sentence": {
+    "text": "I really like it.",
+    "score": 78.5,
+    "score_source": "formula"
+  },
+  "words": [
+    {
+      "word": "I",
+      "score": 95.0,
+      "error_prob": 0.03,
+      "phonemes": [
+        {"expected": "AY", "heard": "AY", "start_sec": 0.12, "end_sec": 0.30, "gop": -0.21, "score": 95.0, "error_type": null, "tip": null}
+      ]
+    },
+    {
+      "word": "really",
+      "score": 52.0,
+      "error_prob": 0.81,
+      "phonemes": [
+        {"expected": "R", "heard": "L", "start_sec": 0.34, "end_sec": 0.42, "gop": -3.10, "score": 28.0, "error_type": "substitution", "tip": "혀끝을 입천장에 대지 말고 뒤로 살짝 말아 올린 채 소리 내세요."},
+        {"expected": "IY", "heard": "IY", "start_sec": 0.42, "end_sec": 0.54, "gop": -0.40, "score": 90.0, "error_type": null, "tip": null},
+        {"expected": "L", "heard": "L", "start_sec": 0.54, "end_sec": 0.62, "gop": -0.55, "score": 86.0, "error_type": null, "tip": null},
+        {"expected": "IY", "heard": "IY", "start_sec": 0.62, "end_sec": 0.76, "gop": -0.35, "score": 91.0, "error_type": null, "tip": null}
+      ]
+    },
+    {
+      "word": "like",
+      "score": 88.0,
+      "error_prob": 0.10,
+      "phonemes": [
+        {"expected": "L", "heard": "L", "start_sec": 0.80, "end_sec": 0.88, "gop": -0.50, "score": 87.0, "error_type": null, "tip": null},
+        {"expected": "AY", "heard": "AY", "start_sec": 0.88, "end_sec": 1.04, "gop": -0.30, "score": 92.0, "error_type": null, "tip": null},
+        {"expected": "K", "heard": "K", "start_sec": 1.04, "end_sec": 1.12, "gop": -0.70, "score": 84.0, "error_type": null, "tip": null}
+      ]
+    },
+    {
+      "word": "it",
+      "score": 60.0,
+      "error_prob": 0.65,
+      "phonemes": [
+        {"expected": "IH", "heard": "IY", "start_sec": 1.16, "end_sec": 1.26, "gop": -2.40, "score": 40.0, "error_type": "substitution", "tip": "'이~'처럼 길게 끌지 말고 입에 힘을 빼고 짧게 '이'와 '에' 중간으로 발음하세요."},
+        {"expected": "T", "heard": null, "start_sec": 1.26, "end_sec": 1.30, "gop": -4.80, "score": 10.0, "error_type": "deletion", "tip": "단어 끝 t를 빠뜨리지 말고 혀끝으로 윗잇몸을 막았다가 짧게 끊으세요."},
+        {"expected": null, "heard": "AH", "start_sec": 1.30, "end_sec": 1.38, "gop": null, "score": 0.0, "error_type": "insertion", "tip": "자음 뒤에 '으' 같은 모음을 붙이지 마세요."}
+      ]
+    }
+  ],
+  "intonation": {
+    "score": 72.0,
+    "reference": "tts",
+    "counts_toward_total": false,
+    "distance": 12.4,
+    "user_curve": [
+      {"t": 0.00, "f0": null},
+      {"t": 0.12, "f0": 180.5},
+      {"t": 0.34, "f0": 195.0},
+      {"t": 0.80, "f0": 170.2},
+      {"t": 1.16, "f0": 150.8}
+    ],
+    "ref_curve": [
+      {"t": 0.00, "f0": null},
+      {"t": 0.10, "f0": 175.0},
+      {"t": 0.36, "f0": 210.0},
+      {"t": 0.82, "f0": 165.0},
+      {"t": 1.20, "f0": 130.0}
+    ]
+  },
+  "meta": {
+    "model_backend": "mock",
+    "latency_ms": 412.0
+  }
+}
