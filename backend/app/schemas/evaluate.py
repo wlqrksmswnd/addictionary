@@ -7,7 +7,9 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 ErrorType = Literal["substitution", "deletion", "insertion"]
-RetryReason = Literal["no_speech", "too_short", "too_long", "too_noisy", "clipping"]
+RetryReason = Literal[
+    "unsupported_format", "no_speech", "too_short", "too_long", "too_noisy", "clipping"
+]
 
 
 class _Strict(BaseModel):
