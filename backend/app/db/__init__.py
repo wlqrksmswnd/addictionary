@@ -1,1 +1,1 @@
-"""DB 계층 (SQLAlchemy + MySQL). 다음 단계에서 구현한다."""
+"""DB 계층 (SQLAlchemy 2.0). DATABASE_URL 로 SQLite(개발) / MySQL(운영) 전환."""
