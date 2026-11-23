@@ -1,8 +1,28 @@
 """FastAPI 앱 진입점."""
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.errors import register_error_handlers
+from app.api.evaluate import router as evaluate_router
 from app.api.health import router as health_router
+from app.core.config import get_settings
 
-app = FastAPI(title="Pronunciation Evaluation API", version="0.1.0")
-app.include_router(health_router)
+
+def create_app() -> FastAPI:
+    settings = get_settings()
+    app = FastAPI(title="Pronunciation Evaluation API", version="0.2.0")
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.CORS_ORIGINS,
+        allow_credentials="*" not in settings.CORS_ORIGINS,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+    register_error_handlers(app)
+    app.include_router(health_router)
+    app.include_router(evaluate_router)
+    return app
+
+
+app = create_app()

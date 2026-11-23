@@ -68,7 +68,7 @@
     ]
   },
   "meta": {
-    "model_backend": "mock",
+    "model_backend": "fake",
     "latency_ms": 412.0
   }
 }

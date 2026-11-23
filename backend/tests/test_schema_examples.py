@@ -38,3 +38,9 @@ def test_inconsistent_error_type_rejected():
     data["words"][1]["phonemes"][0]["error_type"] = None  # R→L 인데 정상 처리
     with pytest.raises(ValidationError):
         EvaluateResponse.model_validate(data)
+
+
+def test_error_example_validates():
+    from app.schemas.error import ErrorResponse
+
+    ErrorResponse.model_validate_json((EXAMPLES / "error_missing_audio.json").read_text(encoding="utf-8"))

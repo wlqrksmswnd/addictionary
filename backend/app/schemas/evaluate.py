@@ -65,7 +65,7 @@ class IntonationResult(_Strict):
 
 
 class Meta(_Strict):
-    model_backend: Literal["mock", "public", "custom"]
+    model_backend: Literal["fake", "mock", "public", "custom"]
     latency_ms: float = Field(ge=0)
 
 

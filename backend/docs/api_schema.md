@@ -1,17 +1,50 @@
-# `/evaluate` 응답 스키마 (초안 v0.1)
+# `/evaluate` API 스키마 (초안 v0.2)
 
 > 앱 팀 전달용 문서. 백엔드의 모든 `/evaluate` 응답은 이 스키마를 따른다.
 > 스키마가 바뀌면 이 문서, 예시 JSON(`docs/examples/`), 서버 코드(`app/schemas/evaluate.py`)를 함께 수정한다.
 > 상태: **초안** — "미정"으로 표시된 항목은 확정 전 변경될 수 있다.
 
-- 엔드포인트: `POST /evaluate` (요청 형식은 별도 문서에서 확정 예정 — 녹음 파일 + 목표 문장 텍스트)
+- 엔드포인트: `POST /evaluate`
 - 응답 본문: `application/json`, UTF-8
+- 현재 서버는 입력과 무관한 **고정 가짜 응답**을 돌려준다(`meta.model_backend = "fake"`). 형식은 실제 응답과 같으므로 앱 화면 개발에 그대로 사용하면 된다.
 - 모든 키는 **항상 존재**한다. 값이 없으면 키를 생략하지 않고 `null`을 넣는다.
 - 시간 단위는 초(`*_sec`, `t`), 점수는 0~100 실수(소수점 표시 여부는 앱에서 결정).
 
 예시 파일
 - 정상 응답: [`examples/evaluate_ok.json`](examples/evaluate_ok.json)
 - 재녹음 요청: [`examples/evaluate_retry.json`](examples/evaluate_retry.json)
+- 에러: [`examples/error_missing_audio.json`](examples/error_missing_audio.json)
+
+---
+
+## 0. 요청
+
+`POST /evaluate`, `Content-Type: multipart/form-data`
+
+| 필드 | 타입 | 필수 | 설명 |
+|---|---|---|---|
+| `audio` | file | 예 | 녹음 파일. 현재는 형식 검사를 하지 않는다(지원 포맷·최대 길이는 미정). 비어 있으면 에러. |
+| `text` | string | 예 | 평가할 영어 문장. 공백만 있으면 에러. |
+
+```bash
+curl -F "audio=@recording.wav" -F "text=I really like it." http://localhost:8000/evaluate
+```
+
+React Native(fetch) 예시:
+
+```js
+const form = new FormData();
+form.append("audio", { uri: fileUri, name: "recording.m4a", type: "audio/m4a" });
+form.append("text", "I really like it.");
+const res = await fetch(`${API}/evaluate`, { method: "POST", body: form });
+const body = await res.json();
+if (!res.ok) { /* body = { code, message } — 7절 참고 */ }
+else if (body.status === "retry") { /* 재녹음 안내 */ }
+else { /* 결과 표시 */ }
+```
+
+HTTP 상태 코드: `200` = 평가 응답(`status`가 `ok` 또는 `retry`), `4xx/5xx` = 에러 응답(7절).
+`retry`는 에러가 아니라 **정상 처리된 결과**이므로 200으로 온다.
 
 ---
 
@@ -119,8 +152,36 @@
 
 | 필드 | 타입 | 설명 |
 |---|---|---|
-| `model_backend` | `"mock"` \| `"public"` \| `"custom"` | 사용된 음소 인식 모델 종류. `mock`이면 가짜 결과이므로 앱 개발·테스트용. |
+| `model_backend` | `"fake"` \| `"mock"` \| `"public"` \| `"custom"` | 결과를 만든 백엔드. `fake`: 입력과 무관한 고정 가짜 응답(현재). `mock`: 가짜 음소 모델로 파이프라인을 돌린 결과(개발용). `public`/`custom`: 실제 모델. 앱은 `fake`/`mock`일 때 "테스트 결과" 표시를 띄우는 것을 권장. |
 | `latency_ms` | number | 서버 처리 시간(밀리초). |
+
+---
+
+## 7. 에러 응답
+
+요청이 잘못되었거나 서버 오류가 나면 HTTP 4xx/5xx와 함께 아래 형식으로 응답한다(FastAPI 기본 422 형식은 쓰지 않는다).
+
+```json
+{ "code": "missing_audio", "message": "audio 파일이 필요합니다." }
+```
+
+| 필드 | 타입 | 설명 |
+|---|---|---|
+| `code` | string | 기계가 읽는 에러 코드. 앱은 이 값으로 분기한다. |
+| `message` | string | 사람이 읽는 한국어 설명. 디버깅용이며 그대로 사용자에게 보여줘도 되지만 문구는 바뀔 수 있다. |
+
+| HTTP | `code` | 의미 |
+|---|---|---|
+| 400 | `missing_audio` | `audio` 파일 필드가 없음(파일이 아닌 문자열로 보낸 경우 포함). `audio`, `text` 둘 다 없으면 이 코드가 우선. |
+| 400 | `empty_audio` | `audio` 파일이 0바이트 |
+| 400 | `missing_text` | `text`가 없거나 공백뿐 |
+| 400 | `invalid_request` | 그 밖의 요청 형식 오류 |
+| 413 | `file_too_large` | 업로드 최대 크기 초과(서버 설정 `MAX_UPLOAD_BYTES`, 현재 미설정) |
+| 404 | `not_found` | 없는 경로 |
+| 405 | `method_not_allowed` | 허용되지 않은 HTTP 메서드 |
+| 500 | `internal_error` | 서버 내부 오류 |
+
+앱은 모르는 `code`를 받으면 일반 오류 문구를 보여주도록 구현해 둔다(코드가 추가될 수 있음).
 
 ---
 
@@ -129,3 +190,4 @@
 | 버전 | 날짜 | 내용 |
 |---|---|---|
 | v0.1 | 2026-11-23 | 초안 |
+| v0.2 | 2026-11-23 | 요청 형식(0절), 에러 응답(7절) 추가. `meta.model_backend`에 `fake` 추가 |
