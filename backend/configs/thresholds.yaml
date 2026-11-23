@@ -1,12 +1,10 @@
 # 판정 임계값·기준값. 근거가 확정되기 전까지는 null 로 둔다.
 # 로더는 해당 기능 단계에서 구현한다.
 
+# 길이(AUDIO_MIN_SEC / AUDIO_MAX_SEC)와 VAD(VAD_*) 설정은 app/core/config.py(Settings, .env)로 옮겼다.
 retry:
-  min_speech_sec: null      # TODO(USER): too_short 판정 최소 발화 길이
-  max_audio_sec: null       # TODO(USER): too_long 판정 최대 녹음 길이
   min_snr_db: null          # TODO(USER): too_noisy 판정 SNR 기준
   max_clipping_ratio: null  # TODO(USER): clipping 판정 비율
-  vad_aggressiveness: null  # TODO(USER): WebRTC VAD 모드 (0~3)
 
 gop:
   error_threshold: null     # TODO(USER): 음소 오류 판정 GOP 기준

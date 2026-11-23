@@ -41,6 +41,47 @@ class Settings(BaseSettings):
     # TODO(USER): 업로드 최대 크기(바이트). 녹음 최대 길이·포맷이 정해지면 설정. None = 제한 없음.
     MAX_UPLOAD_BYTES: int | None = None
 
+    # ------------------------------------------------------------------
+    # 오디오 전처리 (app/services/audio.py)
+    # ------------------------------------------------------------------
+    FFMPEG_PATH: str = "ffmpeg"
+    FFPROBE_PATH: str = "ffprobe"
+    FFMPEG_TIMEOUT_SEC: float = 30.0
+    # 허용 컨테이너. ffprobe format_name 목록에 이 이름이 있으면 통과 (m4a 는 mp4 계열 전체 포함)
+    ALLOWED_AUDIO_FORMATS: list[str] = ["wav", "m4a", "webm", "mp3"]
+    # 발화(무음 제거 후 음성 구간) 최소 길이 → 미만이면 retry_reason=too_short
+    AUDIO_MIN_SEC: float = 0.3
+    # 녹음 최대 길이 → 초과하면 retry_reason=too_long
+    AUDIO_MAX_SEC: float = 30.0
+
+    # VAD: auto = webrtcvad 가 import 되면 webrtc, 아니면 energy
+    VAD_BACKEND: Literal["auto", "webrtc", "energy"] = "auto"
+    VAD_FRAME_MS: Literal[10, 20, 30] = 30
+    # TODO(USER): 아래 VAD 값들은 실제 녹음(한국인 학습자, 폰 마이크)으로 튜닝 필요. 현재는 출발점.
+    VAD_AGGRESSIVENESS: int = 2  # webrtcvad 모드 0~3 (클수록 엄격)
+    VAD_MIN_SPEECH_FRAMES: int = 3  # 연속 음성 프레임이 이 이상이어야 발화로 인정 (잡음 튐 무시)
+    VAD_PADDING_SEC: float = 0.1  # 잘라낼 때 발화 앞뒤로 남길 여유
+    ENERGY_VAD_THRESHOLD_DBFS: float = -40.0  # energy VAD: 프레임 RMS 가 이 값 초과면 음성
+
+    # ------------------------------------------------------------------
+    # 로그 멜 (app/services/features.py)
+    # 윈도우 400 / 홉 160 / 80 bins 는 constants.py 고정 규약. 아래는 규약에 없는 세부값.
+    # TODO(USER): 학습 팀(Colab) 전처리 코드와 반드시 동일하게 맞출 것. 현재는 torchaudio 기본값.
+    # ------------------------------------------------------------------
+    MEL_N_FFT: int = 400
+    MEL_CENTER: bool = True  # True: T = 1 + N // 160, False: T = 1 + (N - 400) // 160
+    MEL_F_MIN: float = 0.0
+    MEL_F_MAX: float | None = None  # None = sample_rate / 2
+    MEL_LOG_EPS: float = 1e-6  # log(mel + eps)
+    MEL_NORM_EPS: float = 1e-5  # (x - mean) / (std + eps)
+
+    # ------------------------------------------------------------------
+    # G2P (app/services/g2p.py)
+    # ------------------------------------------------------------------
+    # NLTK 데이터 위치. None 이면 NLTK 기본 경로(~/nltk_data 등). 없으면 자동 다운로드한다.
+    NLTK_DATA_DIR: str | None = None
+    NLTK_AUTO_DOWNLOAD: bool = True
+
 
 @lru_cache
 def get_settings() -> Settings:

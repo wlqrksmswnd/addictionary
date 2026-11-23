@@ -9,7 +9,9 @@ dependencies = [
     "pydantic>=2.6",
     "pydantic-settings>=2.2",
     "numpy>=1.26",
-    "torch>=2.2",
+    # torchaudio 는 2.11 이 마지막 릴리스이고 torch 와 버전이 짝을 이뤄야 한다 → 함께 고정
+    "torch==2.11.0",
+    "torchaudio==2.11.0",
     "pyyaml>=6.0",
     "python-multipart>=0.0.9",
     "aiofiles>=23.2",
@@ -17,6 +19,10 @@ dependencies = [
     "alembic>=1.13",
     "pymysql>=1.1",
     "cryptography>=42",  # MySQL 8 caching_sha2_password 인증
+    # 원본 webrtcvad 는 Windows 에서 C 컴파일러 없이는 빌드 실패 → 미리 빌드된 휠 배포판 (import 이름은 webrtcvad)
+    "webrtcvad-wheels>=2.0.14",
+    "g2p_en>=2.1.0",
+    "nltk>=3.9",
 ]
 
 [project.optional-dependencies]
