@@ -4,7 +4,7 @@
 작업 규칙과 고정 규약은 [`CLAUDE.md`](CLAUDE.md), 응답 형식은 [`docs/api_schema.md`](docs/api_schema.md) 참고.
 결정이 필요한 값·임시값 목록은 [`docs/todo_user.md`](docs/todo_user.md).
 
-> 상태: 단계 3. 음성 전처리·로그 멜·G2P·강제 정렬·GOP·재녹음 판정 구현 완료(아직 `/evaluate`에 연결 전). `POST /evaluate`는 **고정 가짜 응답**(`meta.model_backend = "fake"`)을 반환한다.
+> 상태: 단계 4. 음성 전처리·로그 멜·G2P·강제 정렬·GOP·재녹음 판정·오류 유형 판별 구현 완료(아직 `/evaluate`에 연결 전). `POST /evaluate`는 **고정 가짜 응답**(`meta.model_backend = "fake"`)을 반환한다.
 
 ## 구조
 
@@ -15,12 +15,13 @@ app/
   models/     base.py(PhonemeModel, ScoreCalibrator 인터페이스), mock.py, factory.py
   schemas/    evaluate.py(/evaluate 응답 pydantic 모델)
   services/   audio.py(FFmpeg 변환·VAD·길이 검증), features.py(로그 멜), g2p.py, grouping.py,
-              alignment.py(CTC 강제 정렬), gop.py, validity.py(재녹음 판정), scoring.py(words[] 조립),
+              alignment.py(CTC 강제 정렬), gop.py, validity.py(재녹음 판정), errors.py(오류 유형·교정 문구),
+              scoring.py(words[] 조립),
               storage.py(업로드 비동기 저장·요청별 임시 디렉터리), fake_evaluator.py
   db/         SQLAlchemy 모델(users, sentences, evaluations), 세션
 migrations/   Alembic 마이그레이션
 configs/      thresholds.yaml (판정 기준값, 미정 값은 null)
-data/         corrections.json(교정 팁 초안), samples/(샘플 음성)
+data/         confusions.json(혼동 후보), corrections.json(교정 문구 초안), samples/(샘플 음성)
 docs/         api_schema.md, examples/(응답 예시 JSON)
 scripts/      demo_alignment.py(Mock 정렬·GOP 출력)
 tests/
@@ -92,7 +93,22 @@ webrtcvad 동작 메모:
 - **정확한 동점은 blank로 정렬한다.** 잘못 발음한 구간은 그 음소와 이웃 음소 모두 확률이 낮아 동점이 생기는데, 이웃이 그 프레임을 가져가면 멀쩡한 이웃 점수까지 깎인다(Mock 테스트로 발견). blank 쪽에 아주 작은 보너스(1e-6)를 줘서 정확한 동점만 blank가 이기게 했다. torchaudio 백엔드에는 이 규칙이 없어 동점 입력에서 결과가 다를 수 있다.
 - 한계: 잘못 발음한 음소는 표시용 구간이 실제 구간의 일부만 덮는다(나머지는 다음 음소 표시 구간에 붙음). 점수에는 영향 없음.
 
-Mock으로 결과 보기: `python -m scripts.demo_alignment` (정상 / TH→S / R→L / V→B·F→P / 다른 문장)
+Mock으로 결과 보기: `python -m scripts.demo_alignment` (정상 / TH→S / R→L / V→B·F→P / 탈락+삽입 / 다른 문장)
+
+## 오류 유형 판별 / 교정 문구
+
+`errors.detect_errors(log_probs, 정렬, g2p)` — `evaluate_phonemes`가 자동으로 호출해 `error_type`, `heard`, `tip`을 채운다.
+
+| 유형 | 판정 | 설정(모두 임시값) |
+|---|---|---|
+| 치환 | 음소 구간에서 **혼동 후보**(`data/confusions.json`) 평균 확률 − 정답 평균 확률 ≥ 기준 → `heard`=후보. 후보 목록 밖 음소는 판정하지 않음. blank는 빼고 음소끼리 정규화해서 비교(`GOP_EXCLUDE_BLANK`) | `SUBSTITUTION_MIN_PROB_DIFF` |
+| 탈락 | 구간이 짧고 정답 확률이 낮으며, 그 자리가 blank나 이웃 음소로 설명될 때 | `DELETION_MAX_SEC`, `DELETION_MAX_PROB`, `DELETION_SCOPE` |
+| 삽입 | 정렬상 blank인 구간에서 한 모음이 높은 확률로 이어질 때. 이웃 음소의 연장인 모음은 제외 | `INSERTION_MIN_PROB`, `INSERTION_MIN_SEC` |
+
+- **교정 문구는 `data/corrections.json`만 고치면 바뀐다.** 파일 수정 시각이 바뀌면 다음 요청에서 다시 읽으므로 서버 재시작도 필요 없다. 음소 오타·구조 오류는 어디가 틀렸는지 알려주는 에러로 막는다.
+- 문구 형식: `substitution.{정답}.{들린}`, `deletion.word_final.{음소}` / `deletion.other.{음소}`, `insertion.{모음}`. 조합이 없으면 `tip`은 null.
+- 혼동 후보에 없는 조합의 문구는 쓰이지 않는다(테스트가 짝을 확인).
+- 판단 보류 규칙: TH→Z처럼 후보 밖 음소로 들리면 점수는 낮아도 `error_type`은 null. 탈락으로도 오판하지 않는다.
 
 ## 실행 (로컬, SQLite)
 

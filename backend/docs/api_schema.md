@@ -1,4 +1,4 @@
-# `/evaluate` API 스키마 (초안 v0.4)
+# `/evaluate` API 스키마 (초안 v0.5)
 
 > 앱 팀 전달용 문서. 백엔드의 모든 `/evaluate` 응답은 이 스키마를 따른다.
 > 스키마가 바뀌면 이 문서, 예시 JSON(`docs/examples/`), 서버 코드(`app/schemas/evaluate.py`)를 함께 수정한다.
@@ -95,9 +95,9 @@ HTTP 상태 코드: `200` = 평가 응답(`status`가 `ok` 또는 `retry`), `4xx
 | 필드 | 타입 | 설명 |
 |---|---|---|
 | `word` | string | 단어(문장부호 제거, 원래 대소문자 유지). |
-| `score` | number (0~100) | 단어 발음 점수. |
+| `score` | number (0~100) | 단어 발음 점수. 단어 안 정답 음소들의 `score`를 집계(평균 또는 최솟값, 서버 설정)한 값이며 삽입(`insertion`) 음소는 포함하지 않는다. |
 | `error_prob` | number (0~1) | 이 단어에 발음 오류가 있을 확률. 앱은 이 값으로 단어 하이라이트(예: 빨강/노랑)를 결정할 수 있다. 하이라이트 기준값은 미정. |
-| `phonemes` | array | 단어를 구성하는 음소별 결과(발음 순서대로). 삽입 오류 음소도 해당 위치에 포함된다. |
+| `phonemes` | array | 단어를 구성하는 음소별 결과(발음 순서대로). 삽입 오류 음소도 시간 순서대로 해당 위치에 포함된다. 단어와 단어 사이(또는 문장 끝)에 끼어든 모음은 **앞 단어**의 마지막에 붙는다. |
 
 ---
 
@@ -106,13 +106,13 @@ HTTP 상태 코드: `200` = 평가 응답(`status`가 `ok` 또는 `retry`), `4xx
 | 필드 | 타입 | 설명 |
 |---|---|---|
 | `expected` | string \| null | 정답 음소(ARPAbet, 강세 숫자 없음, 예: `"R"`). `error_type="insertion"`이면 `null`. |
-| `heard` | string \| null | 실제로 인식된 음소. `error_type="deletion"`이면 `null`. 정상 발음이면 `expected`와 같다. |
+| `heard` | string \| null | 실제로 인식된 음소. `error_type="deletion"`이면 `null`. `substitution`이면 한국인 혼동 후보 목록(`data/confusions.json`) 중 들린 음소. 정상 발음이거나 판정하지 않은 경우 `expected`와 같다. |
 | `start_sec` | number | 녹음 시작 기준 음소 시작 시각(초). 앱에서 해당 구간 재생에 사용 가능. 같은 단어 안의 음소 구간은 빈틈없이 이어진다(음소 사이 짧은 쉼은 양쪽에 반씩 포함). |
 | `end_sec` | number | 음소 끝 시각(초). `end_sec >= start_sec`. 시간 해상도는 20ms. |
 | `gop` | number \| null | GOP(Goodness of Pronunciation) 원점수 = 구간 평균(정답 음소 로그확률) − 구간 평균(프레임마다 가장 높은 음소 로그확률). **0 이하**이며 0이면 정답 음소가 가장 유력하게 들렸다는 뜻. 화면 표시용이 아닌 분석용. `insertion`이면 `null`. |
-| `score` | number (0~100) | 음소 점수(`gop`를 0~100으로 변환한 값). 화면에는 이 값을 사용. |
-| `error_type` | `null` \| `"substitution"` \| `"deletion"` \| `"insertion"` | `null`: 정상. `substitution`: 다른 음소로 발음(예: R→L). `deletion`: 음소를 빠뜨림. `insertion`: 없는 음소를 덧붙임(예: 단어 끝 '으'). |
-| `tip` | string \| null | 한국어 교정 팁. 오류가 있고 교정법 표에 해당 항목이 있을 때만 값이 있다. 정상이면 `null`. |
+| `score` | number (0~100) | 음소 점수(`gop`를 0~100으로 변환한 값). 화면에는 이 값을 사용. `insertion`은 항상 0. |
+| `error_type` | `null` \| `"substitution"` \| `"deletion"` \| `"insertion"` | `null`: 오류로 판정하지 않음. `substitution`: 혼동 후보 음소로 발음(예: R→L, TH→S). `deletion`: 음소를 빠뜨림(주로 단어 끝 자음). `insertion`: 없는 모음을 덧붙임(예: 단어 끝 '으'). **점수가 낮아도 `null`일 수 있다** — 혼동 후보 목록 밖의 음소로 들린 경우 오판을 막기 위해 유형을 판정하지 않는다. 앱은 `error_type`이 `null`이어도 낮은 `score`는 표시하는 것을 권장. |
+| `tip` | string \| null | 한국어 교정 팁. 오류가 있고 교정 문구 표(`data/corrections.json`, 검토 중인 초안)에 해당 조합이 있을 때만 값이 있다. 없거나 정상이면 `null`. 문구는 서버 배포 없이 바뀔 수 있으므로 앱에 하드코딩하지 않는다. |
 
 ### 필드 조합 규칙
 
@@ -198,3 +198,4 @@ HTTP 상태 코드: `200` = 평가 응답(`status`가 `ok` 또는 `retry`), `4xx
 | v0.2 | 2026-11-23 | 요청 형식(0절), 에러 응답(7절) 추가. `meta.model_backend`에 `fake` 추가 |
 | v0.3 | 2026-11-23 | `retry_reason`에 `unsupported_format` 추가, 지원 형식·길이 명시 |
 | v0.4 | 2026-11-24 | `retry_reason`에 `too_slow`, `text_mismatch` 추가. `too_short` 의미 확장. `gop` 정의, `start_sec`/`end_sec` 구간 규칙 명시 |
+| v0.5 | 2026-11-25 | `error_type`/`heard`/`tip` 판정 규칙 명시(혼동 후보 목록, 교정 문구 표). 삽입 음소 위치와 단어 점수 제외 규칙 명시. 형식 변경 없음 |

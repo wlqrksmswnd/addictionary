@@ -6,7 +6,7 @@
 - **임시값**: 동작하도록 넣어 둔 값. 근거 없이 정한 출발점이므로 반드시 다시 정해야 한다.
 - **미정**: 값이 비어 있거나(`null`/`None`) 기능이 아직 없다.
 
-최종 갱신: 2026-11-25 (3단계 완료 시점)
+최종 갱신: 2026-11-25 (4단계 완료 시점)
 
 ---
 
@@ -28,8 +28,8 @@
 | 단어 점수 집계 `WORD_SCORE_AGG` | **임시값** mean | `app/core/config.py` | 실제 녹음으로 mean / min 중 사람 평가와 더 잘 맞는 쪽 비교 |
 | 단어 `error_prob` | **임시 계산** `1 − 단어 점수 / 100` | `app/services/scoring.py` (`build_words`) | 점수 보정 단계(7단계)의 보정 모델 또는 수식. 지금 값은 확률이 아니라 점수를 뒤집은 것일 뿐이다 |
 | 문장 점수 `sentence.score` | **미정** (아직 계산 안 함, 가짜 응답만 있음) | — | 점수 보정 단계에서 결정 (단어 점수 집계 방식, 억양 반영 여부) |
-| 음소 오류 판정 GOP 기준 `gop.error_threshold` | **미정** (`null`) | `configs/thresholds.yaml` | 오류 판별 단계(다음 단계) + 실제 모델의 GOP 분포 |
 | GOP 의 프레임별 최대에서 blank 제외 `GOP_EXCLUDE_BLANK` | 확정 (True 유지) | `app/core/config.py` | — |
+| 단어 점수에서 삽입 음소 제외 | 결정함 (제외) — 확인 필요 | `app/services/scoring.py` | 삽입 오류를 단어 점수에 반영할지 기획 결정. 지금은 삽입이 있어도 단어 점수가 100일 수 있다 |
 
 ## 3. 재녹음 판정
 
@@ -43,6 +43,20 @@
 | `too_noisy` 판정 SNR 기준 `retry.min_snr_db` | **미정** (`null`, 판정 미구현) | `configs/thresholds.yaml` | 실제 소음 환경 녹음의 SNR 분포 |
 | `clipping` 판정 비율 `retry.max_clipping_ratio` | **미정** (`null`, 판정 미구현) | `configs/thresholds.yaml` | 실제 녹음의 클리핑 비율 분포 |
 | 재녹음 사유 코드 `too_slow`, `text_mismatch` 와 안내 문구 | 코드 확정, **문구는 임시** | `docs/api_schema.md` | 앱 팀과 안내 문구 확정 |
+
+## 3-1. 오류 유형 판별
+
+| 항목 | 현재 | 위치 | 확정에 필요한 것 |
+|---|---|---|---|
+| 치환 기준 `SUBSTITUTION_MIN_PROB_DIFF` (후보 확률 − 정답 확률) | **임시값** 0.2 | `app/core/config.py` | 실제 모델로 혼동 음소쌍(TH/S, R/L 등) 녹음과 정상 녹음의 확률 차이 분포. 너무 낮으면 정상 발음을 오류로, 너무 높으면 오류를 놓친다 |
+| 탈락 최대 길이 `DELETION_MAX_SEC` | **임시값** 0.04초 (2프레임) | `app/core/config.py` | 실제 모델에서 탈락한 음소와 짧게 발음된 음소의 정렬 길이 분포 |
+| 탈락 최대 확률 `DELETION_MAX_PROB` | **임시값** 0.3 | `app/core/config.py` | 위와 같음 |
+| 탈락 판정 범위 `DELETION_SCOPE` | **임시값** consonant (자음 전체) | `app/core/config.py` | 단어 끝 자음만 볼지(`word_final_consonant`) 결정. 단어 중간 탈락 오판이 많으면 좁힌다 |
+| 삽입 최소 확률 `INSERTION_MIN_PROB` | **임시값** 0.5 | `app/core/config.py` | 실제 모델에서 '으' 삽입 녹음의 모음 확률 분포 (실제 CTC 모델은 blank 가 강해 낮출 필요가 있을 수 있음) |
+| 삽입 최소 길이 `INSERTION_MIN_SEC` | **임시값** 0.06초 (3프레임) | `app/core/config.py` | 위와 같음 |
+| 혼동 후보 목록 | **초안** (요청 기본 목록 + DH→D/Z, ZH→JH 추가) | `data/confusions.json` | 영어 교육 담당자 검토. 실제 사용자 오류 통계가 쌓이면 보강 |
+| 교정 문구 | **초안** ('검토 필요' 표시) — 치환 17개(혼동 후보 23쌍 중 S·D·T→TH, P→F, B→V, ZH→JH 6쌍은 문구 없음 → tip null), 어말 탈락 4개(T/D/K/P), 삽입 3개(AH/UH/IH) | `data/corrections.json` | 영어 교육 담당자 검수. 검수 후 파일 상단 `_상태`를 '검토 완료'로 변경 |
+| 단어 중간 탈락 문구 `deletion.other` | **미정** (비어 있음 → tip null) | `data/corrections.json` | 필요한 음소별 문구 작성 |
 
 ## 4. 음성 전처리 / VAD
 
@@ -81,5 +95,5 @@
 
 | 항목 | 현재 | 위치 | 확정에 필요한 것 |
 |---|---|---|---|
-| 교정 팁 문구 | **초안** (혼동 음소쌍 10개 + 탈락/삽입) | `data/corrections.json` | 영어 교육 담당자 검수 |
+| 교정 문구 | **초안** — 3-1절 참고 | `data/corrections.json` | 영어 교육 담당자 검수 |
 | 실제 발화 샘플 | **없음** (합성 사인파만 있음) | `data/samples/` | 정답 발음 / 한국인 오류 발음 녹음. 위 임시값 대부분이 이 녹음과 실제 모델 출력으로 확정된다 |
