@@ -109,6 +109,10 @@ Mock으로 결과 보기: `python -m scripts.demo_alignment` (정상 / TH→S / 
 - 문구 형식: `substitution.{정답}.{들린}`, `deletion.word_final.{음소}` / `deletion.other.{음소}`, `insertion.{모음}`. 조합이 없으면 `tip`은 null.
 - 혼동 후보에 없는 조합의 문구는 쓰이지 않는다(테스트가 짝을 확인).
 - 판단 보류 규칙: TH→Z처럼 후보 밖 음소로 들리면 점수는 낮아도 `error_type`은 null. 탈락으로도 오판하지 않는다.
+- 낮은 점수 안내: `error_type`이 null인데 음소 점수가 `LOW_SCORE_TIP_THRESHOLD` 미만이면 `corrections.json`의 `low_score`(`by_phoneme` → `general`) 문구를 `tip`에 넣는다.
+- 삽입 감점: 단어 점수 = 정답 음소 점수 집계 − `INSERTION_PENALTY` × 삽입 수(최소 1점이라 삽입이 있으면 100점 불가).
+- 삽입 위치: 단어 안 자음 사이(street의 S_T) → 그 자리 / 단어 끝 자음 뒤·문장 끝 → 앞 단어 끝 / 문장 맨 앞 → 첫 단어 맨 앞.
+- **모든 판정 규칙과 기준값은 Mock 확률로만 검증했다.** 실제 모델 출력(8단계)으로 다시 확인해야 한다(`docs/todo_user.md` 맨 앞).
 
 ## 실행 (로컬, SQLite)
 
