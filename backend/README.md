@@ -2,6 +2,7 @@
 
 사용자 녹음을 받아 음소 단위로 평가하고, 점수·오류·교정 팁·억양 비교 결과를 JSON으로 돌려주는 FastAPI 서버.
 작업 규칙과 고정 규약은 [`CLAUDE.md`](CLAUDE.md), 응답 형식은 [`docs/api_schema.md`](docs/api_schema.md) 참고.
+결정이 필요한 값·임시값 목록은 [`docs/todo_user.md`](docs/todo_user.md).
 
 > 상태: 단계 3. 음성 전처리·로그 멜·G2P·강제 정렬·GOP·재녹음 판정 구현 완료(아직 `/evaluate`에 연결 전). `POST /evaluate`는 **고정 가짜 응답**(`meta.model_backend = "fake"`)을 반환한다.
 
