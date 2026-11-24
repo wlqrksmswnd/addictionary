@@ -6,6 +6,7 @@
     "substitution: {정답 음소: {들린 음소: 문구}}  — data/confusions.json 의 후보와 짝을 맞춰 주세요.",
     "deletion: word_final(단어 끝) / other(그 외) 로 나뉘고, {탈락한 음소: 문구}. 단어 끝 문구가 없으면 other 를 찾습니다.",
     "insertion: {끼어든 모음: 문구}",
+    "low_score: 오류 유형은 판정하지 않았지만 점수가 낮은 음소(기준: 서버 설정 LOW_SCORE_TIP_THRESHOLD)에 쓰는 안내. by_phoneme 에 음소별 문구가 있으면 그것을, 없으면 general 을 씁니다.",
     "해당 조합이 없으면 tip 은 null 로 나갑니다."
   ],
 
@@ -65,6 +66,11 @@
       "P": "단어 끝 p를 빠뜨리지 마세요. 두 입술을 닫았다가 가볍게 떼며 마무리하세요."
     },
     "other": {}
+  },
+
+  "low_score": {
+    "general": "이 소리가 정확하게 들리지 않았어요. 원어민 발음을 다시 듣고 입 모양과 혀 위치를 따라 천천히 발음해 보세요.",
+    "by_phoneme": {}
   },
 
   "insertion": {

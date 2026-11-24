@@ -90,6 +90,7 @@ def test_candidate_outside_list_is_not_judged():
     th = flat(res)[1]
     assert th.score == 0.0  # 점수는 낮지만
     assert th.error_type is None and th.heard == "TH"  # 유형은 판정하지 않는다 (탈락으로도 오판하지 않음)
+    assert th.tip == CORRECTIONS["low_score"]["general"]  # 대신 일반 안내 문구
 
 
 def test_substitution_threshold_from_settings(monkeypatch):
@@ -153,7 +154,9 @@ def test_word_final_vowel_insertion():
     ins = down.phonemes[-1]
     assert (ins.expected, ins.heard, ins.error_type, ins.gop) == (None, "AH", "insertion", None)
     assert ins.tip == CORRECTIONS["insertion"]["AH"]
-    assert down.score == 100.0  # 단어 점수에는 삽입을 넣지 않는다
+    # 정답 음소는 모두 100점이지만 삽입 감점으로 100점이 되지 않는다
+    assert down.score == 100.0 - get_settings().INSERTION_PENALTY
+    assert down.error_prob > 0
 
 
 def test_insertion_between_words_attaches_to_previous_word():
@@ -268,3 +271,123 @@ def test_every_tip_pair_is_a_listed_confusion():
     c, conf = load_corrections(), load_confusions()
     unused = [(e, h) for e, hs in c.substitution.items() for h in hs if h not in conf.get(e, ())]
     assert unused == []
+
+
+# ---------------------------------------------------------------------------
+# 삽입 감점
+# ---------------------------------------------------------------------------
+def test_insertion_penalty_from_settings(monkeypatch):
+    _set(monkeypatch, INSERTION_PENALTY=25)
+    g2p = sentence_to_phonemes("Sit down.")
+    down = evaluate("Sit down.", heard=g2p.phonemes + ["AH"]).words[1]
+    assert (down.score, down.error_prob) == (75.0, 0.25)
+
+
+def test_insertion_penalty_applies_per_insertion(monkeypatch):
+    _set(monkeypatch, INSERTION_PENALTY=30)
+    # street 안에 삽입 2개 (S_AH_T, 끝 T 뒤 AH)
+    word = evaluate("Street.", heard=["S", "AH", "T", "R", "IY", "T", "AH"]).words[0]
+    assert sum(p.error_type == "insertion" for p in word.phonemes) == 2
+    assert word.score == 40.0
+
+
+def test_insertion_penalty_never_below_zero(monkeypatch):
+    _set(monkeypatch, INSERTION_PENALTY=100)
+    word = evaluate("Street.", heard=["S", "AH", "T", "R", "IY", "T", "AH"]).words[0]
+    assert (word.score, word.error_prob) == (0.0, 1.0)
+
+
+@pytest.mark.parametrize("value", ["0", "0.5", "101"])
+def test_insertion_penalty_must_keep_score_below_100(monkeypatch, value):
+    from pydantic import ValidationError
+
+    from app.core.config import Settings
+
+    monkeypatch.setenv("INSERTION_PENALTY", value)
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None)
+
+
+def test_word_without_insertion_keeps_full_score():
+    res = evaluate("Bus stop.", heard=["B", "AH", "S", "AH", "S", "T", "AA", "P"])
+    assert res.words[1].score == 100.0 and res.words[1].error_prob == 0.0
+
+
+# ---------------------------------------------------------------------------
+# 낮은 점수 일반 안내
+# ---------------------------------------------------------------------------
+def test_low_score_tip_only_for_untyped_low_phonemes():
+    res = evaluate("I think so.", subs={"TH": "Z"})
+    tips = [(p.expected, p.error_type, p.tip) for p in flat(res)]
+    assert tips[1] == ("TH", None, CORRECTIONS["low_score"]["general"])
+    assert all(t is None for e, _, t in tips if e != "TH")  # 점수 높은 음소는 tip 없음
+
+
+def test_low_score_tip_does_not_override_typed_errors():
+    th = flat(evaluate("I think so.", subs={"TH": "S"}))[1]
+    assert th.error_type == "substitution"
+    assert th.tip == CORRECTIONS["substitution"]["TH"]["S"]
+
+
+def test_low_score_threshold_from_settings(monkeypatch):
+    _set(monkeypatch, LOW_SCORE_TIP_THRESHOLD=0)  # 0점 미만은 없으므로 안내 없음
+    assert flat(evaluate("I think so.", subs={"TH": "Z"}))[1].tip is None
+
+
+def test_low_score_tip_per_phoneme_and_editable(editable_corrections):
+    _edit(editable_corrections, lambda d: d["low_score"]["by_phoneme"].__setitem__("TH", "TH 전용 안내"))
+    assert flat(evaluate("I think so.", subs={"TH": "Z"}))[1].tip == "TH 전용 안내"
+
+    _edit(editable_corrections, lambda d: d["low_score"].update(general="새 일반 안내", by_phoneme={}))
+    assert flat(evaluate("I think so.", subs={"TH": "Z"}))[1].tip == "새 일반 안내"
+
+
+def test_low_score_section_missing_gives_null_tip(editable_corrections):
+    _edit(editable_corrections, lambda d: d.pop("low_score"))
+    assert flat(evaluate("I think so.", subs={"TH": "Z"}))[1].tip is None
+
+
+def test_low_score_section_rejects_unknown_key(editable_corrections):
+    _edit(editable_corrections, lambda d: d["low_score"].__setitem__("genral", "x"))
+    with pytest.raises(ErrorDataError, match="genral"):
+        load_corrections()
+
+
+# ---------------------------------------------------------------------------
+# 삽입 경계
+# ---------------------------------------------------------------------------
+def _insertions(res):
+    return [(w.word, i, p.heard) for w in res.words for i, p in enumerate(w.phonemes)
+            if p.error_type == "insertion"]
+
+
+@pytest.mark.parametrize("vowel", ["AH", "UH", "IH"])
+def test_boundary_a_vowel_inside_consonant_cluster(vowel):
+    """(a) street 의 S 와 T 사이 모음 (s-uh-treet): 단어 안 S 바로 뒤 삽입."""
+    res = evaluate("Street.", heard=["S", vowel, "T", "R", "IY", "T"])
+    assert _insertions(res) == [("Street", 1, vowel)]
+    assert [p.expected for p in res.words[0].phonemes] == ["S", None, "T", "R", "IY", "T"]
+
+
+def test_boundary_b_vowel_after_word_final_consonant_joins_previous_word():
+    """(b) bus 끝 S 뒤 모음 (bus-eu stop): 다음 단어가 아니라 앞 단어 bus 의 끝에 붙는다."""
+    res = evaluate("Bus stop.", heard=["B", "AH", "S", "AH", "S", "T", "AA", "P"])
+    assert _insertions(res) == [("Bus", 3, "AH")]
+    assert all(p.error_type is None for p in res.words[1].phonemes)
+
+
+def test_boundary_b_vowel_at_sentence_end_joins_last_word():
+    res = evaluate("Bus stop.", heard=["B", "AH", "S", "AH", "S", "T", "AA", "P", "AH"])
+    assert ("stop", 4, "AH") in _insertions(res)
+
+
+@pytest.mark.parametrize("text, heard, first_word", [
+    ("Street.", ["AH", "S", "T", "R", "IY", "T"], "Street"),
+    ("I think.", ["AH", "AY", "TH", "IH", "NG", "K"], "I"),  # 첫 단어가 모음으로 시작해도
+])
+def test_boundary_c_vowel_before_first_word(text, heard, first_word):
+    """(c) 문장 맨 앞 모음: 앞 단어가 없으므로 첫 단어의 맨 앞에 붙인다."""
+    res = evaluate(text, heard=heard)
+    assert _insertions(res) == [(first_word, 0, "AH")]
+    first = res.words[0].phonemes
+    assert first[0].start_sec == 0.0 and first[0].end_sec <= first[1].start_sec

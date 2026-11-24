@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import json
 import threading
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -49,6 +49,12 @@ class Corrections:
     deletion_word_final: dict[str, str]
     deletion_other: dict[str, str]
     insertion: dict[str, str]
+    low_score_general: str | None = None
+    low_score_by_phoneme: dict[str, str] = field(default_factory=dict)
+
+    def low_score_tip(self, expected: str) -> str | None:
+        """오류 유형은 판정하지 않았지만 점수가 낮은 음소용 안내 (음소별 문구 → 일반 문구)."""
+        return self.low_score_by_phoneme.get(expected, self.low_score_general)
 
     def tip(self, error_type: ErrorType, expected: str | None, heard: str | None,
             word_final: bool = False) -> str | None:
@@ -122,7 +128,7 @@ def _parse_confusions(raw: Any, name: str) -> dict[str, tuple[str, ...]]:
 
 def _parse_corrections(raw: Any, name: str) -> Corrections:
     top = _entries(raw, name)
-    unknown = set(top) - {"substitution", "deletion", "insertion"}
+    unknown = set(top) - {"substitution", "deletion", "insertion", "low_score"}
     if unknown:
         raise ErrorDataError(f"{name}: 알 수 없는 항목 {sorted(unknown)}")
 
@@ -140,11 +146,19 @@ def _parse_corrections(raw: Any, name: str) -> Corrections:
     def flat(obj: Any, where: str) -> dict[str, str]:
         return {_phoneme(p, where): _text(t, f"{where} > {p}") for p, t in _entries(obj, where).items()}
 
+    low = _entries(top.get("low_score", {}), f"{name} > low_score")
+    unknown = set(low) - {"general", "by_phoneme"}
+    if unknown:
+        raise ErrorDataError(f"{name} > low_score: general / by_phoneme 만 쓸 수 있습니다 (받은 값 {sorted(unknown)})")
+    general = _text(low["general"], f"{name} > low_score > general") if "general" in low else None
+
     return Corrections(
         substitution=sub,
         deletion_word_final=flat(deletion.get("word_final", {}), f"{name} > deletion > word_final"),
         deletion_other=flat(deletion.get("other", {}), f"{name} > deletion > other"),
         insertion=flat(top.get("insertion", {}), f"{name} > insertion"),
+        low_score_general=general,
+        low_score_by_phoneme=flat(low.get("by_phoneme", {}), f"{name} > low_score > by_phoneme"),
     )
 
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import Literal
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ModelBackend = Literal["mock", "public", "custom"]
@@ -121,6 +122,11 @@ class Settings(BaseSettings):
     INSERTION_MIN_PROB: float = 0.5  # TODO(USER) 임시값
     # ... 이 길이(초) 이상 연속되면 insertion
     INSERTION_MIN_SEC: float = 0.06  # TODO(USER) 임시값
+    # 삽입이 감지된 단어의 점수에서 삽입 1개당 빼는 점수. 1 이상이어야 삽입이 있는 단어가 100점이 되지 않는다
+    # (1 미만이면 소수점 반올림으로 100.0 이 될 수 있음)
+    INSERTION_PENALTY: float = Field(10.0, ge=1.0, le=100.0)  # TODO(USER) 임시값
+    # error_type 이 null 인데 음소 점수가 이 값 미만이면 corrections.json 의 low_score 일반 안내 문구를 tip 에 넣는다
+    LOW_SCORE_TIP_THRESHOLD: float = Field(50.0, ge=0.0, le=100.0)  # TODO(USER) 임시값
 
     # ------------------------------------------------------------------
     # 재녹음 판정 (app/services/validity.py)
