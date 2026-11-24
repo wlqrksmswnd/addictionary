@@ -82,6 +82,35 @@ class Settings(BaseSettings):
     NLTK_DATA_DIR: str | None = None
     NLTK_AUTO_DOWNLOAD: bool = True
 
+    # ------------------------------------------------------------------
+    # 강제 정렬 (app/services/alignment.py)
+    # ------------------------------------------------------------------
+    # viterbi = 직접 구현(기본), torchaudio = torchaudio.functional.forced_align (설치 버전에 있을 때만)
+    ALIGN_BACKEND: Literal["viterbi", "torchaudio"] = "viterbi"
+
+    # ------------------------------------------------------------------
+    # GOP / 점수 (app/services/gop.py)
+    # GOP = 구간 평균(정답 음소 로그확률) - 구간 평균(프레임별 최대 음소 로그확률), 항상 <= 0
+    # ------------------------------------------------------------------
+    # 프레임별 최대를 구할 때 blank 를 제외할지 ("최대 '음소' 로그확률")
+    GOP_EXCLUDE_BLANK: bool = True
+    # 0~100 선형 환산: GOP <= GOP_SCORE_FLOOR → 0점, GOP >= GOP_SCORE_CEIL → 100점
+    # TODO(USER): 임시값. 실제 모델의 정상/오류 발음 GOP 분포를 본 뒤 조정할 것.
+    GOP_SCORE_FLOOR: float = -5.0
+    GOP_SCORE_CEIL: float = 0.0
+    # 단어 점수 = 단어 내 음소 점수 집계
+    WORD_SCORE_AGG: Literal["mean", "min"] = "mean"
+
+    # ------------------------------------------------------------------
+    # 재녹음 판정 (app/services/validity.py)
+    # TODO(USER): 모두 임시값. 실제 녹음(정상 / 다른 문장 / 중간에 멈춤)으로 분포를 본 뒤 조정할 것.
+    # ------------------------------------------------------------------
+    # 정렬 경로 전체(blank 포함) 프레임 평균 로그확률이 이보다 낮으면 text_mismatch
+    MIN_ALIGN_CONFIDENCE: float = -3.0
+    # 발화 길이 / 정답 음소 수 (초/음소). 보통 말하기는 약 0.08~0.12
+    MIN_SEC_PER_PHONEME: float = 0.03  # 미만 → too_short (문장을 다 읽지 않음)
+    MAX_SEC_PER_PHONEME: float = 0.5  # 초과 → too_slow
+
 
 @lru_cache
 def get_settings() -> Settings:

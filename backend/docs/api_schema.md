@@ -1,4 +1,4 @@
-# `/evaluate` API 스키마 (초안 v0.3)
+# `/evaluate` API 스키마 (초안 v0.4)
 
 > 앱 팀 전달용 문서. 백엔드의 모든 `/evaluate` 응답은 이 스키마를 따른다.
 > 스키마가 바뀌면 이 문서, 예시 JSON(`docs/examples/`), 서버 코드(`app/schemas/evaluate.py`)를 함께 수정한다.
@@ -61,14 +61,16 @@ HTTP 상태 코드: `200` = 평가 응답(`status`가 `ok` 또는 `retry`), `4xx
 
 ### `retry_reason` 코드
 
-> 현재 `/evaluate`는 고정 가짜 응답이라 아래 판정이 아직 적용되지 않는다. 판정 로직(`unsupported_format`, `no_speech`, `too_short`, `too_long`)은 서버에 구현되어 있고 파이프라인 연결 시 적용된다. `too_noisy`, `clipping`은 판정 기준 미정.
+> 현재 `/evaluate`는 고정 가짜 응답이라 아래 판정이 아직 적용되지 않는다. 판정 로직(`unsupported_format`, `no_speech`, `too_short`, `too_long`, `too_slow`, `text_mismatch`)은 서버에 구현되어 있고 파이프라인 연결 시 적용된다. `too_noisy`, `clipping`은 판정 기준 미정.
 
 | 코드 | 의미 | 앱 안내 문구 예시 |
 |---|---|---|
 | `unsupported_format` | 지원하지 않는 형식이거나 손상되어 디코딩할 수 없는 파일 | "녹음 파일을 읽을 수 없어요. 다시 녹음해 주세요." |
 | `no_speech` | 음성이 감지되지 않음(무음만 있음) | "목소리가 들리지 않아요. 다시 녹음해 주세요." |
-| `too_short` | 앞뒤 무음을 뺀 발화가 최소 길이(기본 0.3초) 미만 | "문장을 끝까지 읽어 주세요." |
+| `too_short` | 앞뒤 무음을 뺀 발화가 최소 길이(기본 0.3초) 미만이거나, 문장 길이에 비해 너무 짧음(문장을 다 읽지 않음) | "문장을 끝까지 읽어 주세요." |
 | `too_long` | 녹음이 최대 길이(기본 30초) 초과 | "조금 더 짧게 녹음해 주세요." |
+| `too_slow` | 문장 길이에 비해 발화가 너무 김(지나치게 느리거나 중간에 오래 멈춤) | "조금 더 자연스러운 속도로 읽어 주세요." |
+| `text_mismatch` | 녹음 내용이 목표 문장과 맞지 않음(다른 문장을 읽었거나 알아들을 수 없음) | "화면의 문장을 그대로 읽어 주세요." |
 | `too_noisy` | 배경 소음이 너무 큼 | "조용한 곳에서 다시 녹음해 주세요." |
 | `clipping` | 입력 음량이 너무 커서 소리가 찌그러짐 | "마이크에서 조금 떨어져서 녹음해 주세요." |
 
@@ -105,9 +107,9 @@ HTTP 상태 코드: `200` = 평가 응답(`status`가 `ok` 또는 `retry`), `4xx
 |---|---|---|
 | `expected` | string \| null | 정답 음소(ARPAbet, 강세 숫자 없음, 예: `"R"`). `error_type="insertion"`이면 `null`. |
 | `heard` | string \| null | 실제로 인식된 음소. `error_type="deletion"`이면 `null`. 정상 발음이면 `expected`와 같다. |
-| `start_sec` | number | 녹음 시작 기준 음소 시작 시각(초). 앱에서 해당 구간 재생에 사용 가능. |
+| `start_sec` | number | 녹음 시작 기준 음소 시작 시각(초). 앱에서 해당 구간 재생에 사용 가능. 같은 단어 안의 음소 구간은 빈틈없이 이어진다(음소 사이 짧은 쉼은 양쪽에 반씩 포함). |
 | `end_sec` | number | 음소 끝 시각(초). `end_sec >= start_sec`. 시간 해상도는 20ms. |
-| `gop` | number \| null | GOP(Goodness of Pronunciation) 원점수. 정답 음소 로그확률 기반으로 **0 이하**이며 0에 가까울수록 좋다. 화면 표시용이 아닌 분석용. `insertion`이면 `null`. |
+| `gop` | number \| null | GOP(Goodness of Pronunciation) 원점수 = 구간 평균(정답 음소 로그확률) − 구간 평균(프레임마다 가장 높은 음소 로그확률). **0 이하**이며 0이면 정답 음소가 가장 유력하게 들렸다는 뜻. 화면 표시용이 아닌 분석용. `insertion`이면 `null`. |
 | `score` | number (0~100) | 음소 점수(`gop`를 0~100으로 변환한 값). 화면에는 이 값을 사용. |
 | `error_type` | `null` \| `"substitution"` \| `"deletion"` \| `"insertion"` | `null`: 정상. `substitution`: 다른 음소로 발음(예: R→L). `deletion`: 음소를 빠뜨림. `insertion`: 없는 음소를 덧붙임(예: 단어 끝 '으'). |
 | `tip` | string \| null | 한국어 교정 팁. 오류가 있고 교정법 표에 해당 항목이 있을 때만 값이 있다. 정상이면 `null`. |
@@ -195,3 +197,4 @@ HTTP 상태 코드: `200` = 평가 응답(`status`가 `ok` 또는 `retry`), `4xx
 | v0.1 | 2026-11-23 | 초안 |
 | v0.2 | 2026-11-23 | 요청 형식(0절), 에러 응답(7절) 추가. `meta.model_backend`에 `fake` 추가 |
 | v0.3 | 2026-11-23 | `retry_reason`에 `unsupported_format` 추가, 지원 형식·길이 명시 |
+| v0.4 | 2026-11-24 | `retry_reason`에 `too_slow`, `text_mismatch` 추가. `too_short` 의미 확장. `gop` 정의, `start_sec`/`end_sec` 구간 규칙 명시 |
