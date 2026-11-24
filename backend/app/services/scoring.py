@@ -1,7 +1,7 @@
 """정렬·GOP·재녹음 판정 결과를 응답 스키마의 words[] / phonemes[] 로 조립한다.
 
-흐름: 길이 비율 확인 → 강제 정렬 → 정렬 신뢰도 확인 → 음소별 GOP·점수 → 단어별 묶기
-오류 판별(error_type, tip)은 다음 단계에서 채운다. 지금은 heard = expected, error_type = tip = null.
+흐름: 길이 비율 확인 → 강제 정렬 → 정렬 신뢰도 확인 → 음소별 GOP·점수 → 오류 판별(치환·탈락·삽입, 교정 문구)
+→ 단어별 묶기. 삽입 음소는 앞 음소의 단어에 넣고, 단어 점수에는 포함하지 않는다(정답 음소의 GOP 로만 계산).
 """
 
 from __future__ import annotations
@@ -15,6 +15,7 @@ from app.core.config import Settings, get_settings
 from app.core.constants import PHONEME_TO_INDEX
 from app.schemas.evaluate import PhonemeResult, RetryReason, WordResult
 from app.services.alignment import AlignmentError, AlignmentResult, forced_align, frames_to_sec
+from app.services.errors import ErrorReport, detect_errors
 from app.services.g2p import G2PResult
 from app.services.gop import PhonemeGop, aggregate_word_score, compute_gops
 from app.services.grouping import group_by_word
@@ -27,6 +28,7 @@ class PhonemeEvaluation:
     words: list[WordResult] | None = None  # retry 면 None
     alignment: AlignmentResult | None = None
     gops: list[PhonemeGop] | None = None
+    errors: ErrorReport | None = None
 
     @property
     def status(self) -> Literal["ok", "retry"]:
@@ -38,33 +40,61 @@ class PhonemeEvaluation:
 
 
 def build_words(g2p: G2PResult, alignment: AlignmentResult, gops: list[PhonemeGop],
-                time_offset_sec: float = 0.0, settings: Settings | None = None) -> list[WordResult]:
+                time_offset_sec: float = 0.0, settings: Settings | None = None,
+                errors: ErrorReport | None = None) -> list[WordResult]:
     """
     Args:
         time_offset_sec: 음소 시각에 더할 값. 무음 제거로 잘라낸 앞부분(AudioResult.trim_start_sec)을
             넣으면 시각이 원본 녹음 기준이 된다.
+        errors: detect_errors 결과. None 이면 오류 판별 없이 heard = expected, error_type = tip = null.
     """
     s = settings or get_settings()
-    if len(alignment.segments) != len(g2p.phonemes) or len(gops) != len(g2p.phonemes):
-        raise ValueError("alignment/gops do not match G2P phoneme sequence")
+    n = len(g2p.phonemes)
+    if len(alignment.segments) != n or len(gops) != n or (errors and len(errors.judgements) != n):
+        raise ValueError("alignment/gops/errors do not match G2P phoneme sequence")
 
-    phonemes = [
-        PhonemeResult(
-            expected=seg.phoneme,
-            heard=seg.phoneme,  # 오류 판별 전: 정답대로 들린 것으로 둔다
-            start_sec=round(time_offset_sec + seg.start_sec, 3),
-            end_sec=round(time_offset_sec + seg.end_sec, 3),
-            gop=round(g.gop, 4),
-            score=round(g.score, 1),
-            error_type=None,
-            tip=None,
-        )
-        for seg, g in zip(alignment.segments, gops)
-    ]
+    def sec(frame_sec: float) -> float:
+        return round(time_offset_sec + frame_sec, 3)
 
+    # 시간 순서대로 (항목 dict, 단어 인덱스) 목록을 만든다. 삽입은 해당 음소 바로 뒤.
+    insertions = sorted(errors.insertions, key=lambda i: i.start_frame) if errors else []
+    items: list[tuple[dict, int]] = []
+
+    def add_insertions(after: int) -> None:
+        for ins in insertions:
+            if ins.after_index == after:
+                items.append(({
+                    "expected": None, "heard": ins.phoneme,
+                    "start_sec": sec(ins.start_sec), "end_sec": sec(ins.end_sec),
+                    "gop": None, "score": 0.0, "error_type": "insertion", "tip": ins.tip,
+                }, ins.word_index))
+
+    add_insertions(-1)
+    for k, (seg, g) in enumerate(zip(alignment.segments, gops)):
+        j = errors.judgements[k] if errors else None
+        items.append(({
+            "expected": seg.phoneme,
+            "heard": j.heard if j else seg.phoneme,
+            "start_sec": sec(seg.start_sec), "end_sec": sec(seg.end_sec),
+            "gop": round(g.gop, 4), "score": round(g.score, 1),
+            "error_type": j.error_type if j else None,
+            "tip": j.tip if j else None,
+        }, g2p.phoneme_to_word[k]))
+        add_insertions(k)
+
+    # 표시용 구간이 삽입 구간과 겹치지 않도록 이웃 음소 구간을 잘라 낸다
+    for (a, _), (b, _) in zip(items, items[1:]):
+        if a["end_sec"] > b["start_sec"]:
+            if b["error_type"] == "insertion":
+                a["end_sec"] = b["start_sec"]
+            else:
+                b["start_sec"] = a["end_sec"]
+
+    phonemes = [PhonemeResult(**d) for d, _ in items]
     words = []
-    for group in group_by_word([w.word for w in g2p.words], phonemes, g2p.phoneme_to_word):
-        score = aggregate_word_score([p.score for p in group.items], s.WORD_SCORE_AGG)
+    for group in group_by_word([w.word for w in g2p.words], phonemes, [w for _, w in items]):
+        scored = [p.score for p in group.items if p.error_type != "insertion"]
+        score = aggregate_word_score(scored, s.WORD_SCORE_AGG)
         words.append(WordResult(
             word=group.word,
             score=round(score, 1),
@@ -106,5 +136,6 @@ def evaluate_phonemes(log_probs: Tensor, g2p: G2PResult, speech_sec: float | Non
         return PhonemeEvaluation(validity, alignment=alignment)
 
     gops = compute_gops(log_probs, alignment, s)
-    words = build_words(g2p, alignment, gops, time_offset_sec, s)
-    return PhonemeEvaluation(validity, words=words, alignment=alignment, gops=gops)
+    errors = detect_errors(log_probs, alignment, g2p, s)
+    words = build_words(g2p, alignment, gops, time_offset_sec, s, errors=errors)
+    return PhonemeEvaluation(validity, words=words, alignment=alignment, gops=gops, errors=errors)
