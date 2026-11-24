@@ -1,4 +1,4 @@
-"""Mock 모델로 정렬·GOP 결과를 표로 출력한다.
+"""Mock 모델로 정렬·GOP·오류 판별 결과를 표로 출력한다.
 
 실행: python -m scripts.demo_alignment
 retry 인 경우 응답에는 words 가 없지만, 정렬까지 진행됐다면 진단용으로 음소별 구간과 GOP 를 함께 출력한다.
@@ -21,6 +21,7 @@ SAMPLES = [
     ("TH → S (think → sink)", "I think so.", None, {"TH": "S"}),
     ("R → L (really → lilly)", "I really like it.", None, {"R": "L"}),
     ("V → B, F → P", "Thank you very much for the coffee.", None, {"V": "B", "F": "P"}),
+    ("어말 T 탈락 + 모음 삽입 (sit → si, down → downu)", "Sit down.", "S IH D AW N AH", None),
     ("다른 문장을 읽음", "Walk down the street.", "Blue whales eat krill daily.", None),
 ]
 
@@ -28,7 +29,12 @@ SAMPLES = [
 def main() -> None:
     for title, text, heard_text, subs in SAMPLES:
         g2p = sentence_to_phonemes(text)
-        heard = sentence_to_phonemes(heard_text).phonemes if heard_text else g2p.phonemes
+        if heard_text is None:
+            heard = g2p.phonemes
+        elif heard_text.isupper():  # 음소열을 직접 지정
+            heard = heard_text.split()
+        else:
+            heard = sentence_to_phonemes(heard_text).phonemes
         mel = torch.zeros(len(g2p.phonemes) * FRAMES_PER_PHONEME * 2, 80)
         log_probs = MockPhonemeModel(heard, substitutions=subs).predict(mel)
         res = evaluate_phonemes(log_probs, g2p)
@@ -44,11 +50,14 @@ def main() -> None:
             words = build_words(g2p, res.alignment, compute_gops(log_probs, res.alignment))
         if not words:
             continue
-        print(f"{'word':<14}{'phoneme':<9}{'start':>7}{'end':>7}{'gop':>9}{'score':>7}")
+        print(f"{'word':<14}{'exp':<5}{'heard':<6}{'start':>6}{'end':>6}{'gop':>8}{'score':>7}  error / tip")
         for w in words:
             for i, p in enumerate(w.phonemes):
                 label = f"{w.word} ({w.score:.0f})" if i == 0 else ""
-                print(f"{label:<14}{p.expected:<9}{p.start_sec:>7.2f}{p.end_sec:>7.2f}{p.gop:>9.3f}{p.score:>7.1f}")
+                gop = f"{p.gop:8.3f}" if p.gop is not None else f"{'-':>8}"
+                err = f"  {p.error_type}: {p.tip or '(문구 없음)'}" if p.error_type else ""
+                print(f"{label:<14}{p.expected or '-':<5}{p.heard or '-':<6}"
+                      f"{p.start_sec:6.2f}{p.end_sec:6.2f}{gop}{p.score:7.1f}{err}")
 
 
 if __name__ == "__main__":
