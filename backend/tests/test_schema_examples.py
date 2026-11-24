@@ -44,3 +44,30 @@ def test_error_example_validates():
     from app.schemas.error import ErrorResponse
 
     ErrorResponse.model_validate_json((EXAMPLES / "error_missing_audio.json").read_text(encoding="utf-8"))
+
+
+def test_fake_example_follows_scoring_and_tip_rules():
+    """가짜 응답 예시가 현재 점수 규칙(삽입 감점)과 교정 문구 표를 따르는지 (규칙이 바뀌면 예시도 갱신)."""
+    from app.core.config import get_settings
+    from app.services.errors import load_corrections
+
+    s, c = get_settings(), load_corrections()
+    data = json.loads((EXAMPLES / "evaluate_ok.json").read_text(encoding="utf-8"))
+    for w in data["words"]:
+        scored = [p["score"] for p in w["phonemes"] if p["error_type"] != "insertion"]
+        n_ins = len(w["phonemes"]) - len(scored)
+        expected = max(0.0, sum(scored) / len(scored) - s.INSERTION_PENALTY * n_ins)
+        assert w["score"] == pytest.approx(expected, abs=0.05), w["word"]
+        assert w["error_prob"] == pytest.approx(1 - expected / 100, abs=0.001), w["word"]
+        if n_ins:
+            assert w["score"] < 100 and w["error_prob"] > 0
+        for p in w["phonemes"]:
+            if p["error_type"] is None and p["score"] >= s.LOW_SCORE_TIP_THRESHOLD:
+                assert p["tip"] is None
+            elif p["error_type"] is None:
+                assert p["tip"] == c.low_score_tip(p["expected"])
+            elif p["tip"] is not None:
+                assert p["tip"] in {
+                    c.tip(p["error_type"], p["expected"], p["heard"], word_final=True),
+                    c.tip(p["error_type"], p["expected"], p["heard"], word_final=False),
+                }
