@@ -54,8 +54,8 @@ class SentenceResult(_Strict):
 
 
 class PitchPoint(_Strict):
-    t: float = Field(ge=0, description="초 단위 시각")
-    f0: float | None = Field(description="Hz. 무성 구간이면 null")
+    t: float = Field(ge=0, description="그 곡선의 녹음 기준 시각(초)")
+    semitone: float = Field(description="화자 평균 높이 기준 반음 (0 = 평균, +는 높게, -는 낮게)")
 
 
 class IntonationResult(_Strict):
@@ -65,6 +65,12 @@ class IntonationResult(_Strict):
     distance: float = Field(ge=0)
     user_curve: list[PitchPoint]
     ref_curve: list[PitchPoint]
+
+    @model_validator(mode="after")
+    def _check(self) -> IntonationResult:
+        if len(self.user_curve) != len(self.ref_curve):
+            raise ValueError("user_curve and ref_curve must have the same length (i-th points correspond)")
+        return self
 
 
 class Meta(_Strict):

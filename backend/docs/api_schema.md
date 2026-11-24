@@ -1,4 +1,4 @@
-# `/evaluate` API 스키마 (초안 v0.6)
+# `/evaluate` API 스키마 (초안 v0.7)
 
 > 앱 팀 전달용 문서. 백엔드의 모든 `/evaluate` 응답은 이 스키마를 따른다.
 > 스키마가 바뀌면 이 문서, 예시 JSON(`docs/examples/`), 서버 코드(`app/schemas/evaluate.py`)를 함께 수정한다.
@@ -133,23 +133,27 @@ HTTP 상태 코드: `200` = 평가 응답(`status`가 `ok` 또는 `retry`), `4xx
 
 ## 5. `intonation`
 
+pitch(목소리 높낮이) 곡선을 기준 음성과 DTW로 비교한 결과. 음소 평가와 독립이다.
+사용자나 기준 음성에서 유성음이 거의 없거나(전부 무성음) 너무 짧으면 **`intonation`은 `null`**이다(에러로 처리하지 않음).
+
 | 필드 | 타입 | 설명 |
 |---|---|---|
-| `score` | number (0~100) | 억양 유사도 점수. |
+| `score` | number (0~100) | 억양 유사도 점수. 정렬 경로 1스텝당 평균 반음 차이를 서버 기준값으로 환산(기준값은 임시). |
 | `reference` | `"native"` \| `"tts"` | 비교 기준 음성. `native`: 원어민 녹음. `tts`: 원어민 녹음이 없어 TTS 음성 사용. |
-| `counts_toward_total` | boolean | 억양 점수가 `sentence.score`에 반영되었는지 여부. TTS 기준일 때는 반영하지 않는 것을 기본으로 한다(미정). |
-| `distance` | number (≥0) | 사용자와 기준 pitch 곡선 사이의 DTW 거리. 작을수록 비슷하다. 분석용. |
-| `user_curve` | array of `{t, f0}` | 사용자 pitch 곡선. |
-| `ref_curve` | array of `{t, f0}` | 기준 음성 pitch 곡선. |
+| `counts_toward_total` | boolean | 억양 점수가 `sentence.score`에 반영되는지. **`native`이면 `true`, `tts`이면 `false`** (TTS 억양은 참고용). |
+| `distance` | number (≥0) | 사용자와 기준 곡선 사이의 DTW 거리(반음 차이 합). 작을수록 비슷하다. 분석용. |
+| `user_curve` | array of `{t, semitone}` | 사용자 억양 곡선. 최대 100개 점. |
+| `ref_curve` | array of `{t, semitone}` | 기준 억양 곡선. **`user_curve`와 길이가 같고, i번째 점끼리 서로 대응한다**(DTW로 말 속도 차이를 맞춘 결과). |
 
-### pitch 곡선 점 `{t, f0}`
+### 억양 곡선 점 `{t, semitone}`
 
 | 필드 | 타입 | 설명 |
 |---|---|---|
-| `t` | number | 각 곡선의 녹음 시작 기준 시각(초). 두 곡선은 길이·시간축이 다를 수 있다. |
-| `f0` | number \| null | 기본 주파수(Hz). 무성 구간(자음, 쉼)은 `null` → 앱은 선을 끊어서 그린다. |
+| `t` | number | **그 곡선 자신의** 녹음 시작 기준 시각(초). 말 속도가 다르면 같은 i번째 점이라도 두 곡선의 `t`가 다르다. 시간 순서는 되돌아가지 않는다. |
+| `semitone` | number | 목소리 높이를 반음 단위로 나타낸 값. **그 사람의 평균 높이 = 0**(높은 목소리/낮은 목소리 차이는 빠져 있음). +면 평균보다 높게, −면 낮게 말한 부분. 무성 구간(자음, 쉼)은 앞뒤 유성음 사이를 이어서 채우므로 `null`은 없다. |
 
-미정: 곡선 샘플 간격, 화자 간 비교를 위한 정규화 방식(Hz 그대로 vs 반음 단위 변환), 그래프에서 두 곡선의 시간축 맞추기 방식.
+앱 그래프 권장: x축을 점 번호(0~N−1, 두 곡선 공통)로 두고 두 곡선을 겹쳐 그리면 말 속도와 상관없이 억양 모양을 비교할 수 있다. 실제 시간 축이 필요하면 각 곡선의 `t`를 쓴다.
+
 
 ---
 
@@ -200,3 +204,4 @@ HTTP 상태 코드: `200` = 평가 응답(`status`가 `ok` 또는 `retry`), `4xx
 | v0.4 | 2026-11-24 | `retry_reason`에 `too_slow`, `text_mismatch` 추가. `too_short` 의미 확장. `gop` 정의, `start_sec`/`end_sec` 구간 규칙 명시 |
 | v0.5 | 2026-11-25 | `error_type`/`heard`/`tip` 판정 규칙 명시(혼동 후보 목록, 교정 문구 표). 삽입 음소 위치와 단어 점수 제외 규칙 명시. 형식 변경 없음 |
 | v0.6 | 2026-11-25 | 필드 형식 변경 없음, **값의 의미 변경**: `words[].score`에 삽입 감점 적용(삽입 있는 단어는 100점 불가, `error_prob` > 0). `tip`은 `error_type`이 `null`이어도 점수가 낮으면 일반 안내 문구가 들어갈 수 있음 |
+| v0.7 | 2026-11-25 | **형식 변경**: 억양 곡선 점 `{t, f0}` → `{t, semitone}` (Hz/무성음 null → 화자 평균 기준 반음, null 없음). `user_curve`와 `ref_curve`는 길이가 같고 i번째 점끼리 대응(DTW 정렬, 최대 100점). `counts_toward_total` 규칙 확정(native=true, tts=false). 유성음 부족 시 `intonation`=null |
