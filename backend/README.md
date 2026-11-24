@@ -4,7 +4,7 @@
 작업 규칙과 고정 규약은 [`CLAUDE.md`](CLAUDE.md), 응답 형식은 [`docs/api_schema.md`](docs/api_schema.md) 참고.
 결정이 필요한 값·임시값 목록은 [`docs/todo_user.md`](docs/todo_user.md).
 
-> 상태: 단계 4. 음성 전처리·로그 멜·G2P·강제 정렬·GOP·재녹음 판정·오류 유형 판별 구현 완료(아직 `/evaluate`에 연결 전). `POST /evaluate`는 **고정 가짜 응답**(`meta.model_backend = "fake"`)을 반환한다.
+> 상태: 단계 5. 음성 전처리·로그 멜·G2P·강제 정렬·GOP·재녹음 판정·오류 유형 판별·억양 평가 구현 완료(아직 `/evaluate`에 연결 전). `POST /evaluate`는 **고정 가짜 응답**(`meta.model_backend = "fake"`)을 반환한다.
 
 ## 구조
 
@@ -16,14 +16,14 @@ app/
   schemas/    evaluate.py(/evaluate 응답 pydantic 모델)
   services/   audio.py(FFmpeg 변환·VAD·길이 검증), features.py(로그 멜), g2p.py, grouping.py,
               alignment.py(CTC 강제 정렬), gop.py, validity.py(재녹음 판정), errors.py(오류 유형·교정 문구),
-              scoring.py(words[] 조립),
+              scoring.py(words[] 조립), pitch.py(F0·반음 곡선), intonation.py(DTW 억양 비교),
               storage.py(업로드 비동기 저장·요청별 임시 디렉터리), fake_evaluator.py
   db/         SQLAlchemy 모델(users, sentences, evaluations), 세션
 migrations/   Alembic 마이그레이션
 configs/      thresholds.yaml (판정 기준값, 미정 값은 null)
 data/         confusions.json(혼동 후보), corrections.json(교정 문구 초안), samples/(샘플 음성)
 docs/         api_schema.md, examples/(응답 예시 JSON)
-scripts/      demo_alignment.py(Mock 정렬·GOP 출력)
+scripts/      demo_alignment.py(Mock 정렬·GOP 출력), bench_dtw.py(FastDTW vs band DTW 시간 비교)
 tests/
 ```
 
@@ -113,6 +113,36 @@ Mock으로 결과 보기: `python -m scripts.demo_alignment` (정상 / TH→S / 
 - 삽입 감점: 단어 점수 = 정답 음소 점수 집계 − `INSERTION_PENALTY` × 삽입 수(최소 1점이라 삽입이 있으면 100점 불가).
 - 삽입 위치: 단어 안 자음 사이(street의 S_T) → 그 자리 / 단어 끝 자음 뒤·문장 끝 → 앞 단어 끝 / 문장 맨 앞 → 첫 단어 맨 앞.
 - **모든 판정 규칙과 기준값은 Mock 확률로만 검증했다.** 실제 모델 출력(8단계)으로 다시 확인해야 한다(`docs/todo_user.md` 맨 앞).
+
+## 억양 평가 (pitch + DTW)
+
+음소 모델과 독립. `intonation.evaluate_intonation(사용자 파형, 기준 파형, "native"|"tts")`.
+
+1. **pitch** (`pitch.py`): `librosa.pyin`으로 F0 추출(10ms 간격) → 반음 변환 → 유성음 평균을 빼서 목소리 높이 차이 제거 → 무성음은 `PITCH_UNVOICED`(interpolate: 유성음 사이 선형 보간, 앞뒤는 잘라냄 / drop: 제외). 유성음이 `PITCH_MIN_VOICED_SEC` 미만이면 `too_short`, 전혀 없으면 `no_voiced` 사유 코드(예외 아님) → 응답 `intonation`=null
+2. **DTW** (`intonation.py`): 기본 FastDTW(`INTONATION_FASTDTW_RADIUS`=10). `INTONATION_DTW_METHOD=band`로 Sakoe-Chiba band DTW(`INTONATION_DTW_BAND`=30)도 쓸 수 있다
+3. **점수**: 거리 ÷ 정렬 경로 길이(스텝당 평균 반음 차이) → `INTONATION_DIST_BEST`(100점)~`INTONATION_DIST_WORST`(0점) 선형 환산 (임시값)
+4. **응답 곡선**: DTW 경로를 따라 대응점을 짝지어 `user_curve`/`ref_curve` 길이를 맞추고 최대 100점으로 줄임
+5. `reference`가 `native`면 `counts_toward_total=true`, `tts`면 `false`
+
+### FastDTW는 근사값이다
+
+- **FastDTW는 정확한 DTW가 아니다.** 곡선을 거칠게 줄여 경로를 찾고 반경(radius) 안에서만 다듬는 근사 알고리즘이라, 거리가 정확한 DTW보다 **같거나 크다**(최적 경로를 놓칠 수 있음). 반경이 클수록 정확해지지만 느려진다.
+- band DTW는 band 안에서 **정확한** DTW다. band가 최적 경로를 포함하면 정확한 DTW와 거리가 같다.
+- FastDTW의 radius는 근사 정확도를 위한 값이라 **시간 늘이기 폭을 제한하지 않는다.** 그래서 서로 다른 억양도 한쪽 곡선의 한 점에 오래 머무는 방식으로 꽤 가깝게 맞춰질 수 있다(합성 음성에서 '계속 내림' vs '올라갔다 내려옴': FastDTW 0.55 → band 0.77 반음/스텝). band는 이를 막고, 말 속도 차이는 대각선을 길이 비율로 기울여 그대로 허용한다.
+
+### 속도 비교 (`python -m scripts.bench_dtw`)
+
+이 환경(Windows, Python 3.12)의 결과 — **fastdtw 0.3.4가 C 확장 없이 순수 Python으로 설치됨**:
+
+| 곡선 길이 | FastDTW (r=10) | band DTW (±30) | 정확한 DTW | 빠른 쪽 | 근사 오차 |
+|---|---|---|---|---|---|
+| 1초 (100×125) | 25.4ms | 1.3ms | 3ms | band ×19 | 0% |
+| 3초 (300×375) | 67.2ms | 5.1ms | 22ms | band ×13 | 0% |
+| 10초 (1000×1250) | 304.9ms | 19.6ms | 238ms | band ×16 | 0% |
+| 30초 (3000×3750) | 1043.9ms | 74.9ms | 생략 | band ×14 | - |
+
+- 이 입력과 설치 상태에서는 **band DTW가 모든 길이에서 더 빨랐다.** FastDTW가 항상 빠르지는 않다. C 확장이 있는 환경이나 band를 넓게 잡으면 결과가 달라질 수 있으므로 배포 환경에서 다시 돌려 볼 것.
+- pyin 첫 호출은 numba 컴파일로 약 7초가 걸린다(이후 약 0.1초/2초 음성). 서버 시작 시 미리 한 번 호출해 두는 것을 고려.
 
 ## 실행 (로컬, SQLite)
 

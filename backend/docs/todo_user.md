@@ -6,7 +6,7 @@
 - **임시값**: 동작하도록 넣어 둔 값. 근거 없이 정한 출발점이므로 반드시 다시 정해야 한다.
 - **미정**: 값이 비어 있거나(`null`/`None`) 기능이 아직 없다.
 
-최종 갱신: 2026-11-25 (4단계 보완 시점)
+최종 갱신: 2026-11-25 (5단계 완료 시점)
 
 > ### ⚠ Mock 으로만 검증됨 — 8단계(실제 모델 연결)에서 다시 확인할 것
 >
@@ -91,11 +91,22 @@
 
 ## 6. 억양
 
+> 억양 비교도 **합성 음성(지정한 F0 곡선을 따르는 하모닉 신호)으로만 검증**했다. 실제 사람 목소리는 pyin 오차·떨림·
+> 자연스러운 변동이 있어 같은 억양끼리도 거리가 더 크다. 원어민/학습자 녹음으로 다시 확인할 것.
+
 | 항목 | 현재 | 위치 | 확정에 필요한 것 |
 |---|---|---|---|
-| TTS 기준일 때 억양 점수를 총점에 반영할지 | **미정** | `configs/thresholds.yaml` | 기획 결정 |
-| 총점에서 억양 점수 비중 | **미정** | `configs/thresholds.yaml` | 기획 결정 + 실제 사용자 평가 |
-| 억양 곡선 샘플 간격, 정규화 방식(Hz / 반음) | **미정** | `docs/api_schema.md` | 억양 단계 구현 + 앱 그래프 요구사항 |
+| 점수 환산 `INTONATION_DIST_BEST` (스텝당 평균 반음 차이 → 100점) | **임시값** 0.2 | `app/core/config.py` | **원어민 음성끼리** 비교한 거리 분포(같은 문장을 여러 원어민이 읽은 녹음). 합성 음성 기준으로는 같은 억양 변형 ≤ 0.04 |
+| 점수 환산 `INTONATION_DIST_WORST` (→ 0점) | **임시값** 1.0 | `app/core/config.py` | 원어민 vs 억양이 확실히 다른 녹음(평서문↔의문문 등)의 거리 분포. 합성 기준 '끝 올림' ≈ 1.0, '계속 내림' ≈ 0.55 |
+| DTW 방식 `INTONATION_DTW_METHOD` | **임시값** fastdtw (요청대로) | `app/core/config.py` | 실제 음성에서 두 방식의 점수 분리도 비교. 합성 음성에서는 band 가 다른 억양을 더 잘 구분했고(과도한 시간 늘이기 방지) 이 환경에서 13~19배 빨랐다 (README 벤치 표) |
+| `INTONATION_DTW_BAND` (band 반폭) | **임시값** 30프레임(0.3초) | `app/core/config.py` | 실제 음성의 지역적 말 속도 변화 폭 |
+| 최소 유성음 길이 `PITCH_MIN_VOICED_SEC` | **임시값** 0.3초 | `app/core/config.py` | 짧은 문장(한두 단어)에서 억양 점수를 낼지 결정 |
+| 무성음 처리 `PITCH_UNVOICED` | interpolate (기본) | `app/core/config.py` | 실제 음성에서 interpolate / drop 결과 비교 |
+| TTS 기준일 때 억양 점수를 총점에 반영할지 | 확정: 반영 안 함 (`tts` → `counts_toward_total=false`) | `app/services/intonation.py` | — |
+| 총점에서 억양 점수 비중 (`native` 일 때) | **미정** | `configs/thresholds.yaml` | 기획 결정 + 실제 사용자 평가 (점수 보정 단계) |
+| 억양 사유 코드(`too_short`, `no_voiced`)를 응답에 노출할지 | **미정** (지금은 `intonation`=null 만) | `docs/api_schema.md` | 앱에서 "억양을 평가할 수 없었어요" 이유를 보여줄지 앱 팀과 협의 |
+| fastdtw C 확장 | **미설치** (순수 Python) | — | 배포 환경에서 C 확장 설치 여부 확인 후 `scripts/bench_dtw.py` 다시 실행 |
+| pyin 첫 호출 지연(약 7초, numba 컴파일) | 대응 안 함 | — | API 연결 단계에서 서버 시작 시 미리 호출(warm-up) 여부 결정 |
 
 ## 7. 앱 팀 / 기획 / 운영
 
