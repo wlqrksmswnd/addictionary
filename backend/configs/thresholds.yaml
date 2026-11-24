@@ -12,5 +12,5 @@ scoring:
   word_highlight_error_prob: null  # TODO(USER): 단어 하이라이트 기준 (앱 팀과 협의)
 
 intonation:
-  count_tts_reference: null  # TODO(USER): TTS 기준일 때 억양 점수를 총점에 반영할지
+  # TTS 기준 억양은 총점에 반영하지 않는다 (확정, app/services/intonation.py counts_toward_total)
   weight_in_total: null      # TODO(USER): 총점에서 억양 점수 비중

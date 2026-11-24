@@ -129,6 +129,34 @@ class Settings(BaseSettings):
     LOW_SCORE_TIP_THRESHOLD: float = Field(50.0, ge=0.0, le=100.0)  # TODO(USER) 임시값
 
     # ------------------------------------------------------------------
+    # pitch / 억양 (app/services/pitch.py, app/services/intonation.py). 음소 모델과 독립
+    # ------------------------------------------------------------------
+    # pyin 탐색 범위(Hz). 성인 남성 약 85~180, 여성 약 165~255, 아이는 400 이상까지 → 여유를 둔 일반적인 말소리 범위
+    PITCH_FMIN: float = 65.0
+    PITCH_FMAX: float = 600.0
+    # pyin 분석 창(샘플). 64ms @16kHz — 65Hz(주기 15ms)를 여러 주기 담을 수 있는 길이. 홉은 10ms(160) 고정
+    PITCH_FRAME_LENGTH: int = 1024
+    # 무성음(NaN) 처리: interpolate = 유성음 사이 구간 선형 보간(앞뒤 무성음은 잘라냄), drop = 무성음 프레임 제외
+    PITCH_UNVOICED: Literal["interpolate", "drop"] = "interpolate"
+    # 유성음 프레임 합계가 이 길이(초) 미만이면 사유 코드 too_short (전부 무성음이면 no_voiced)
+    PITCH_MIN_VOICED_SEC: float = 0.3  # TODO(USER) 임시값
+
+    # 점수에 쓰는 DTW: fastdtw(기본, 근사) / band(Sakoe-Chiba band 안에서 정확, 과도한 시간 늘이기를 막음)
+    # TODO(USER): 원어민 음성으로 두 방식의 점수 분리도와 속도(scripts/bench_dtw.py)를 비교해 결정
+    INTONATION_DTW_METHOD: Literal["fastdtw", "band"] = "fastdtw"
+    # FastDTW 반경(프레임). 10ms 곡선 기준 10 = 0.1초. 근사 정확도용이며 시간 늘이기 폭을 제한하지는 않는다
+    INTONATION_FASTDTW_RADIUS: int = 10
+    # Sakoe-Chiba band 반폭(프레임). 대각선은 두 곡선 길이 비율에 맞춰 기울인다(말 속도 차이는 band 밖으로 안 나감)
+    INTONATION_DTW_BAND: int = 30
+    # 점수 환산: 정렬 경로 1스텝당 평균 거리(반음)가 BEST 이하 → 100점, WORST 이상 → 0점, 사이는 선형
+    # TODO(USER): 임시값. 합성 음성 기준(같은 억양 변형 ≤ 0.04, 끝 올림 억양 ≈ 1.0)으로 잡았다.
+    #             실제 음성은 pyin 잡음·자연스러운 변동으로 거리가 더 크므로 원어민끼리 비교한 거리 범위를 측정해서 정할 것
+    INTONATION_DIST_BEST: float = 0.2  # TODO(USER) 임시값
+    INTONATION_DIST_WORST: float = 1.0  # TODO(USER) 임시값
+    # 응답 user_curve / ref_curve 최대 점 수 (앱 그래프용)
+    INTONATION_CURVE_MAX_POINTS: int = Field(100, ge=2)
+
+    # ------------------------------------------------------------------
     # 재녹음 판정 (app/services/validity.py)
     # TODO(USER): 모두 임시값. 실제 녹음(정상 / 다른 문장 / 중간에 멈춤)으로 분포를 본 뒤 조정할 것.
     # ------------------------------------------------------------------

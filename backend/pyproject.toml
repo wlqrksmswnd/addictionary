@@ -23,6 +23,8 @@ dependencies = [
     "webrtcvad-wheels>=2.0.14",
     "g2p_en>=2.1.0",
     "nltk>=3.9",
+    "librosa>=0.10",  # pyin F0 추출
+    "fastdtw>=0.3.4",  # 억양 곡선 비교 (C 확장 빌드 실패 시 순수 Python 으로 동작)
 ]
 
 [project.optional-dependencies]
