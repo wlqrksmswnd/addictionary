@@ -102,6 +102,27 @@ class Settings(BaseSettings):
     WORD_SCORE_AGG: Literal["mean", "min"] = "mean"
 
     # ------------------------------------------------------------------
+    # 오류 유형 판별 (app/services/errors.py)
+    # 확률 비교는 GOP 와 같이 GOP_EXCLUDE_BLANK=True 면 blank 를 빼고 음소끼리 다시 정규화한 확률을 쓴다.
+    # TODO(USER): 아래 판정 기준은 모두 임시값. 실제 모델 출력(정상 / 혼동 / 탈락 / 모음 삽입 녹음)으로 조정할 것.
+    # ------------------------------------------------------------------
+    # 상대 경로는 backend/ 기준
+    CONFUSIONS_PATH: str = "data/confusions.json"
+    CORRECTIONS_PATH: str = "data/corrections.json"
+    # 치환: 음소 구간에서 (혼동 후보 평균 확률 - 정답 평균 확률) 이 이 값 이상이면 substitution
+    SUBSTITUTION_MIN_PROB_DIFF: float = 0.2  # TODO(USER) 임시값
+    # 탈락: 정렬 구간이 이 길이(초) 이하이고 ...
+    DELETION_MAX_SEC: float = 0.04  # TODO(USER) 임시값
+    # ... 정답 음소 평균 확률(blank 포함 원래 확률)이 이 값 미만이고, 구간이 blank 나 이웃 음소로 설명되면 deletion
+    DELETION_MAX_PROB: float = 0.3  # TODO(USER) 임시값
+    # 탈락을 판정할 음소 범위: 단어 끝 자음만 / 자음 전체 / 전체
+    DELETION_SCOPE: Literal["word_final_consonant", "consonant", "any"] = "consonant"  # TODO(USER) 임시값
+    # 삽입: 정렬상 blank 인 구간에서 한 모음의 확률이 이 값 이상으로 ...
+    INSERTION_MIN_PROB: float = 0.5  # TODO(USER) 임시값
+    # ... 이 길이(초) 이상 연속되면 insertion
+    INSERTION_MIN_SEC: float = 0.06  # TODO(USER) 임시값
+
+    # ------------------------------------------------------------------
     # 재녹음 판정 (app/services/validity.py)
     # TODO(USER): 모두 임시값. 실제 녹음(정상 / 다른 문장 / 중간에 멈춤)으로 분포를 본 뒤 조정할 것.
     # ------------------------------------------------------------------

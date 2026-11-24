@@ -6,8 +6,7 @@ retry:
   min_snr_db: null          # TODO(USER): too_noisy 판정 SNR 기준
   max_clipping_ratio: null  # TODO(USER): clipping 판정 비율
 
-gop:
-  error_threshold: null     # TODO(USER): 음소 오류 판정 GOP 기준
+# 음소 오류 판정 기준(SUBSTITUTION_*, DELETION_*, INSERTION_*)은 app/core/config.py(Settings, .env)에 있다.
 
 scoring:
   word_highlight_error_prob: null  # TODO(USER): 단어 하이라이트 기준 (앱 팀과 협의)

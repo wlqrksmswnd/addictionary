@@ -30,6 +30,11 @@ NUM_PHONEMES: Final[int] = len(PHONEMES)  # 40
 PHONEME_TO_INDEX: Final[dict[str, int]] = {p: i for i, p in enumerate(PHONEMES)}
 INDEX_TO_PHONEME: Final[dict[int, str]] = dict(enumerate(PHONEMES))
 
+# ARPAbet 모음 15개 (이중모음, ER 포함). 나머지 24개는 자음
+VOWELS: Final[frozenset[str]] = frozenset({
+    "AA", "AE", "AH", "AO", "AW", "AY", "EH", "ER", "EY", "IH", "IY", "OW", "OY", "UH", "UW",
+})
+
 # ---------------------------------------------------------------------------
 # 오디오 규약
 # ---------------------------------------------------------------------------
