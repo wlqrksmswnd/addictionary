@@ -3,7 +3,7 @@
 사용자 녹음을 받아 음소 단위로 평가하고, 점수·오류·교정 팁·억양 비교 결과를 JSON으로 돌려주는 FastAPI 서버.
 작업 규칙과 고정 규약은 [`CLAUDE.md`](CLAUDE.md), 응답 형식은 [`docs/api_schema.md`](docs/api_schema.md) 참고.
 
-> 상태: 단계 2. 음성 전처리·로그 멜·G2P 구현 완료(아직 `/evaluate`에 연결 전). `POST /evaluate`는 **고정 가짜 응답**(`meta.model_backend = "fake"`)을 반환한다.
+> 상태: 단계 3. 음성 전처리·로그 멜·G2P·강제 정렬·GOP·재녹음 판정 구현 완료(아직 `/evaluate`에 연결 전). `POST /evaluate`는 **고정 가짜 응답**(`meta.model_backend = "fake"`)을 반환한다.
 
 ## 구조
 
@@ -14,12 +14,14 @@ app/
   models/     base.py(PhonemeModel, ScoreCalibrator 인터페이스), mock.py, factory.py
   schemas/    evaluate.py(/evaluate 응답 pydantic 모델)
   services/   audio.py(FFmpeg 변환·VAD·길이 검증), features.py(로그 멜), g2p.py, grouping.py,
+              alignment.py(CTC 강제 정렬), gop.py, validity.py(재녹음 판정), scoring.py(words[] 조립),
               storage.py(업로드 비동기 저장·요청별 임시 디렉터리), fake_evaluator.py
   db/         SQLAlchemy 모델(users, sentences, evaluations), 세션
 migrations/   Alembic 마이그레이션
 configs/      thresholds.yaml (판정 기준값, 미정 값은 null)
 data/         corrections.json(교정 팁 초안), samples/(샘플 음성)
 docs/         api_schema.md, examples/(응답 예시 JSON)
+scripts/      demo_alignment.py(Mock 정렬·GOP 출력)
 tests/
 ```
 
@@ -73,6 +75,23 @@ webrtcvad 동작 메모:
   조회 순서: 동형이의어(품사) → CMUdict → g2p_en 신경망 예측(`oov=True`). 강세 숫자 제거, 숫자는 영어로 풀어 읽음("3" → TH R IY).
   - 알려진 한계: g2p_en의 동형이의어 데이터가 부정확하다(예: "I live here" → L AY V, "I will read" → R EH D). g2p_en 자체 출력과 동일.
 - `grouping.group_by_word(단어들, 음소별 결과, 단어 인덱스)` → 단어 단위로 묶기(정렬·GOP 결과에 재사용).
+
+## 강제 정렬 / GOP / 재녹음 판정
+
+`scoring.evaluate_phonemes(log_probs[T', 40], g2p결과, speech_sec, time_offset_sec)` 하나로 실행된다.
+
+1. **길이 비율** (`validity.check_duration`): 발화 초 / 정답 음소 수가 `MIN_SEC_PER_PHONEME` 미만 → `too_short`, `MAX_SEC_PER_PHONEME` 초과 → `too_slow`
+2. **강제 정렬** (`alignment.forced_align`): CTC Viterbi. `ALIGN_BACKEND=viterbi`(직접 구현, 기본) 또는 `torchaudio`(`torchaudio.functional.forced_align`, 같은 인터페이스)
+3. **정렬 신뢰도** (`validity.check_alignment`): 정렬 경로 전체 평균 로그확률이 `MIN_ALIGN_CONFIDENCE` 미만 → `text_mismatch`
+4. **GOP** (`gop.compute_gops`): 구간 평균(정답 음소 로그확률) − 구간 평균(프레임별 최대 음소 로그확률, blank 제외). 0~100은 `GOP_SCORE_FLOOR`(0점)~`GOP_SCORE_CEIL`(100점) 선형 환산
+5. **조립** (`scoring.build_words`): 응답 `words[]`/`phonemes[]`. 단어 점수는 `WORD_SCORE_AGG`(mean|min). `error_type`/`tip`은 아직 null
+
+정렬 동작 메모:
+- 음소 구간은 두 가지다. GOP는 음소로 정렬된 프레임만 쓰고, 응답 `start_sec`/`end_sec`는 음소 사이 blank를 양쪽에 반씩 붙인 표시용 구간(빈틈 없음)이다.
+- **정확한 동점은 blank로 정렬한다.** 잘못 발음한 구간은 그 음소와 이웃 음소 모두 확률이 낮아 동점이 생기는데, 이웃이 그 프레임을 가져가면 멀쩡한 이웃 점수까지 깎인다(Mock 테스트로 발견). blank 쪽에 아주 작은 보너스(1e-6)를 줘서 정확한 동점만 blank가 이기게 했다. torchaudio 백엔드에는 이 규칙이 없어 동점 입력에서 결과가 다를 수 있다.
+- 한계: 잘못 발음한 음소는 표시용 구간이 실제 구간의 일부만 덮는다(나머지는 다음 음소 표시 구간에 붙음). 점수에는 영향 없음.
+
+Mock으로 결과 보기: `python -m scripts.demo_alignment` (정상 / TH→S / R→L / V→B·F→P / 다른 문장)
 
 ## 실행 (로컬, SQLite)
 
