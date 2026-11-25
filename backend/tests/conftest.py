@@ -1,12 +1,21 @@
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass, field
 from pathlib import Path
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from app.core.config import get_settings
+from app.core.config import Settings, get_settings
 from app.db.session import get_engine, get_sessionmaker
+from app.services import http as http_mod
 
 SAMPLE_WAV = Path(__file__).resolve().parents[1] / "data" / "samples" / "tone_440hz_1s.wav"
+
+# 개발자의 .env (실제 API 키 등)를 테스트에서 절대 읽지 않는다
+Settings.model_config["env_file"] = None
 
 
 def _clear_caches():
@@ -15,14 +24,57 @@ def _clear_caches():
     get_sessionmaker.cache_clear()
 
 
+@dataclass
+class MockHttp:
+    """외부 HTTP 모킹. handler(request) -> httpx.Response 를 host 별로 등록한다."""
+
+    handlers: dict[str, Callable[[httpx.Request], httpx.Response]] = field(default_factory=dict)
+    calls: list[httpx.Request] = field(default_factory=list)
+
+    def route(self, host: str, handler: Callable[[httpx.Request], httpx.Response]) -> None:
+        self.handlers[host] = handler
+
+    def calls_to(self, host: str) -> list[httpx.Request]:
+        return [r for r in self.calls if r.url.host == host]
+
+    def _dispatch(self, request: httpx.Request) -> httpx.Response:
+        self.calls.append(request)
+        handler = self.handlers.get(request.url.host)
+        if handler is None:
+            raise AssertionError(f"모킹되지 않은 외부 호출: {request.method} {request.url.host}")
+        return handler(request)
+
+
 @pytest.fixture(autouse=True)
 def _isolated_settings(monkeypatch, tmp_path):
     # 개발자 .env 나 dev.db 에 영향받지 않도록 테스트마다 격리
     monkeypatch.setenv("DATABASE_URL", f"sqlite:///{(tmp_path / 'test.db').as_posix()}")
     monkeypatch.setenv("UPLOAD_TMP_DIR", str(tmp_path / "uploads"))
+    monkeypatch.setenv("TTS_CACHE_DIR", str(tmp_path / "tts_cache"))
+    monkeypatch.setenv("DICTIONARY_BACKOFF_SEC", "0")
     _clear_caches()
     yield
     _clear_caches()
+
+
+@pytest.fixture(autouse=True)
+def mock_http(monkeypatch) -> MockHttp:
+    """모든 테스트에서 실제 네트워크 호출을 막는다. 필요한 테스트는 mock_http.route(...) 로 응답을 등록."""
+    mock = MockHttp()
+    monkeypatch.setattr(http_mod, "client_factory",
+                        lambda timeout: httpx.Client(transport=httpx.MockTransport(mock._dispatch), timeout=timeout))
+    monkeypatch.setattr(http_mod.time, "sleep", lambda s: None)  # 재시도 대기 생략
+    return mock
+
+
+@pytest.fixture
+def db():
+    from app.db.base import Base
+    from app.db import models  # noqa: F401
+
+    Base.metadata.create_all(get_engine())
+    with get_sessionmaker()() as session:
+        yield session
 
 
 @pytest.fixture
@@ -32,8 +84,11 @@ def upload_root(tmp_path) -> Path:
 
 @pytest.fixture
 def client():
+    from app.db.base import Base
+    from app.db import models  # noqa: F401
     from app.main import create_app
 
+    Base.metadata.create_all(get_engine())
     with TestClient(create_app()) as c:
         yield c
 
