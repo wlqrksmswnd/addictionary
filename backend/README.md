@@ -199,6 +199,21 @@ docker compose up --build         # 시작 시 alembic upgrade head 자동 실�
 # http://127.0.0.1:8000/docs
 ```
 
+> **코드를 받거나 바꾼 뒤에는 꼭 `--build`를 붙인다.** `docker compose up`만 하면 예전에 만든 이미지(예전 코드)로 다시 뜬다.
+> 새 API가 404 `not_found`를 내면 먼저 `curl localhost:8000/health`의 `version`이 `docs/api_schema.md` 버전과 같은지 확인한다.
+>
+> Docker가 8000번 포트를 쓰고 있으면 로컬 `uvicorn`(같은 8000번)은 뜨지 못하고, `localhost:8000` 요청은 Docker 쪽으로 간다.
+> 로컬로 실행하려면 `docker compose stop api` 후 실행하거나 `uvicorn app.main:app --port 8001`처럼 다른 포트를 쓴다.
+
+### 업데이트 후 DB
+
+새 단계에서 테이블이 추가되면 로컬 DB(`.env`의 `DATABASE_URL`, 기본 SQLite)는 직접 올려야 한다(Docker는 시작 시 자동).
+
+```bash
+alembic current          # 지금 버전
+alembic upgrade head     # 최신으로 (테이블 추가만, 기존 데이터 유지)
+```
+
 ## DB 마이그레이션
 
 ```bash
