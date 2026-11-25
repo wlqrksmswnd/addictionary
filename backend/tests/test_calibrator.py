@@ -52,3 +52,24 @@ def test_factory(monkeypatch):
         get_calibrator("model")
     with pytest.raises(ValueError):
         get_calibrator("nope")
+
+
+def test_insertion_penalty_is_average_word_penalty(monkeypatch):
+    _set(monkeypatch, INSERTION_PENALTY=10)
+    c = FormulaCalibrator()
+    perfect = {"phoneme_scores": [100] * 6}
+    assert c.predict({**perfect, "insertion_count": 2, "word_count": 2})["sentence_score"] == 90.0  # 모든 단어에 삽입
+    assert c.predict({**perfect, "insertion_count": 1, "word_count": 4})["sentence_score"] == 97.5
+    assert c.predict({**perfect, "insertion_count": 0, "word_count": 4})["sentence_score"] == 100.0
+
+
+def test_any_insertion_prevents_100(monkeypatch):
+    _set(monkeypatch, INSERTION_PENALTY=1)
+    out = FormulaCalibrator().predict({"phoneme_scores": [100] * 50, "insertion_count": 1, "word_count": 1000})
+    assert out["sentence_score"] == 99.9  # 감점 0.001 이라 반올림하면 100 이지만 막는다
+
+
+def test_insertion_penalty_never_below_zero(monkeypatch):
+    _set(monkeypatch, INSERTION_PENALTY=100)
+    out = FormulaCalibrator().predict({"phoneme_scores": [10], "insertion_count": 3, "word_count": 1})
+    assert out["sentence_score"] == 0.0

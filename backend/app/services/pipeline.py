@@ -134,9 +134,12 @@ def _calibrate(words: list[WordResult], intonation: IntonationResult | None) -> 
     except NotImplementedError as e:
         logger.error("점수 보정 모델 미구현: CALIBRATOR_BACKEND=%s", get_settings().CALIBRATOR_BACKEND)
         raise ApiError(503, "service_unavailable", "점수 보정 모델이 준비되지 않았습니다.") from e
-    phoneme_scores = [p.score for w in words for p in w.phonemes if p.error_type != "insertion"]
+    phonemes = [p for w in words for p in w.phonemes]
+    phoneme_scores = [p.score for p in phonemes if p.error_type != "insertion"]
     return calibrator.predict({
         "phoneme_scores": phoneme_scores,
+        "insertion_count": len(phonemes) - len(phoneme_scores),
+        "word_count": len(words),
         "word_scores": [w.score for w in words],
         "intonation_score": intonation.score if intonation else None,
         "intonation_counts_toward_total": bool(intonation and intonation.counts_toward_total),
