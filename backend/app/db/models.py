@@ -52,7 +52,8 @@ class Evaluation(TimestampMixin, Base):
     __tablename__ = "evaluations"
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    # 로그인 연동 전에는 비어 있다 (TODO(USER): 로그인 방식 확정 후 채우기)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True)
     # 저장된 문장으로 평가했을 때만 값이 있다. 문장이 지워져도 기록은 남긴다.
     sentence_id: Mapped[int | None] = mapped_column(
         ForeignKey("sentences.id", ondelete="SET NULL"), nullable=True, index=True
@@ -62,10 +63,11 @@ class Evaluation(TimestampMixin, Base):
     score: Mapped[float | None] = mapped_column(Float, nullable=True)  # sentence.score (retry 면 null)
     intonation_score: Mapped[float | None] = mapped_column(Float, nullable=True)
     # 응답의 words[] (단어별 phonemes[] 포함) 그대로
-    phoneme_results: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON, nullable=True)
+    # none_as_null: None 을 JSON 'null' 문자열이 아니라 SQL NULL 로 저장 (IS NULL 조회가 되도록)
+    phoneme_results: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON(none_as_null=True), nullable=True)
     model_backend: Mapped[str] = mapped_column(String(20), nullable=False)
 
-    user: Mapped[User] = relationship(back_populates="evaluations")
+    user: Mapped[User | None] = relationship(back_populates="evaluations")
     sentence: Mapped[Sentence | None] = relationship(back_populates="evaluations")
 
 
@@ -78,7 +80,7 @@ class WordEntry(Base):
     found: Mapped[bool] = mapped_column(Boolean, nullable=False)  # False = 사전에 없음 (TTL 동안만 캐시)
     phonetic: Mapped[str | None] = mapped_column(String(128), nullable=True)
     audio_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
-    meanings: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON, nullable=True)
+    meanings: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON(none_as_null=True), nullable=True)
     fetched_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utcnow)
 
 
