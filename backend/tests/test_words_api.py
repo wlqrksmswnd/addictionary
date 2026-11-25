@@ -148,3 +148,20 @@ def test_audio_file_not_found(client, name):
 def test_openapi_lists_new_endpoints(client):
     paths = client.get("/openapi.json").json()["paths"]
     assert {"/words/{word}", "/tts", "/audio/tts/{filename}"} <= set(paths)
+
+
+# ---------------------------------------------------------------------------
+# Windows 터미널에서 큰따옴표가 빠진 JSON
+# ---------------------------------------------------------------------------
+@pytest.mark.parametrize("raw", ["{text:Hello}", "'{text:Hello}'", "{\"text\":}"])
+def test_broken_json_body_gets_clear_message(client, raw):
+    res = client.post("/tts", content=raw, headers={"Content-Type": "application/json"})
+    _error(res, 400, "invalid_request")
+    assert "JSON" in res.json()["message"]
+
+
+def test_json_responses_declare_utf8(client, mock_http):
+    mock_http.route(DICT_HOST, dictionary_handler({}))
+    for res in (client.get("/health"), client.get("/words/qwxzvb"), client.post("/tts", content="{x}",
+                headers={"Content-Type": "application/json"})):
+        assert res.headers["content-type"] == "application/json; charset=utf-8"
