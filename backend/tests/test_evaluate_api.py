@@ -24,9 +24,10 @@ def test_evaluate_ok(client, wav_bytes):
     assert res.status_code == 200, res.text
     body = EvaluateResponse.model_validate(res.json())
     assert body.status == "ok"
-    assert body.meta.model_backend == "fake"
-    assert body.meta.latency_ms >= 0
+    assert body.meta.model_backend == "mock"  # 가짜 응답이 아니라 mock 모델로 실제 파이프라인을 거친 결과
+    assert body.meta.latency_ms > 0
     assert body.words and body.sentence
+    assert [w.word for w in body.words] == ["I", "really", "like", "it"]
 
 
 def test_missing_audio(client):

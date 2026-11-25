@@ -1,23 +1,27 @@
 from __future__ import annotations
 
-import time
 from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, UploadFile
+from fastapi.concurrency import run_in_threadpool
+from sqlalchemy.orm import Session
 
 from app.core.errors import ApiError
+from app.core.timing import StageTimer
+from app.db.session import get_db
 from app.schemas.error import ErrorResponse
 from app.schemas.evaluate import EvaluateResponse
-from app.services.fake_evaluator import fake_evaluate
+from app.services.pipeline import EvaluateInput, parse_mock_substitutions, run_evaluation
 from app.services.storage import request_temp_dir, save_upload
 
 router = APIRouter()
 
 _ERROR_RESPONSES = {
-    400: {"model": ErrorResponse, "description": "audio 누락/빈 파일, text 누락/빈 문자열"},
+    400: {"model": ErrorResponse, "description": "audio 누락/빈 파일, text 누락/빈 문자열, 잘못된 개발용 입력"},
     413: {"model": ErrorResponse, "description": "업로드 크기 초과"},
     500: {"model": ErrorResponse, "description": "서버 내부 오류"},
+    503: {"model": ErrorResponse, "description": "서버 의존성 문제 (ffmpeg·발음 사전·모델 미준비)"},
 }
 
 
@@ -27,19 +31,41 @@ _ERROR_RESPONSES = {
     responses=_ERROR_RESPONSES,
     summary="녹음 발음 평가",
     description=(
-        "녹음 파일과 목표 문장을 받아 발음 평가 결과를 돌려준다. "
-        "**현재는 고정 가짜 응답**을 반환하며 `meta.model_backend = \"fake\"` 로 구분한다."
+        "녹음 파일과 목표 문장을 받아 음소별 점수·오류·교정 팁·억양 비교 결과를 돌려준다. "
+        "음소 인식 모델은 서버 설정(MODEL_BACKEND)을 따르며 `meta.model_backend` 에 표시된다."
     ),
 )
 async def evaluate(
-    audio: Annotated[UploadFile, File(description="녹음 파일 (필수)")],
+    audio: Annotated[UploadFile, File(description="녹음 파일 (필수). wav, m4a, webm, mp3")],
     text: Annotated[str, Form(description="평가할 문장 (필수)")],
     tmp_dir: Annotated[Path, Depends(request_temp_dir)],
+    db: Annotated[Session, Depends(get_db)],
+    reference_audio: Annotated[UploadFile | None, File(
+        description="(선택) 원어민 기준 음성. 있으면 억양을 이 음성과 비교(reference=native), "
+                    "없으면 같은 문장의 TTS 음성과 비교(reference=tts)")] = None,
+    mock_transcript: Annotated[str | None, Form(
+        description="[개발용] MODEL_BACKEND=mock 일 때만 사용. mock 이 '들었다고' 가정할 문장. "
+                    "없으면 목표 문장을 정확히 읽은 것으로 본다. 다른 문장을 넣으면 retry 가 나온다")] = None,
+    mock_substitutions: Annotated[str | None, Form(
+        description="[개발용] MODEL_BACKEND=mock 일 때만 사용. 발음 오류 흉내. 예: 'TH:S,R:L'")] = None,
 ) -> EvaluateResponse:
-    started = time.perf_counter()
+    timer = StageTimer()
     if not text.strip():
         raise ApiError(400, "missing_text", "평가할 문장(text)이 필요합니다.")
+    subs = parse_mock_substitutions(mock_substitutions)
 
-    await save_upload(audio, tmp_dir)
-    # TODO: 전처리 → G2P → 모델 → 정렬 → GOP → 오류 판별 → 점수 → 억양 파이프라인으로 교체
-    return fake_evaluate(latency_ms=(time.perf_counter() - started) * 1000)
+    with timer.stage("upload"):
+        audio_path = await save_upload(audio, tmp_dir)
+        reference_path = None
+        if reference_audio is not None and reference_audio.filename:
+            ref_dir = tmp_dir / "reference"
+            ref_dir.mkdir()
+            try:
+                reference_path = await save_upload(reference_audio, ref_dir)
+            except ApiError:  # 기준 음성이 비었거나 너무 크면 억양만 포기
+                reference_path = None
+
+    inp = EvaluateInput(audio_path=audio_path, text=text, work_dir=tmp_dir, reference_path=reference_path,
+                        mock_transcript=mock_transcript, mock_substitutions=subs)
+    # 전처리·추론·정렬은 CPU/블로킹 작업이라 스레드풀에서 실행
+    return await run_in_threadpool(run_evaluation, inp, db, timer)

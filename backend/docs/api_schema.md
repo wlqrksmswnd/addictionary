@@ -1,4 +1,4 @@
-# API 스키마 — `/evaluate`, `/words`, `/tts` (초안 v0.8)
+# API 스키마 — `/evaluate`, `/words`, `/tts` (초안 v0.9)
 
 > 앱 팀 전달용 문서. 백엔드의 모든 `/evaluate` 응답은 이 스키마를 따른다.
 > 스키마가 바뀌면 이 문서, 예시 JSON(`docs/examples/`), 서버 코드(`app/schemas/evaluate.py`)를 함께 수정한다.
@@ -6,7 +6,7 @@
 
 - 엔드포인트: `POST /evaluate`
 - 응답 본문: `application/json`, UTF-8
-- 현재 서버는 입력과 무관한 **고정 가짜 응답**을 돌려준다(`meta.model_backend = "fake"`). 형식은 실제 응답과 같으므로 앱 화면 개발에 그대로 사용하면 된다.
+- 서버는 실제 평가 파이프라인(전처리 → G2P → 음소 모델 → 정렬 → GOP → 오류 판별 → 억양 → 점수)으로 응답한다. 음소 모델은 서버 설정을 따르며 지금은 **`mock`**(가짜 음소 모델)이다 → `meta.model_backend`로 구분. `docs/examples/evaluate_ok.json`은 형식 예시(고정 가짜 응답, `model_backend="fake"`)로 남겨 둔다.
 - 모든 키는 **항상 존재**한다. 값이 없으면 키를 생략하지 않고 `null`을 넣는다.
 - 시간 단위는 초(`*_sec`, `t`), 점수는 0~100 실수(소수점 표시 여부는 앱에서 결정).
 
@@ -25,7 +25,10 @@
 | 필드 | 타입 | 필수 | 설명 |
 |---|---|---|---|
 | `audio` | file | 예 | 녹음 파일. 지원 형식: **wav, m4a(mp4/AAC), webm, mp3**. 길이 0.3~30초(발화 기준, 서버 설정). 비어 있으면 에러(400). 형식이 맞지 않거나 길이가 벗어나면 200 + `status: "retry"`. |
-| `text` | string | 예 | 평가할 영어 문장. 공백만 있으면 에러. |
+| `text` | string | 예 | 평가할 영어 문장. 공백만 있거나 영어 단어가 없으면 에러(`missing_text`). |
+| `reference_audio` | file | 아니오 | 원어민 기준 음성. 있으면 억양을 이 음성과 비교(`intonation.reference="native"`, 총점 반영), 없으면 같은 문장의 TTS 음성과 비교(`"tts"`, 총점 미반영). 파일이 비었거나 읽을 수 없으면 `intonation`만 `null`. |
+| `mock_transcript` | string | 아니오 | **[개발용]** `MODEL_BACKEND=mock`일 때만 사용. mock 모델이 '들었다고' 가정할 문장. 없으면 목표 문장을 정확히 읽은 것으로 본다. 다른 문장을 넣으면 `retry`(`text_mismatch`). 실제 모델에서는 무시된다. |
+| `mock_substitutions` | string | 아니오 | **[개발용]** `MODEL_BACKEND=mock`일 때만 사용. 발음 오류 흉내. 형식 `정답:들린` 쉼표 구분, 예 `TH:S,R:L`. 문장에 없는 음소는 무시. 형식이 틀리면 400 `invalid_request`. |
 
 ```bash
 curl -F "audio=@recording.wav" -F "text=I really like it." http://localhost:8000/evaluate
@@ -62,7 +65,7 @@ HTTP 상태 코드: `200` = 평가 응답(`status`가 `ok` 또는 `retry`), `4xx
 
 ### `retry_reason` 코드
 
-> 현재 `/evaluate`는 고정 가짜 응답이라 아래 판정이 아직 적용되지 않는다. 판정 로직(`unsupported_format`, `no_speech`, `too_short`, `too_long`, `too_slow`, `text_mismatch`)은 서버에 구현되어 있고 파이프라인 연결 시 적용된다. `too_noisy`, `clipping`은 판정 기준 미정.
+> `too_noisy`, `clipping`은 판정 기준 미정으로 아직 나오지 않는다. 나머지는 모두 판정한다.
 
 | 코드 | 의미 | 앱 안내 문구 예시 |
 |---|---|---|
@@ -84,7 +87,7 @@ HTTP 상태 코드: `200` = 평가 응답(`status`가 `ok` 또는 `retry`), `4xx
 | 필드 | 타입 | 설명 |
 |---|---|---|
 | `text` | string | 평가 대상 문장(요청에서 받은 목표 문장 그대로). |
-| `score` | number (0~100) | 문장 종합 발음 점수. 높을수록 좋다. |
+| `score` | number (0~100) | 문장 종합 점수. 높을수록 좋다. `formula`일 때: 발음 점수 = 0.7×(음소 점수 평균) + 0.3×(음소 점수 최솟값) (삽입 음소 제외, 가중치는 서버 설정·임시값). `intonation.counts_toward_total`이 `true`면 0.8×발음 + 0.2×억양. |
 | `score_source` | `"formula"` \| `"calibration_model"` | 점수 산출 방식. `formula`: 보정 모델 없이 수식으로 계산(초기). `calibration_model`: 학습된 보정 모델 사용. 앱 표시에는 영향 없음, 분석·디버깅용. |
 
 `intonation.counts_toward_total`이 `true`면 억양 점수가 `sentence.score`에 반영된 것이고, `false`면 발음 점수만으로 계산된 것이다.
@@ -162,8 +165,8 @@ pitch(목소리 높낮이) 곡선을 기준 음성과 DTW로 비교한 결과. �
 
 | 필드 | 타입 | 설명 |
 |---|---|---|
-| `model_backend` | `"fake"` \| `"mock"` \| `"public"` \| `"custom"` | 결과를 만든 백엔드. `fake`: 입력과 무관한 고정 가짜 응답(현재). `mock`: 가짜 음소 모델로 파이프라인을 돌린 결과(개발용). `public`/`custom`: 실제 모델. 앱은 `fake`/`mock`일 때 "테스트 결과" 표시를 띄우는 것을 권장. |
-| `latency_ms` | number | 서버 처리 시간(밀리초). |
+| `model_backend` | `"fake"` \| `"mock"` \| `"public"` \| `"custom"` | 결과를 만든 음소 모델. `mock`: 가짜 음소 모델로 실제 파이프라인을 돌린 결과(현재, 개발용 — 녹음 내용과 무관하게 문장을 정확히 읽은 것으로 가정). `public`/`custom`: 실제 모델. `fake`: 문서 예시용 고정 응답(서버는 더 이상 내지 않음). 앱은 `fake`/`mock`일 때 "테스트 결과" 표시를 권장. |
+| `latency_ms` | number | 서버 처리 시간(밀리초, 업로드부터 응답 조립·저장까지). 단계별 시간은 서버 로그에 남는다. |
 
 ---
 
@@ -192,6 +195,7 @@ pitch(목소리 높낮이) 곡선을 기준 음성과 DTW로 비교한 결과. �
 | 429 | `tts_daily_limit` | `/tts`: 서버의 하루 음성 생성 한도 도달(과금 방지). 이미 만든 음성(캐시)은 계속 받을 수 있다 |
 | 502 | `tts_failed` | `/tts`: 음성 생성 서비스(Google) 호출 실패 |
 | 503 | `dictionary_unavailable` | `/words/{word}`: 사전 서비스에 연결할 수 없음(재시도 후에도 실패) |
+| 503 | `service_unavailable` | `/evaluate`: 서버 쪽 준비 문제(음성 변환 도구, 발음 사전, 음소 모델·점수 보정 모델 미준비). 원인은 서버 로그에 남는다 |
 | 503 | `tts_not_configured` | `/tts`: 서버에 음성 생성(TTS)이 설정되지 않음 |
 | 413 | `file_too_large` | 업로드 최대 크기 초과(서버 설정 `MAX_UPLOAD_BYTES`, 현재 미설정) |
 | 404 | `not_found` | 없는 경로 |
@@ -286,3 +290,4 @@ curl -X POST http://localhost:8000/tts -H "Content-Type: application/json"      
 | v0.6 | 2026-11-25 | 필드 형식 변경 없음, **값의 의미 변경**: `words[].score`에 삽입 감점 적용(삽입 있는 단어는 100점 불가, `error_prob` > 0). `tip`은 `error_type`이 `null`이어도 점수가 낮으면 일반 안내 문구가 들어갈 수 있음 |
 | v0.7 | 2026-11-25 | **형식 변경**: 억양 곡선 점 `{t, f0}` → `{t, semitone}` (Hz/무성음 null → 화자 평균 기준 반음, null 없음). `user_curve`와 `ref_curve`는 길이가 같고 i번째 점끼리 대응(DTW 정렬, 최대 100점). `counts_toward_total` 규칙 확정(native=true, tts=false). 유성음 부족 시 `intonation`=null |
 | v0.8 | 2026-11-26 | `GET /words/{word}`(8절), `POST /tts`(9절), `GET /audio/tts/{filename}`(10절) 추가. 에러 코드 `invalid_word`, `word_not_found`, `dictionary_unavailable`, `text_too_long`, `tts_not_configured`, `tts_daily_limit`, `tts_failed` 추가. `/evaluate` 형식 변경 없음 |
+| v0.9 | 2026-11-26 | `/evaluate`가 고정 가짜 응답 대신 실제 파이프라인으로 응답(`model_backend="mock"`). 요청에 `reference_audio`(선택), 개발용 `mock_transcript`·`mock_substitutions` 추가. `sentence.score` 계산식 명시. 에러 코드 `service_unavailable` 추가. 응답 필드 형식 변경 없음 |
