@@ -5,7 +5,7 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ModelBackend = Literal["mock", "public", "custom"]
@@ -155,6 +155,44 @@ class Settings(BaseSettings):
     INTONATION_DIST_WORST: float = 1.0  # TODO(USER) 임시값
     # 응답 user_curve / ref_curve 최대 점 수 (앱 그래프용)
     INTONATION_CURVE_MAX_POINTS: int = Field(100, ge=2)
+
+    # ------------------------------------------------------------------
+    # 단어 사전 (app/services/dictionary.py) — Free Dictionary API, 키 불필요
+    # ------------------------------------------------------------------
+    DICTIONARY_API_URL: str = "https://api.dictionaryapi.dev/api/v2/entries/en/{word}"
+    DICTIONARY_TIMEOUT_SEC: float = 5.0
+    # 429(호출 제한)·5xx·타임아웃일 때 재시도 횟수와 첫 대기(초, 매번 2배). Retry-After 헤더가 있으면 그 값(최대 10초)
+    DICTIONARY_MAX_RETRIES: int = 2
+    DICTIONARY_BACKOFF_SEC: float = 0.5
+    # 사전에 없는 단어(404)를 캐시해 두는 시간. 지나면 다시 조회한다 (뜻이 있는 단어는 영구 캐시)
+    DICTIONARY_NOT_FOUND_TTL_HOURS: float = 24.0  # TODO(USER) 임시값
+    # 품사별로 응답에 담을 뜻 최대 개수
+    DICTIONARY_MAX_DEFINITIONS: int = 3
+
+    # ------------------------------------------------------------------
+    # TTS (app/services/tts.py) — Google Cloud Text-to-Speech REST API
+    # ------------------------------------------------------------------
+    # API 키는 환경변수(.env)로만. 저장소·로그에 남기지 않는다. 비어 있으면 TTS 요청은 tts_not_configured 에러
+    GOOGLE_TTS_API_KEY: SecretStr | None = None
+    TTS_API_URL: str = "https://texttospeech.googleapis.com/v1/text:synthesize"
+    TTS_VOICES_URL: str = "https://texttospeech.googleapis.com/v1/voices"
+    TTS_LANGUAGE_CODE: str = "en-US"
+    # TODO(USER): 목소리 확정. scripts/list_voices.py 로 실제 이름을 확인해서 넣을 것 (추측해서 넣지 않음).
+    #             비워 두면 voice.name 없이 ssmlGender(MALE/FEMALE)만 보내 Google 기본 목소리를 쓴다.
+    #             목소리 종류(Standard/WaveNet/Neural2/Chirp 3 HD …)마다 무료 한도·단가가 다르다 (README 참고)
+    TTS_VOICE_MALE: str = ""
+    TTS_VOICE_FEMALE: str = ""
+    TTS_DEFAULT_VOICE: Literal["male", "female"] = "female"
+    TTS_TIMEOUT_SEC: float = 10.0
+    # 5xx·타임아웃일 때만 재시도 (4xx 는 재시도해도 같은 결과)
+    TTS_MAX_RETRIES: int = 1
+    # 하루 Google 호출 상한 (캐시 적중은 세지 않음). 과금 방지용. 0 이면 호출 금지
+    TTS_DAILY_LIMIT: int = Field(500, ge=0)  # TODO(USER) 임시값
+    # 생성한 WAV 캐시 폴더 (상대 경로는 backend/ 기준). 같은 (텍스트, 목소리)는 다시 호출하지 않는다
+    TTS_CACHE_DIR: str = "data/tts_cache"
+
+    # TTS / 문장 입력 최대 단어 수
+    MAX_SENTENCE_WORDS: int = Field(20, ge=1)
 
     # ------------------------------------------------------------------
     # 재녹음 판정 (app/services/validity.py)

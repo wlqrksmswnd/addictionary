@@ -26,3 +26,6 @@ data/raw/
 
 # local sqlite
 *.db
+
+# generated TTS audio cache
+data/tts_cache/

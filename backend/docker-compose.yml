@@ -28,9 +28,12 @@ services:
       DATABASE_URL: mysql+pymysql://${MYSQL_USER:-app}:${MYSQL_PASSWORD}@mysql:3306/${MYSQL_DATABASE:-pronunciation}?charset=utf8mb4
     ports:
       - "${API_PORT:-8000}:8000"
+    volumes:
+      - tts-cache:/app/data/tts_cache  # 생성한 TTS 음성 캐시 (재시작해도 다시 생성하지 않음)
     depends_on:
       mysql:
         condition: service_healthy
 
 volumes:
   mysql-data:
+  tts-cache:
