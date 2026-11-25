@@ -4,26 +4,27 @@
 작업 규칙과 고정 규약은 [`CLAUDE.md`](CLAUDE.md), 응답 형식은 [`docs/api_schema.md`](docs/api_schema.md) 참고.
 결정이 필요한 값·임시값 목록은 [`docs/todo_user.md`](docs/todo_user.md).
 
-> 상태: 단계 5. 음성 전처리·로그 멜·G2P·강제 정렬·GOP·재녹음 판정·오류 유형 판별·억양 평가 구현 완료(아직 `/evaluate`에 연결 전). `POST /evaluate`는 **고정 가짜 응답**(`meta.model_backend = "fake"`)을 반환한다.
+> 상태: 단계 6. 음성 전처리·로그 멜·G2P·강제 정렬·GOP·재녹음 판정·오류 유형 판별·억양 평가·단어 사전·TTS 구현 완료(아직 `/evaluate`에 연결 전). `POST /evaluate`는 **고정 가짜 응답**(`meta.model_backend = "fake"`)을 반환한다.
 
 ## 구조
 
 ```
 app/
-  api/        라우터 (/health, /evaluate), errors.py(에러 → {code, message})
+  api/        라우터 (/health, /evaluate, /words, /tts, /audio/tts), errors.py(에러 → {code, message})
   core/       constants.py(고정 규약), config.py(환경 설정), errors.py(ApiError)
   models/     base.py(PhonemeModel, ScoreCalibrator 인터페이스), mock.py, factory.py
   schemas/    evaluate.py(/evaluate 응답 pydantic 모델)
   services/   audio.py(FFmpeg 변환·VAD·길이 검증), features.py(로그 멜), g2p.py, grouping.py,
               alignment.py(CTC 강제 정렬), gop.py, validity.py(재녹음 판정), errors.py(오류 유형·교정 문구),
               scoring.py(words[] 조립), pitch.py(F0·반음 곡선), intonation.py(DTW 억양 비교),
-              storage.py(업로드 비동기 저장·요청별 임시 디렉터리), fake_evaluator.py
+              dictionary.py(사전 API·DB 캐시), tts.py(TtsEngine·Google TTS·파일 캐시), http.py(재시도·키 가리기),
+              reference_audio.py(TTS 억양 기준), storage.py(업로드 비동기 저장·요청별 임시 디렉터리), fake_evaluator.py
   db/         SQLAlchemy 모델(users, sentences, evaluations), 세션
 migrations/   Alembic 마이그레이션
 configs/      thresholds.yaml (판정 기준값, 미정 값은 null)
 data/         confusions.json(혼동 후보), corrections.json(교정 문구 초안), samples/(샘플 음성)
 docs/         api_schema.md, examples/(응답 예시 JSON)
-scripts/      demo_alignment.py(Mock 정렬·GOP 출력), bench_dtw.py(FastDTW vs band DTW 시간 비교)
+scripts/      demo_alignment.py(Mock 정렬·GOP 출력), bench_dtw.py(FastDTW vs band DTW 시간 비교), list_voices.py(TTS 목소리 목록)
 tests/
 ```
 
@@ -143,6 +144,43 @@ Mock으로 결과 보기: `python -m scripts.demo_alignment` (정상 / TH→S / 
 
 - 이 입력과 설치 상태에서는 **band DTW가 모든 길이에서 더 빨랐다.** FastDTW가 항상 빠르지는 않다. C 확장이 있는 환경이나 band를 넓게 잡으면 결과가 달라질 수 있으므로 배포 환경에서 다시 돌려 볼 것.
 - pyin 첫 호출은 numba 컴파일로 약 7초가 걸린다(이후 약 0.1초/2초 음성). 서버 시작 시 미리 한 번 호출해 두는 것을 고려.
+
+## 단어 사전 / TTS
+
+| API | 설명 |
+|---|---|
+| `GET /words/{word}` | 뜻·발음기호·예시 음성 URL. 사전에 음성이 없으면 TTS 음성으로 대체 |
+| `POST /tts` | `{text, voice}` → WAV 음성 파일 URL (최대 20단어) |
+| `GET /audio/tts/{file}` | 생성된 WAV 파일 |
+
+- **사전**(`dictionary.py`): [Free Dictionary API](https://dictionaryapi.dev/)(키 불필요). 결과를 DB(`word_entries`)에 캐시하고 캐시가 있으면 외부 호출을 하지 않는다. 사전에 없는 단어(404)도 `DICTIONARY_NOT_FOUND_TTL_HOURS` 동안 캐시. 타임아웃·429(Retry-After 존중)·5xx는 지수 백오프로 재시도. 음성 URL이 비어 있으면 `needs_tts`로 표시해 TTS로 대체.
+- **TTS**(`tts.py`): Google Cloud Text-to-Speech REST(`text:synthesize`), LINEAR16 / 16kHz 요청 → base64 `audioContent`(WAV 헤더 포함)를 디코딩해 저장. `TtsEngine` 인터페이스로 감싸 다른 엔진으로 바꿀 수 있다(지금은 Google만).
+  - **캐시**: (텍스트, 언어, 목소리, 인코딩, 샘플레이트) 해시로 `TTS_CACHE_DIR`에 저장. 같은 요청은 Google을 다시 부르지 않는다. Docker에서는 `tts-cache` 볼륨에 보관.
+  - **과금 방지**: 입력 최대 `MAX_SENTENCE_WORDS`(20)단어, 하루 호출 상한 `TTS_DAILY_LIMIT`(DB `tts_usage`에 기록 → 재시작해도 유지, 캐시 적중은 세지 않음).
+  - 사용자가 추가한 문장의 억양 비교 기준은 TTS 음성(`reference_audio.py`, `reference='tts'` → 총점 미반영).
+
+### API 키 다루기
+
+- `GOOGLE_TTS_API_KEY`는 **`.env`에만** 넣는다(`.gitignore`에 포함, `.env.example`에는 빈 값). 설정에서는 `SecretStr`이라 출력해도 `**********`로 보인다.
+- 키는 요청의 `key` 쿼리 파라미터로 보낸다. httpx는 INFO 로그에 요청 URL 전체를 남기고 예외 메시지에도 URL이 들어가므로, **httpx/httpcore/app 로거에 `key=…`를 `***`로 가리는 필터**를 달고, 예외 문자열은 메시지·로그에 쓰지 않는다. 테스트(`test_key_never_appears_in_logs_or_errors`)가 성공·4xx(키가 든 에러 본문)·연결 오류 모두에서 키가 로그와 응답에 없는지 확인한다.
+- 테스트는 개발자 `.env`를 읽지 않고(conftest), 모킹되지 않은 외부 호출은 실패시킨다. **실제 Google 호출은 키를 넣고 직접 확인**: `python -m scripts.list_voices` → `curl -X POST localhost:8000/tts -H "Content-Type: application/json" -d '{"text":"Hello"}'`
+
+### TTS 목소리 선택 (TODO(USER): 확정 필요)
+
+목소리 이름은 추측하지 않는다. `TTS_VOICE_MALE`/`TTS_VOICE_FEMALE`이 비어 있으면 이름 없이 `ssmlGender`만 보내 Google이 고른 기본 목소리를 쓴다(어떤 종류가 골라지는지는 실제 호출로 확인 필요). 실제 이름은 `python -m scripts.list_voices --gender FEMALE`로 확인한다.
+
+목소리 종류마다 무료 한도와 단가가 다르다. 2026-11-26 기준 [공식 가격표](https://cloud.google.com/text-to-speech/pricing)에 나온 값(월, 문자 수 기준 — 공백 포함):
+
+| 종류 (이름 예) | 월 무료 | 초과 단가 (100만 자당) |
+|---|---|---|
+| Standard (`en-US-Standard-*`) | 400만 자 | $4 |
+| WaveNet (`en-US-Wavenet-*`) | 400만 자 | $4 |
+| Neural2 (`en-US-Neural2-*`) | 100만 자 | $16 |
+| Chirp 3: HD (`en-US-Chirp3-HD-*`) | 100만 자 | $30 |
+| Studio (`en-US-Studio-*`) | 100만 자 | $160 |
+
+- 주의: 오래된 TTS 소개 페이지는 WaveNet 무료 한도를 100만 자로 적고 있어 가격표와 다르다. **확정 전에 가격표와 결제 콘솔에서 다시 확인할 것.** 무료 한도를 넘으면 결제가 자동으로 청구된다.
+- 선택 기준 제안: 발음 교정용 기준 음성은 자연스러움이 중요하지만, 같은 문장은 캐시되므로 실제 호출 수는 (서로 다른 문장 × 목소리 2개)에 가깝다. 무료 한도가 큰 **WaveNet 또는 Standard로 시작**하고, 억양이 부자연스러우면 Neural2를 검토하는 순서를 권장한다. 하루 상한(`TTS_DAILY_LIMIT`)은 고른 종류의 월 무료 한도 ÷ 30 ÷ 평균 문장 길이를 넘지 않게 잡는다(예: 400만 자 ÷ 30 ÷ 약 60자 ≈ 2,200회/일).
 
 ## 실행 (로컬, SQLite)
 

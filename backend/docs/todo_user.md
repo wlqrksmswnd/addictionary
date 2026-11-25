@@ -6,7 +6,7 @@
 - **임시값**: 동작하도록 넣어 둔 값. 근거 없이 정한 출발점이므로 반드시 다시 정해야 한다.
 - **미정**: 값이 비어 있거나(`null`/`None`) 기능이 아직 없다.
 
-최종 갱신: 2026-11-25 (5단계 완료 시점)
+최종 갱신: 2026-11-26 (6단계 완료 시점)
 
 > ### ⚠ Mock 으로만 검증됨 — 8단계(실제 모델 연결)에서 다시 확인할 것
 >
@@ -107,6 +107,23 @@
 | 억양 사유 코드(`too_short`, `no_voiced`)를 응답에 노출할지 | **미정** (지금은 `intonation`=null 만) | `docs/api_schema.md` | 앱에서 "억양을 평가할 수 없었어요" 이유를 보여줄지 앱 팀과 협의 |
 | fastdtw C 확장 | **미설치** (순수 Python) | — | 배포 환경에서 C 확장 설치 여부 확인 후 `scripts/bench_dtw.py` 다시 실행 |
 | pyin 첫 호출 지연(약 7초, numba 컴파일) | 대응 안 함 | — | API 연결 단계에서 서버 시작 시 미리 호출(warm-up) 여부 결정 |
+
+## 6-1. 단어 사전 / TTS
+
+> 외부 API(사전, Google TTS)는 **모킹으로만 테스트**했다. 실제 호출은 키를 넣고 직접 확인할 것
+> (`python -m scripts.list_voices`, `POST /tts`, `GET /words/{단어}`).
+
+| 항목 | 현재 | 위치 | 확정에 필요한 것 |
+|---|---|---|---|
+| TTS 목소리 이름 `TTS_VOICE_MALE` / `TTS_VOICE_FEMALE` | **미정** (비어 있음 → 성별만 보내 Google 기본 목소리) | `.env`, `app/core/config.py` | `scripts/list_voices.py` 로 실제 이름 확인 → 목소리 종류(Standard/WaveNet/Neural2/Chirp 3 HD …) 결정. 종류마다 무료 한도·단가가 다르다(README 표, 공식 가격표 재확인) |
+| 일일 TTS 호출 상한 `TTS_DAILY_LIMIT` | **임시값** 500회/일 | `app/core/config.py` | 고른 목소리 종류의 월 무료 한도 ÷ 30 ÷ 평균 문장 길이 (README 계산 예) |
+| 기본 목소리 `TTS_DEFAULT_VOICE` | **임시값** female | `app/core/config.py` | 기획 결정 |
+| 문장 최대 단어 수 `MAX_SENTENCE_WORDS` | **임시값** 20 (요청 값) | `app/core/config.py` | 지금은 `/tts` 에만 적용. `/evaluate`·사용자 문장 추가에도 같은 제한을 걸지 결정 |
+| 사전 404 캐시 시간 `DICTIONARY_NOT_FOUND_TTL_HOURS` | **임시값** 24시간 | `app/core/config.py` | 사전 데이터 갱신 주기 확인 |
+| 사전 재시도 `DICTIONARY_MAX_RETRIES`(2), `DICTIONARY_TIMEOUT_SEC`(5초) | 기본값 | `app/core/config.py` | 실제 응답 시간·호출 제한(429) 빈도 관찰 후 조정 |
+| TTS 음성 캐시 정리 정책 | **없음** (계속 쌓임) | `data/tts_cache/`, Docker `tts-cache` 볼륨 | 보관 기간 또는 최대 용량 결정 (같은 문장은 재사용되므로 문장 수에 비례해 증가) |
+| 사전 데이터 출처 표시 | **미정** | 앱 | Free Dictionary 의 뜻은 Wiktionary(CC BY-SA 3.0), 음성은 파일마다 라이선스가 다르다. 앱에 출처·라이선스 표시가 필요한지 확인 |
+| Google 기본 목소리(이름 미지정)가 어떤 종류인지 | **미확인** | — | 키를 넣고 이름 없이 한 번 호출해 결제 콘솔에서 종류 확인 (Standard 가 아니면 단가가 다를 수 있음) |
 
 ## 7. 앱 팀 / 기획 / 운영
 
