@@ -165,6 +165,21 @@ Mock으로 결과 보기: `python -m scripts.demo_alignment` (정상 / TH→S / 
 - 키는 요청의 `key` 쿼리 파라미터로 보낸다. httpx는 INFO 로그에 요청 URL 전체를 남기고 예외 메시지에도 URL이 들어가므로, **httpx/httpcore/app 로거에 `key=…`를 `***`로 가리는 필터**를 달고, 예외 문자열은 메시지·로그에 쓰지 않는다. 테스트(`test_key_never_appears_in_logs_or_errors`)가 성공·4xx(키가 든 에러 본문)·연결 오류 모두에서 키가 로그와 응답에 없는지 확인한다.
 - 테스트는 개발자 `.env`를 읽지 않고(conftest), 모킹되지 않은 외부 호출은 실패시킨다. **실제 Google 호출은 키를 넣고 직접 확인**: `python -m scripts.list_voices` → `curl -X POST localhost:8000/tts -H "Content-Type: application/json" -d '{"text":"Hello"}'`
 
+### 명령어 예시 (터미널별 JSON 따옴표 주의)
+
+Windows **cmd**와 **PowerShell**은 `-d '{"text":"Hello"}'` 안의 큰따옴표를 지우고 넘긴다. 서버에는 `{text:Hello}`가 도착해 400 `invalid_request`("요청 본문이 올바른 JSON 형식이 아닙니다")가 난다.
+
+| 터미널 | 명령 |
+|---|---|
+| Git Bash / macOS / Linux | `curl -X POST localhost:8000/tts -H "Content-Type: application/json" -d '{"text":"Hello"}'` |
+| cmd | `curl -X POST localhost:8000/tts -H "Content-Type: application/json" -d "{\"text\":\"Hello\"}"` |
+| PowerShell (권장) | `Invoke-RestMethod -Method Post -Uri http://localhost:8000/tts -ContentType "application/json" -Body '{"text":"Hello world"}'` |
+| PowerShell + curl.exe | `curl.exe -X POST localhost:8000/tts -H "Content-Type: application/json" -d '{\"text\":\"Hello\"}'` — **문장에 공백이 있으면 깨진다**(Windows PowerShell 5.1 동작). 공백 있는 문장은 위 `Invoke-RestMethod` 사용 |
+| 어느 터미널이든 | JSON을 파일(`body.json`)에 저장하고 `curl -X POST localhost:8000/tts -H "Content-Type: application/json" --data @body.json` |
+| 브라우저 | `http://localhost:8000/docs` → `POST /tts` → Try it out |
+
+PowerShell의 `curl`은 진짜 curl이 아니라 `Invoke-WebRequest`의 별칭이라 `-X`/`-H`/`-d`가 동작하지 않는다(`curl.exe`로 써야 진짜 curl). 응답은 `charset=utf-8`을 명시하므로 PowerShell에서도 한국어 메시지가 깨지지 않는다.
+
 ### TTS 목소리 선택 (TODO(USER): 확정 필요)
 
 목소리 이름은 추측하지 않는다. `TTS_VOICE_MALE`/`TTS_VOICE_FEMALE`이 비어 있으면 이름 없이 `ssmlGender`만 보내 Google이 고른 기본 목소리를 쓴다(어떤 종류가 골라지는지는 실제 호출로 확인 필요). 실제 이름은 `python -m scripts.list_voices --gender FEMALE`로 확인한다.
