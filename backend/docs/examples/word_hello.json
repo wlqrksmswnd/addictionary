@@ -1,0 +1,12 @@
+{
+  "word": "hello",
+  "phonetic": "/həˈləʊ/",
+  "meanings": [
+    {"part_of_speech": "noun", "definitions": [{"definition": "\"Hello!\" or an equivalent greeting.", "example": null}]},
+    {"part_of_speech": "verb", "definitions": [{"definition": "To greet with \"hello\".", "example": null}]}
+  ],
+  "audio_url": "https://api.dictionaryapi.dev/media/pronunciations/en/hello-us.mp3",
+  "audio_source": "dictionary",
+  "audio_error": null,
+  "cached": false
+}

@@ -1,4 +1,4 @@
-# `/evaluate` API 스키마 (초안 v0.7)
+# API 스키마 — `/evaluate`, `/words`, `/tts` (초안 v0.8)
 
 > 앱 팀 전달용 문서. 백엔드의 모든 `/evaluate` 응답은 이 스키마를 따른다.
 > 스키마가 바뀌면 이 문서, 예시 JSON(`docs/examples/`), 서버 코드(`app/schemas/evaluate.py`)를 함께 수정한다.
@@ -14,6 +14,7 @@
 - 정상 응답: [`examples/evaluate_ok.json`](examples/evaluate_ok.json)
 - 재녹음 요청: [`examples/evaluate_retry.json`](examples/evaluate_retry.json)
 - 에러: [`examples/error_missing_audio.json`](examples/error_missing_audio.json)
+- 단어 사전: [`examples/word_hello.json`](examples/word_hello.json), TTS: [`examples/tts_response.json`](examples/tts_response.json)
 
 ---
 
@@ -183,8 +184,15 @@ pitch(목소리 높낮이) 곡선을 기준 음성과 DTW로 비교한 결과. �
 |---|---|---|
 | 400 | `missing_audio` | `audio` 파일 필드가 없음(파일이 아닌 문자열로 보낸 경우 포함). `audio`, `text` 둘 다 없으면 이 코드가 우선. |
 | 400 | `empty_audio` | `audio` 파일이 0바이트 |
-| 400 | `missing_text` | `text`가 없거나 공백뿐 |
+| 400 | `missing_text` | `text`가 없거나 공백뿐 (`/evaluate`, `/tts`) |
 | 400 | `invalid_request` | 그 밖의 요청 형식 오류 |
+| 400 | `invalid_word` | `/words/{word}`: 영어 단어 하나가 아님(공백·숫자·특수문자, 64자 초과) |
+| 400 | `text_too_long` | `/tts`: 문장이 최대 단어 수(서버 설정 `MAX_SENTENCE_WORDS`, 현재 20) 초과 |
+| 404 | `word_not_found` | `/words/{word}`: 사전에 없는 단어 |
+| 429 | `tts_daily_limit` | `/tts`: 서버의 하루 음성 생성 한도 도달(과금 방지). 이미 만든 음성(캐시)은 계속 받을 수 있다 |
+| 502 | `tts_failed` | `/tts`: 음성 생성 서비스(Google) 호출 실패 |
+| 503 | `dictionary_unavailable` | `/words/{word}`: 사전 서비스에 연결할 수 없음(재시도 후에도 실패) |
+| 503 | `tts_not_configured` | `/tts`: 서버에 음성 생성(TTS)이 설정되지 않음 |
 | 413 | `file_too_large` | 업로드 최대 크기 초과(서버 설정 `MAX_UPLOAD_BYTES`, 현재 미설정) |
 | 404 | `not_found` | 없는 경로 |
 | 405 | `method_not_allowed` | 허용되지 않은 HTTP 메서드 |
@@ -193,6 +201,78 @@ pitch(목소리 높낮이) 곡선을 기준 음성과 DTW로 비교한 결과. �
 앱은 모르는 `code`를 받으면 일반 오류 문구를 보여주도록 구현해 둔다(코드가 추가될 수 있음).
 
 ---
+
+## 8. `GET /words/{word}` — 단어 뜻·발음기호·예시 음성
+
+영어 단어 하나의 뜻, 발음기호, 예시 음성 URL. 사전 정보는 서버에 캐시되므로 같은 단어는 빠르게 돌아온다.
+사전([Free Dictionary API](https://dictionaryapi.dev/))에 음성이 없으면 **TTS 음성으로 대체**한다.
+
+```bash
+curl http://localhost:8000/words/hello
+```
+
+```json
+{
+  "word": "hello",
+  "phonetic": "/həˈləʊ/",
+  "meanings": [
+    {"part_of_speech": "noun", "definitions": [{"definition": "\"Hello!\" or an equivalent greeting.", "example": null}]},
+    {"part_of_speech": "verb", "definitions": [{"definition": "To greet with \"hello\".", "example": null}]}
+  ],
+  "audio_url": "https://api.dictionaryapi.dev/media/pronunciations/en/hello-us.mp3",
+  "audio_source": "dictionary",
+  "audio_error": null,
+  "cached": false
+}
+```
+
+| 필드 | 타입 | 설명 |
+|---|---|---|
+| `word` | string | 소문자로 정규화한 단어 |
+| `phonetic` | string \| null | 발음기호(IPA). 사전에 없으면 `null` |
+| `meanings` | array | 품사별 뜻. `[{part_of_speech, definitions: [{definition, example}]}]`. 품사마다 최대 3개(서버 설정). `example`은 없으면 `null` |
+| `audio_url` | string \| null | 예시 음성 URL. 사전 음성(mp3 등, 외부 URL) 또는 TTS 음성(이 서버의 `/audio/tts/…wav`). 둘 다 없으면 `null` |
+| `audio_source` | `"dictionary"` \| `"tts"` \| `null` | 음성 출처. `null`이면 음성 없음 |
+| `audio_error` | string \| null | TTS 대체에 실패한 이유(에러 코드, 예: `tts_not_configured`, `tts_daily_limit`, `tts_failed`). **이 경우에도 응답은 200**이고 뜻은 들어 있다 |
+| `cached` | boolean | 사전 정보가 서버 캐시에서 나왔는지(디버깅용) |
+
+에러: `invalid_word`(400), `word_not_found`(404), `dictionary_unavailable`(503). 형식은 7절.
+
+## 9. `POST /tts` — 문장을 음성으로
+
+```bash
+curl -X POST http://localhost:8000/tts -H "Content-Type: application/json"      -d '{"text": "How are you today?", "voice": "female"}'
+```
+
+요청 (JSON)
+
+| 필드 | 타입 | 필수 | 설명 |
+|---|---|---|---|
+| `text` | string | 예 | 영어 문장. 최대 20단어(서버 설정). 앞뒤·중복 공백은 정리된다 |
+| `voice` | `"male"` \| `"female"` | 아니오 | 목소리. 생략하면 서버 기본값(`female`) |
+
+응답
+
+```json
+{"text": "How are you today?", "voice": "female", "audio_url": "http://localhost:8000/audio/tts/3f…a1.wav", "cached": false}
+```
+
+| 필드 | 타입 | 설명 |
+|---|---|---|
+| `text` | string | 공백을 정리한 문장 |
+| `voice` | `"male"` \| `"female"` | 사용한 목소리 |
+| `audio_url` | string | WAV 파일 URL (16kHz, 모노, 16-bit). 같은 문장·목소리는 항상 같은 URL |
+| `cached` | boolean | 이전에 만든 음성을 재사용했는지 (재사용은 하루 한도에 포함되지 않음) |
+
+에러: `missing_text`·`text_too_long`·`invalid_request`(400), `tts_daily_limit`(429), `tts_failed`(502), `tts_not_configured`(503).
+
+## 10. `GET /audio/tts/{filename}` — 생성된 음성 파일
+
+`/words`, `/tts` 응답의 `audio_url`이 가리키는 WAV 파일. `Content-Type: audio/wav`. 없는 파일은 404 `not_found`.
+
+## 억양 기준 음성 (참고)
+
+사용자가 직접 추가한 문장은 원어민 녹음이 없으므로 같은 문장의 TTS 음성을 억양 비교 기준으로 쓴다. 이때 `/evaluate` 응답의 `intonation.reference = "tts"`, `counts_toward_total = false`(총점에 반영 안 함).
 
 ## 변경 이력
 
@@ -205,3 +285,4 @@ pitch(목소리 높낮이) 곡선을 기준 음성과 DTW로 비교한 결과. �
 | v0.5 | 2026-11-25 | `error_type`/`heard`/`tip` 판정 규칙 명시(혼동 후보 목록, 교정 문구 표). 삽입 음소 위치와 단어 점수 제외 규칙 명시. 형식 변경 없음 |
 | v0.6 | 2026-11-25 | 필드 형식 변경 없음, **값의 의미 변경**: `words[].score`에 삽입 감점 적용(삽입 있는 단어는 100점 불가, `error_prob` > 0). `tip`은 `error_type`이 `null`이어도 점수가 낮으면 일반 안내 문구가 들어갈 수 있음 |
 | v0.7 | 2026-11-25 | **형식 변경**: 억양 곡선 점 `{t, f0}` → `{t, semitone}` (Hz/무성음 null → 화자 평균 기준 반음, null 없음). `user_curve`와 `ref_curve`는 길이가 같고 i번째 점끼리 대응(DTW 정렬, 최대 100점). `counts_toward_total` 규칙 확정(native=true, tts=false). 유성음 부족 시 `intonation`=null |
+| v0.8 | 2026-11-26 | `GET /words/{word}`(8절), `POST /tts`(9절), `GET /audio/tts/{filename}`(10절) 추가. 에러 코드 `invalid_word`, `word_not_found`, `dictionary_unavailable`, `text_too_long`, `tts_not_configured`, `tts_daily_limit`, `tts_failed` 추가. `/evaluate` 형식 변경 없음 |

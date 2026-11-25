@@ -71,3 +71,10 @@ def test_fake_example_follows_scoring_and_tip_rules():
                     c.tip(p["error_type"], p["expected"], p["heard"], word_final=True),
                     c.tip(p["error_type"], p["expected"], p["heard"], word_final=False),
                 }
+
+
+def test_words_and_tts_examples_validate():
+    from app.schemas.words import TtsResponse, WordResponse
+
+    WordResponse.model_validate_json((EXAMPLES / "word_hello.json").read_text(encoding="utf-8"))
+    TtsResponse.model_validate_json((EXAMPLES / "tts_response.json").read_text(encoding="utf-8"))
