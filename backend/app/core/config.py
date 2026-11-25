@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from functools import lru_cache
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -25,8 +25,24 @@ class Settings(BaseSettings):
 
     # 음소 인식 모델 구현체 선택
     MODEL_BACKEND: ModelBackend = "mock"
-    # public/custom 백엔드가 사용할 체크포인트 경로 (아직 미사용)
+    # 모델을 올릴 장치: auto = CUDA 가 있으면 GPU, 없으면 CPU
+    MODEL_DEVICE: Literal["auto", "cpu", "cuda"] = "auto"
+    # 서버 시작 시 모델을 미리 한 번 로드할지 (public/custom). 실패해도 서버는 뜨고 /evaluate 는 503
+    MODEL_PRELOAD: bool = True
+
+    # --- custom: 학습 팀 체크포인트 (docs/model_contract.md) ---
+    # 체크포인트 파일 경로 (상대 경로는 backend/ 기준). TorchScript(.pt) 또는 state_dict
     MODEL_CHECKPOINT_PATH: str | None = None
+    # state_dict 체크포인트일 때 모델 클래스 "패키지.모듈:클래스" (TorchScript 면 비워 둔다)
+    CUSTOM_MODEL_CLASS: str = ""
+    # 모델 클래스 생성자 인자 (env 에서는 JSON: CUSTOM_MODEL_KWARGS='{"hidden": 256}')
+    CUSTOM_MODEL_KWARGS: dict[str, Any] = {}
+
+    # --- public: 파이프라인 동작 확인용 공개 모델 (최종 제출용 아님) ---
+    # TODO(USER): 사용할 공개 모델 확정. 기본값은 espeak IPA 음소를 내는 wav2vec2 CTC 모델(약 1.3GB, apache-2.0)
+    PUBLIC_MODEL_NAME: str = "facebook/wav2vec2-lv-60-espeak-cv-ft"
+    # 공개 모델 음소 → ARPAbet 39 매핑 (상대 경로는 backend/ 기준)
+    PUBLIC_PHONEME_MAP_PATH: str = "data/phoneme_map_public.json"
 
     # MockPhonemeModel 이 정답 음소에 부여할 확률 (나머지 39개 클래스는 남은 확률을 균등 분배)
     MOCK_TARGET_PROB: float = 0.9

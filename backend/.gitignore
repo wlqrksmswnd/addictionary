@@ -29,3 +29,6 @@ data/raw/
 
 # generated TTS audio cache
 data/tts_cache/
+
+# generated sample audio (SAPI etc.)
+data/samples/generated/

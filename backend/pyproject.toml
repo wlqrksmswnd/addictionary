@@ -33,6 +33,10 @@ dev = [
     "pytest>=8.0",
     "httpx>=0.27",
 ]
+# MODEL_BACKEND=public (파이프라인 동작 확인용 공개 모델). Docker 이미지에는 넣지 않는다
+public = [
+    "transformers>=4.40",
+]
 
 [tool.setuptools.packages.find]
 include = ["app*"]
