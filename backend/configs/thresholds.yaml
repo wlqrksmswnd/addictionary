@@ -13,4 +13,4 @@ scoring:
 
 intonation:
   # TTS 기준 억양은 총점에 반영하지 않는다 (확정, app/services/intonation.py counts_toward_total)
-  weight_in_total: null      # TODO(USER): 총점에서 억양 점수 비중
+  # 총점에서 억양 비중은 app/core/config.py 의 INTONATION_WEIGHT 로 옮겼다

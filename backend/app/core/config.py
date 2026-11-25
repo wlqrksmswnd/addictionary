@@ -20,6 +20,9 @@ class Settings(BaseSettings):
         protected_namespaces=(),
     )
 
+    # 앱 로그 레벨 (app.* 로거). INFO 면 /evaluate 단계별 시간이 찍힌다
+    LOG_LEVEL: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
+
     # 음소 인식 모델 구현체 선택
     MODEL_BACKEND: ModelBackend = "mock"
     # public/custom 백엔드가 사용할 체크포인트 경로 (아직 미사용)
@@ -193,6 +196,18 @@ class Settings(BaseSettings):
 
     # TTS / 문장 입력 최대 단어 수
     MAX_SENTENCE_WORDS: int = Field(20, ge=1)
+
+    # ------------------------------------------------------------------
+    # 점수 보정 (app/models/calibrator_formula.py) / 평가 파이프라인 (app/services/pipeline.py)
+    # ------------------------------------------------------------------
+    # formula = 수식 보정기 (score_source='formula'), model = 학습된 보정 모델 (아직 없음 → 503)
+    CALIBRATOR_BACKEND: Literal["formula", "model"] = "formula"
+    # 발음 점수 = W_MEAN x 음소 점수 평균 + W_MIN x 음소 점수 최솟값 (두 값의 합으로 나눠 정규화)
+    # 최솟값을 섞어 '대부분 잘했지만 한 음소를 크게 틀린' 문장이 너무 높게 나오지 않게 한다
+    SENTENCE_SCORE_W_MEAN: float = Field(0.7, ge=0.0)  # TODO(USER) 임시값
+    SENTENCE_SCORE_W_MIN: float = Field(0.3, ge=0.0)  # TODO(USER) 임시값
+    # 문장 점수에서 억양 점수 비중 (reference=native 로 counts_toward_total=true 일 때만 반영)
+    INTONATION_WEIGHT: float = Field(0.2, ge=0.0, le=1.0)  # TODO(USER) 임시값
 
     # ------------------------------------------------------------------
     # 재녹음 판정 (app/services/validity.py)

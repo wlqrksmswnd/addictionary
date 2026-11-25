@@ -19,6 +19,7 @@ ErrorCode = Literal[
     "tts_not_configured",
     "tts_daily_limit",
     "tts_failed",
+    "service_unavailable",
     "not_found",
     "method_not_allowed",
     "internal_error",
