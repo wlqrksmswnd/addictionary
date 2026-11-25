@@ -11,7 +11,8 @@ import * as Speech from 'expo-speech';
  *       Google Cloud 콘솔에서 키를 Text-to-Speech API 전용으로 제한할 것.
  * 서버 TTS가 준비되면 synthesizeGoogle()을 서버 호출로 바꾸면 된다 (키도 서버로 이동).
  */
-export const TTS_RATE = { normal: 1.0, slow: 0.7 } as const;
+/** 보통 속도. 느리게 속도는 설정(src/api/settings.ts의 slowRate) */
+export const TTS_RATE = { normal: 1.0 } as const;
 
 const GOOGLE_KEY = process.env.EXPO_PUBLIC_GOOGLE_TTS_API_KEY;
 const GOOGLE_URL = 'https://texttospeech.googleapis.com/v1/text:synthesize';

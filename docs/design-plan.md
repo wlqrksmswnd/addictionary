@@ -23,11 +23,11 @@
 | 공통 | 넓은 여백, 큰 글씨, 둥근 모서리, 밝은 배경 | 디자인 토큰 개편 |
 
 ## 2. 디자인 토큰 개편 — `src/constants/theme.ts`
-- **색**: 자체 브랜드 색 1개 + 보조 2개로 정리 (예: 브랜드 `#5B5BF0` 보라-파랑, 보조 노랑 `#FFC233`(연속 학습·보상), 하늘 `#3FB6F2`(듣기)). 각 색에 `xxxDark`(입체 버튼 아래 테두리용)를 둔다.
+- **색**: 자체 브랜드 색 1개 + 보조 2개로 정리 (**브랜드 확정 2026-11-25: 연보라 `#8B5CF6` / Dark `#6D3FD9` / Soft `#F3EEFF`, 흰 배경 위 작은 글자는 `primaryText #6D3FD9`**. 처음 제안값은 `#5B5BF0`, 보조 노랑 `#FFC233`(연속 학습·보상), 하늘 `#3FB6F2`(듣기)). 각 색에 `xxxDark`(입체 버튼 아래 테두리용)를 둔다.
 - 점수 3단계(good/fair/poor)는 유지하되 채도를 올리고 각각 `Dark` 추가.
 - **배경** 흰색(`#FFFFFF`) + 카드는 회색 테두리 2px + 아래 테두리 4px로 입체감 (그림자 대신 → 안드로이드·웹 모두 동일하게 보임).
 - **radius**: 카드 16, 버튼 16, 칩 12 로 통일.
-- **글꼴**: 시스템 폰트 유지, 굵기 위주(제목 800, 버튼 800 대문자 느낌). 커스텀 폰트는 시간 남으면(P2).
+- **글꼴**: 한글은 시스템 폰트, 굵기 위주(제목 800). **영어 문장·단어·숫자·로고는 Nunito(`enFont`, 2026-11-25 적용)**.
 - `shadows`/`borders` 토큰 추가: `cardBorder = { borderWidth: 2, borderBottomWidth: 4, borderColor }`.
 
 ## 3. 공통 컴포넌트 (새로 만들 것, `src/components/ui/`)
@@ -41,6 +41,7 @@
 | `LessonLayout` | 상단 X + 진행 바 + (하트), 본문, 하단 고정 버튼 영역 | Practice, 게임 |
 | `FlipCard` | 앞/뒤 회전 카드 (Animated rotateY) | Practice 단어, 내 문장 |
 | `SoundIcon` 등 | svg 아이콘 몇 개 추가 (불꽃, 스피커, 마이크, 체크, X) | 전역 |
+- **2026-11-25 2단계 완료**: `LessonLayout`·`FeedbackSheet`·`FlipCard` 구현, 추가로 `ScoreGauge`·`ChoiceButton`·`ModeTile`·`CelebrationView`·`RecordButton`(모양만)·`LoadingSteps`·`EmptyState`·`FadeIn`. 설정 → "컴포넌트 미리보기 (개발용)"에서 확인
 - 애니메이션은 RN 내장 `Animated`만 사용 (새 의존성 없음). 진동은 `expo-haptics`(Expo Go 포함) — 버튼·정답/오답에 짧게.
 
 ## 4. 화면별 적용

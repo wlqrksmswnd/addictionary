@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
-import * as Haptics from 'expo-haptics';
+import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { colors, DEPTH, font, radius, spacing, weight } from '../../constants/theme';
+import { tapHaptic } from '../../utils/haptics';
 
 export type Button3DVariant = 'primary' | 'secondary' | 'white' | 'sky' | 'good' | 'poor';
 
@@ -19,8 +19,8 @@ type Props = {
 
 const PALETTE: Record<Button3DVariant, { face: string; edge: string; text: string; border?: string }> = {
   primary: { face: colors.primary, edge: colors.primaryDark, text: colors.textOnColor },
-  secondary: { face: colors.surface, edge: colors.borderDark, text: colors.primary, border: colors.border },
-  white: { face: colors.surface, edge: '#D6D6F5', text: colors.primary },
+  secondary: { face: colors.surface, edge: colors.borderDark, text: colors.primaryText, border: colors.border },
+  white: { face: colors.surface, edge: colors.primaryEdgeOnWhite, text: colors.primaryText },
   sky: { face: colors.sky, edge: colors.skyDark, text: colors.textOnColor },
   good: { face: colors.good, edge: colors.goodDark, text: colors.textOnColor },
   poor: { face: colors.poor, edge: colors.poorDark, text: colors.textOnColor },
@@ -52,9 +52,7 @@ export function Button3D({
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
-      onPressIn={() => {
-        if (Platform.OS !== 'web') Haptics.selectionAsync().catch(() => {});
-      }}
+      onPressIn={tapHaptic}
       style={style}
     >
       {({ pressed }) => (

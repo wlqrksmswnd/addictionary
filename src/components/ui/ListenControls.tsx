@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
+import { useSettings } from '../../api/settings';
 import { speak, stopSpeaking, TTS_RATE, TTS_SOURCE_LABEL } from '../../api/tts';
 import { colors, DEPTH, font, spacing, weight } from '../../constants/theme';
 import { Icon } from './Icon';
@@ -24,13 +25,14 @@ type Playing = 'normal' | 'slow' | null;
 /**
  * 듣기 / 느리게 버튼.
  * - 듣기: 원어민 음성(audioUrl)이 있으면 그것, 없거나 문장이면 기기 TTS
- * - 느리게: 항상 TTS (TTS_RATE.slow배) — 원어민 음성을 느리게 틀면 음질이 나빠짐
+ * - 느리게: 항상 TTS (설정의 slowRate배) — 원어민 음성을 느리게 틀면 음질이 나빠짐
  */
 export function ListenControls({ text, audioUrl, showSlow = true, showSource = false, size = 44, onColor = false }: Props) {
   const player = useAudioPlayer(audioUrl ?? null);
   const status = useAudioPlayerStatus(player);
   const [ttsPlaying, setTtsPlaying] = useState<Playing>(null);
   const ownsSpeech = useRef(false);
+  const { slowRate } = useSettings(); // 설정 화면에서 바꾸는 느리게 속도
 
   // 화면을 떠나면 내가 시작한 TTS만 멈춤
   useEffect(
@@ -43,7 +45,7 @@ export function ListenControls({ text, audioUrl, showSlow = true, showSource = f
   const playTts = (mode: 'normal' | 'slow') => {
     if (audioUrl) player.pause();
     ownsSpeech.current = true;
-    speak(text, mode === 'slow' ? TTS_RATE.slow : TTS_RATE.normal, {
+    speak(text, mode === 'slow' ? slowRate : TTS_RATE.normal, {
       onStart: () => setTtsPlaying(mode),
       onEnd: () => {
         ownsSpeech.current = false;
@@ -85,7 +87,7 @@ export function ListenControls({ text, audioUrl, showSlow = true, showSource = f
             label={`${text} 느리게 듣기, ${TTS_SOURCE_LABEL}`}
           >
             <Text style={[styles.slowText, { fontSize: size * 0.28 }, ttsPlaying === 'slow' && { color: colors.textOnColor }]}>
-              {TTS_RATE.slow}x
+              {slowRate}x
             </Text>
           </RoundButton>
           {showSource ? <Text style={[styles.caption, onColor && styles.captionOnColor]}>느리게</Text> : null}
@@ -111,7 +113,7 @@ function RoundButton({
   children: ReactNode;
 }) {
   const face = active ? colors.sky : onColor ? colors.surface : colors.skySoft;
-  const edge = active ? colors.skyDark : onColor ? '#D6D6F5' : '#BFE6FA';
+  const edge = active ? colors.skyDark : onColor ? colors.primaryEdgeOnWhite : colors.skyEdgeSoft;
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={6}>
       {({ pressed }) => (

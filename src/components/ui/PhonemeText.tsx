@@ -77,7 +77,7 @@ const styles = StyleSheet.create({
   ipa: { fontSize: font.body, color: colors.textSub, letterSpacing: 0.5 },
   ipaLg: { fontSize: font.h2 },
   slash: { color: colors.borderDark },
-  target: { color: colors.primary, fontWeight: weight.heavy, textDecorationLine: 'underline' },
+  target: { color: colors.primaryText, fontWeight: weight.heavy, textDecorationLine: 'underline' },
   fallbackRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   fallback: { color: colors.textSub },
   fallbackNote: {
@@ -98,5 +98,5 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xs,
   },
   tagPressed: { opacity: 0.7 },
-  tagText: { fontSize: font.small, fontWeight: weight.heavy, color: colors.primary },
+  tagText: { fontSize: font.small, fontWeight: weight.heavy, color: colors.primaryText },
 });

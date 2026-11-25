@@ -104,3 +104,8 @@ export async function deleteItem(id: string) {
   const items = await readAll();
   await writeAll(items.filter((i) => i.id !== id));
 }
+
+/** 모두 지우기 (설정 화면). 예시 데이터도 다시 넣지 않음 */
+export async function clearItems() {
+  await writeAll([]);
+}

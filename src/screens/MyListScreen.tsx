@@ -4,10 +4,10 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { deleteItem, listItems } from '../api/items';
 import { ListenControls } from '../components/ui/ListenControls';
 import { PhonemeText } from '../components/ui/PhonemeText';
-import { Button3D } from '../components/ui/Button3D';
 import { Card } from '../components/ui/Card';
+import { EmptyState } from '../components/ui/EmptyState';
 import { Icon } from '../components/ui/Icon';
-import { colors, DEPTH, font, radius, scoreColors, spacing, weight } from '../constants/theme';
+import { colors, DEPTH, enFont, font, radius, scoreColors, spacing, weight } from '../constants/theme';
 import type { StudyItem, StudyItemType } from '../types/api';
 
 type Filter = 'all' | StudyItemType;
@@ -95,7 +95,7 @@ export function MyListScreen() {
         keyExtractor={(i) => i.id}
         contentContainerStyle={styles.listContent}
         ItemSeparatorComponent={() => <View style={{ height: spacing.md }} />}
-        ListEmptyComponent={<EmptyState filter={filter} onAdd={goAdd} />}
+        ListEmptyComponent={<ListEmpty filter={filter} onAdd={goAdd} />}
         ListFooterComponent={
           visible.length > 0 ? <Text style={styles.credit}>발음기호: CMU 발음 사전 · 원어민 음성: Wikimedia Commons (CC BY-SA) · 그 외 음성: Google TTS(키 있을 때) 또는 기기 TTS</Text> : undefined
         }
@@ -154,15 +154,15 @@ function ItemCard({ item, onPress, onDelete }: { item: StudyItem; onPress: () =>
   );
 }
 
-function EmptyState({ filter, onAdd }: { filter: Filter; onAdd: () => void }) {
+function ListEmpty({ filter, onAdd }: { filter: Filter; onAdd: () => void }) {
   const what = filter === 'word' ? '단어' : filter === 'sentence' ? '문장' : '단어·문장';
   return (
-    <Card style={styles.empty}>
-      <Icon name="book" size={40} color={colors.primary} />
-      <Text style={styles.emptyTitle}>아직 추가한 {what}이 없어요</Text>
-      <Text style={styles.emptySub}>연습하고 싶은 영어 단어나 문장을 추가해 보세요.</Text>
-      <Button3D title={`${what} 추가하기`} onPress={onAdd} style={styles.emptyBtn} />
-    </Card>
+    <EmptyState
+      icon="book"
+      title={`아직 추가한 ${what}이 없어요`}
+      body="연습하고 싶은 영어 단어나 문장을 추가해 보세요."
+      action={{ title: `${what} 추가하기`, onPress: onAdd }}
+    />
   );
 }
 
@@ -181,7 +181,7 @@ const styles = StyleSheet.create({
   },
   filterActive: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
   filterText: { fontSize: font.small, fontWeight: weight.heavy, color: colors.textSub },
-  filterTextActive: { color: colors.primary },
+  filterTextActive: { color: colors.primaryText },
 
   listContent: { padding: spacing.lg, paddingBottom: 120 },
   card: { flexDirection: 'row', alignItems: 'center' },
@@ -190,11 +190,11 @@ const styles = StyleSheet.create({
   typeRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   typeTag: { fontSize: font.caption, fontWeight: weight.heavy, paddingHorizontal: spacing.sm, paddingVertical: 2, borderRadius: radius.pill, overflow: 'hidden' },
   typeWord: { color: colors.skyDark, backgroundColor: colors.skySoft },
-  typeSentence: { color: colors.primary, backgroundColor: colors.primarySoft },
+  typeSentence: { color: colors.primaryText, backgroundColor: colors.primarySoft },
   score: { fontSize: font.caption, fontWeight: weight.heavy, paddingHorizontal: spacing.sm, paddingVertical: 2, borderRadius: radius.pill, overflow: 'hidden' },
   unscored: { fontSize: font.caption, fontWeight: weight.bold, color: colors.textSub },
-  wordText: { fontSize: font.h2 + 2, fontWeight: weight.heavy, color: colors.text },
-  sentenceText: { fontSize: font.title, lineHeight: 25, fontWeight: weight.bold, color: colors.text },
+  wordText: { fontSize: font.h2 + 2, fontFamily: enFont.heavy, color: colors.text },
+  sentenceText: { fontSize: font.title, lineHeight: 25, fontFamily: enFont.bold, color: colors.text },
   cardSide: {
     position: 'absolute',
     right: spacing.lg,
@@ -208,10 +208,6 @@ const styles = StyleSheet.create({
 
   credit: { marginTop: spacing.xl, fontSize: font.caption, color: colors.textSub, textAlign: 'center' },
 
-  empty: { alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xxl },
-  emptyTitle: { marginTop: spacing.sm, fontSize: font.title, fontWeight: weight.heavy, color: colors.text },
-  emptySub: { fontSize: font.body, color: colors.textSub, textAlign: 'center' },
-  emptyBtn: { marginTop: spacing.md, alignSelf: 'stretch' },
 
   fabWrap: { position: 'absolute', right: spacing.xl, bottom: spacing.xl },
   fab: {

@@ -1,17 +1,30 @@
 import { NavigationContainer } from '@react-navigation/native';
-import { createNativeStackNavigator, type NativeStackScreenProps } from '@react-navigation/native-stack';
-import { createBottomTabNavigator, type BottomTabScreenProps } from '@react-navigation/bottom-tabs';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { TabIcon } from '../components/TabIcon';
-import { StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, radius } from '../constants/theme';
+import { colors, font, radius, weight } from '../constants/theme';
+import { useAuth } from '../auth/AuthProvider';
 import { AddItemScreen } from '../screens/AddItemScreen';
+import { DesignPreviewScreen, LessonDemoScreen } from '../screens/DesignPreviewScreen';
 import { HomeScreen } from '../screens/HomeScreen';
+import { LoginScreen } from '../screens/LoginScreen';
 import { MyListScreen } from '../screens/MyListScreen';
-import { PlaceholderScreen } from '../screens/PlaceholderScreen';
+import { GameComingSoon, HistoryComingSoon, PracticeComingSoon } from '../screens/ComingSoonScreens';
+import { SettingsScreen } from '../screens/SettingsScreen';
 import type { MainTabParamList, RootStackParamList } from './types';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
+
+/** 탭·스택 공통 헤더: 흰 배경 + 아래 2px 선, 굵은 제목, 진한 뒤로가기 */
+const HEADER_OPTIONS = {
+  headerTitleStyle: { fontSize: font.title, fontWeight: weight.heavy, color: colors.text },
+  headerTintColor: colors.text,
+  headerShadowVisible: false,
+  headerBackground: () => <View style={styles.headerBg} />,
+} as const;
+
 const Tab = createBottomTabNavigator<MainTabParamList>();
 
 const TAB_LABELS: Record<keyof MainTabParamList, string> = {
@@ -21,26 +34,13 @@ const TAB_LABELS: Record<keyof MainTabParamList, string> = {
   History: '기록',
 };
 
-function GameScreen({ route }: BottomTabScreenProps<MainTabParamList, 'Game'>) {
-  const pair = route.params?.pair;
-  return <PlaceholderScreen title="발음 맞추기 게임" detail={pair ? `선택한 소리: ${pair}` : undefined} />;
-}
-
-function HistoryScreen() {
-  return <PlaceholderScreen title="학습 기록" />;
-}
-
-function PracticeScreen({ route }: NativeStackScreenProps<RootStackParamList, 'Practice'>) {
-  return <PlaceholderScreen title="발음 검사" detail={route.params?.text} />;
-}
-
 function MainTabs() {
   const insets = useSafeAreaInsets();
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
         title: TAB_LABELS[route.name],
-        tabBarActiveTintColor: colors.primary,
+        tabBarActiveTintColor: colors.primaryText,
         tabBarInactiveTintColor: colors.textSub,
         tabBarIcon: ({ color, focused }) => (
           <View style={[styles.tabIcon, focused && styles.tabIconActive]}>
@@ -49,30 +49,52 @@ function MainTabs() {
         ),
         tabBarLabelStyle: styles.tabLabel,
         tabBarStyle: [styles.tabBar, { height: 66 + insets.bottom, paddingBottom: insets.bottom + 6 }],
-        headerTitleStyle: { fontWeight: '800' },
-        headerShadowVisible: false,
-        headerStyle: styles.header,
+        ...HEADER_OPTIONS,
       })}
     >
       <Tab.Screen name="Home" component={HomeScreen} options={{ headerShown: false }} />
       <Tab.Screen name="Library" component={MyListScreen} />
-      <Tab.Screen name="Game" component={GameScreen} />
-      <Tab.Screen name="History" component={HistoryScreen} />
+      <Tab.Screen name="Game" component={GameComingSoon} />
+      <Tab.Screen name="History" component={HistoryComingSoon} />
     </Tab.Navigator>
   );
 }
 
+/** 로그인 여부에 따라 화면 묶음을 바꿈 (로그인 전: 로그인 화면만 / 로그인 후: 앱 화면) */
 export function RootNavigator() {
+  const { status } = useAuth();
+
+  if (status === 'loading') {
+    return (
+      <View style={styles.splash}>
+        <ActivityIndicator color={colors.primary} size="large" />
+      </View>
+    );
+  }
+
   return (
     <NavigationContainer>
-      <Stack.Navigator>
-        <Stack.Screen name="MainTabs" component={MainTabs} options={{ headerShown: false }} />
-        <Stack.Screen name="Practice" component={PracticeScreen} options={{ title: '발음 검사' }} />
-        <Stack.Screen
-          name="AddItem"
-          component={AddItemScreen}
-          options={{ title: '단어·문장 추가', presentation: 'modal', headerTitleStyle: { fontWeight: '800' } }}
-        />
+      <Stack.Navigator screenOptions={{ ...HEADER_OPTIONS, headerBackButtonDisplayMode: 'minimal' }}>
+        {status === 'signedOut' ? (
+          <Stack.Screen name="Login" component={LoginScreen} options={{ headerShown: false, title: '로그인' }} />
+        ) : (
+          <>
+            <Stack.Screen name="MainTabs" component={MainTabs} options={{ headerShown: false }} />
+            <Stack.Screen name="Practice" component={PracticeComingSoon} options={{ title: '발음 검사' }} />
+            <Stack.Screen
+              name="AddItem"
+              component={AddItemScreen}
+              options={{ title: '단어·문장 추가', presentation: 'modal' }}
+            />
+            <Stack.Screen name="Settings" component={SettingsScreen} options={{ title: '설정' }} />
+            {__DEV__ ? (
+              <>
+                <Stack.Screen name="DesignPreview" component={DesignPreviewScreen} options={{ title: '컴포넌트 미리보기' }} />
+                <Stack.Screen name="LessonDemo" component={LessonDemoScreen} options={{ headerShown: false, title: '레슨 데모' }} />
+              </>
+            ) : null}
+          </>
+        )}
       </Stack.Navigator>
     </NavigationContainer>
   );
@@ -80,8 +102,9 @@ export function RootNavigator() {
 
 const styles = StyleSheet.create({
   tabBar: { borderTopWidth: 2, borderTopColor: colors.border, backgroundColor: colors.background, paddingTop: 6 },
-  tabLabel: { fontSize: 11, fontWeight: '800', marginTop: 2 },
+  tabLabel: { fontSize: font.tiny, fontWeight: weight.heavy, marginTop: 2 },
   tabIcon: { width: 48, height: 30, alignItems: 'center', justifyContent: 'center', borderRadius: radius.chip },
   tabIconActive: { backgroundColor: colors.primarySoft },
-  header: { backgroundColor: colors.background },
+  headerBg: { flex: 1, backgroundColor: colors.background, borderBottomWidth: 2, borderBottomColor: colors.border },
+  splash: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background },
 });

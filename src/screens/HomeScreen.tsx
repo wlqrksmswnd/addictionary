@@ -1,17 +1,20 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getHomeSummary } from '../api/home';
+import { useSettings } from '../api/settings';
 import { ScoreSparkline } from '../components/ScoreSparkline';
 import { Button3D } from '../components/ui/Button3D';
 import { Card } from '../components/ui/Card';
+import { EmptyState } from '../components/ui/EmptyState';
+import { FadeIn } from '../components/ui/FadeIn';
 import { Icon } from '../components/ui/Icon';
 import { ListenControls } from '../components/ui/ListenControls';
 import { ProgressBar } from '../components/ui/ProgressBar';
 import { StatPill } from '../components/ui/StatPill';
-import { colors, DEPTH, font, radius, scoreColors, spacing, weight } from '../constants/theme';
+import { colors, DEPTH, enFont, font, radius, scoreColors, spacing, weight } from '../constants/theme';
 import type { RootStackParamList } from '../navigation/types';
 import type { HomeSummary, SoundPairId, WeakSound } from '../types/api';
 
@@ -55,7 +58,9 @@ export function HomeScreen() {
   const goGame = (pair?: SoundPairId) => navigation.popTo('MainTabs', { screen: 'Game', params: { pair } });
   const goLibrary = () => navigation.popTo('MainTabs', { screen: 'Library' });
 
-  const data = state.status === 'ready' ? state.data : null;
+  const { dailyGoal } = useSettings();
+  // 오늘 목표 문장 수는 설정값 사용 (서버 연동 후에도 기기 설정)
+  const data = state.status === 'ready' ? { ...state.data, dailyGoal: { ...state.data.dailyGoal, target: dailyGoal } } : null;
 
   return (
     <View style={styles.screen}>
@@ -76,6 +81,15 @@ export function HomeScreen() {
               color={colors.skyDark}
               accessibilityLabel={`오늘 목표 ${data.dailyGoal.target}문장 중 ${data.dailyGoal.done}문장 완료`}
             />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="설정"
+              hitSlop={8}
+              onPress={() => navigation.navigate('Settings')}
+              style={({ pressed }) => [styles.gear, pressed && { opacity: 0.6 }]}
+            >
+              <Icon name="gear" size={24} color={colors.textSub} />
+            </Pressable>
           </View>
         )}
       </View>
@@ -92,11 +106,13 @@ export function HomeScreen() {
         )}
 
         {state.status === 'error' && (
-          <Card style={styles.center}>
-            <Text style={styles.cardTitle}>불러오지 못했어요</Text>
-            <Text style={styles.muted}>{state.message}</Text>
-            <Button3D title="다시 시도" variant="secondary" onPress={retry} style={styles.retryBtn} />
-          </Card>
+          <EmptyState
+            icon="close"
+            tone="poor"
+            title="불러오지 못했어요"
+            body={state.message}
+            action={{ title: '다시 시도', variant: 'secondary', onPress: retry }}
+          />
         )}
 
         {data && <HomeContent data={data} onPractice={goPractice} onGame={goGame} onLibrary={goLibrary} />}
@@ -124,6 +140,7 @@ function HomeContent({ data, onPractice, onGame, onLibrary }: ContentProps) {
 
       {/* 오늘의 추천 문장 — 히어로 카드 */}
       {recommended && (
+        <FadeIn index={0}>
         <View style={styles.hero}>
           <View style={styles.heroTag}>
             <Icon name="sparkle" size={14} color={colors.yellow} />
@@ -137,14 +154,16 @@ function HomeContent({ data, onPractice, onGame, onLibrary }: ContentProps) {
             title="연습 시작"
             variant="white"
             size="lg"
-            icon={<Icon name="mic" size={20} color={colors.primary} />}
+            icon={<Icon name="mic" size={20} color={colors.primaryText} />}
             onPress={() => onPractice(recommended.text, recommended.id)}
             accessibilityLabel={`추천 문장 연습 시작: ${recommended.text}`}
           />
         </View>
+        </FadeIn>
       )}
 
       {/* 내 취약 소리 — 세트 카드 목록 */}
+      <FadeIn index={1}>
       <SectionTitle title="내가 약한 소리" hint={weakSounds.length > 0 ? '눌러서 게임으로 연습' : undefined} />
       {weakSounds.length === 0 ? (
         <Card>
@@ -158,14 +177,14 @@ function HomeContent({ data, onPractice, onGame, onLibrary }: ContentProps) {
         </View>
       )}
 
+      </FadeIn>
+
       {/* 최근 점수 */}
+      <FadeIn index={2}>
       <SectionTitle title="최근 점수" />
       <Card>
         {recentScores.length === 0 ? (
-          <View style={styles.center}>
-            <Text style={styles.cardTitle}>아직 기록이 없어요</Text>
-            <Text style={styles.muted}>첫 문장을 연습해보세요.</Text>
-          </View>
+          <EmptyState icon="chart" tone="yellow" title="아직 기록이 없어요" body="첫 문장을 연습해보세요." style={styles.emptyInCard} />
         ) : (
           <>
             <RecentScoreHeader scores={recentScores.map((p) => p.score)} />
@@ -174,7 +193,10 @@ function HomeContent({ data, onPractice, onGame, onLibrary }: ContentProps) {
         )}
       </Card>
 
+      </FadeIn>
+
       {/* 빠른 시작 */}
+      <FadeIn index={3}>
       <SectionTitle title="빠른 시작" />
       <View style={styles.quickRow}>
         <Button3D
@@ -195,6 +217,7 @@ function HomeContent({ data, onPractice, onGame, onLibrary }: ContentProps) {
           onPress={() => onGame(weakSounds[0]?.id)}
         />
       </View>
+      </FadeIn>
     </>
   );
 }
@@ -263,14 +286,14 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.border,
     backgroundColor: colors.background,
   },
-  brand: { fontSize: font.h2, fontWeight: weight.heavy, color: colors.primary, letterSpacing: -0.5 },
-  stats: { flexDirection: 'row', gap: spacing.xs },
+  brand: { fontSize: font.h2, fontFamily: enFont.black, color: colors.primary, letterSpacing: -0.5 },
+  stats: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  gear: { marginLeft: spacing.xs, padding: spacing.xs },
   content: { paddingHorizontal: spacing.lg, paddingTop: spacing.lg, paddingBottom: spacing.xxl },
   greeting: { fontSize: font.title, fontWeight: weight.heavy, color: colors.text, marginBottom: spacing.md },
   center: { alignItems: 'center', justifyContent: 'center', paddingVertical: spacing.xl, gap: spacing.sm },
   muted: { fontSize: font.body, color: colors.textSub, textAlign: 'center' },
-  cardTitle: { fontSize: font.title, fontWeight: weight.heavy, color: colors.text },
-  retryBtn: { marginTop: spacing.sm, alignSelf: 'stretch' },
+  emptyInCard: { paddingVertical: spacing.sm },
   flex1: { flex: 1 },
 
   hero: {
@@ -285,7 +308,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     alignSelf: 'flex-start',
     gap: spacing.xs,
-    backgroundColor: 'rgba(255,255,255,0.16)',
+    backgroundColor: colors.primaryDark,
     borderRadius: radius.pill,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs + 1,
@@ -296,7 +319,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
     fontSize: font.h2 + 2,
     lineHeight: 32,
-    fontWeight: weight.heavy,
+    fontFamily: enFont.heavy,
     color: colors.textOnColor,
   },
 
@@ -309,14 +332,14 @@ const styles = StyleSheet.create({
   list: { gap: spacing.md },
   weakCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md },
   weakBadge: { width: 56, height: 56, borderRadius: radius.chip, borderWidth: 2, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
-  weakBadgeText: { fontSize: font.title, fontWeight: weight.heavy },
+  weakBadgeText: { fontSize: font.title, fontFamily: enFont.black },
   weakBody: { flex: 1, gap: spacing.sm },
   weakTitleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: spacing.sm },
-  weakExample: { flex: 1, fontSize: font.body, fontWeight: weight.bold, color: colors.text },
+  weakExample: { flex: 1, fontSize: font.body, fontFamily: enFont.bold, color: colors.text },
   weakScore: { fontSize: font.body, fontWeight: weight.heavy },
 
   scoreHeader: { flexDirection: 'row', alignItems: 'baseline', marginBottom: spacing.sm, gap: spacing.xs },
-  scoreBig: { fontSize: font.display, fontWeight: weight.heavy },
+  scoreBig: { fontSize: font.display, fontFamily: enFont.black },
   scoreUnit: { fontSize: font.body, color: colors.textSub, fontWeight: weight.bold },
   diffPill: { marginLeft: 'auto', alignSelf: 'center', borderRadius: radius.pill, paddingHorizontal: spacing.md, paddingVertical: spacing.xs },
   diffText: { fontSize: font.small, fontWeight: weight.heavy },

@@ -8,7 +8,7 @@ import { Button3D } from '../components/ui/Button3D';
 import { Card } from '../components/ui/Card';
 import { ListenControls } from '../components/ui/ListenControls';
 import { PhonemeText } from '../components/ui/PhonemeText';
-import { cardBorder, colors, font, radius, spacing, weight } from '../constants/theme';
+import { cardBorder, colors, enFont, font, radius, spacing, weight } from '../constants/theme';
 import type { RootStackParamList } from '../navigation/types';
 import type { SoundPairId, WordLookup } from '../types/api';
 
@@ -204,7 +204,7 @@ const styles = StyleSheet.create({
   metaRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: spacing.sm },
   typeChip: { fontSize: font.caption, fontWeight: weight.heavy, paddingHorizontal: spacing.sm, paddingVertical: 3, borderRadius: radius.pill, overflow: 'hidden' },
   typeWord: { color: colors.skyDark, backgroundColor: colors.skySoft },
-  typeSentence: { color: colors.primary, backgroundColor: colors.primarySoft },
+  typeSentence: { color: colors.primaryText, backgroundColor: colors.primarySoft },
   counter: { fontSize: font.small, fontWeight: weight.bold, color: colors.textSub },
   counterOver: { color: colors.poorText },
   errorText: { marginTop: spacing.sm, fontSize: font.small, fontWeight: weight.bold, color: colors.poorText },
@@ -214,7 +214,7 @@ const styles = StyleSheet.create({
   sentencePreview: { alignItems: 'center' },
   previewFound: { alignItems: 'stretch', borderColor: colors.sky, borderBottomColor: colors.skyDark },
   previewRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md, alignSelf: 'stretch' },
-  previewWord: { fontSize: font.h1, fontWeight: weight.heavy, color: colors.text },
+  previewWord: { fontSize: font.h1, fontFamily: enFont.heavy, color: colors.text },
   previewTitle: { fontSize: font.body + 1, fontWeight: weight.heavy, color: colors.text },
   previewSub: { fontSize: font.small, color: colors.textSub, textAlign: 'center' },
 

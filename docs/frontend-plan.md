@@ -129,6 +129,53 @@ type AssessResult = {
 그 외: `GET/POST/DELETE /items`(내 문장, 사전 조회 포함), `GET /tips`(교정법 표), `GET /game/questions`, `POST /game/speak`, `GET /history`, `GET /recommend`.
 → 서버 완성 전엔 **목(mock) JSON**으로 화면부터 개발.
 
+## 6-1. 백엔드 전환 계획 — 지금은 프론트가 외부 API를 직접 호출 (2026-11-25 기록)
+백엔드가 없어서 **TTS·단어 정보 등을 앱에서 외부 서비스로 직접 요청**하고 있다. 백엔드가 완성되면 **모두 우리 서버로 요청**하도록 바꾼다.
+
+**원칙**
+- 화면 코드는 `src/api/*` 함수만 호출한다 (지금도 그렇게 되어 있음). 전환할 때는 **`src/api` 파일 안쪽만** 서버 호출로 바꾸고, 함수 이름·반환 타입은 그대로 둔다 → 화면 수정 없음.
+- 서버 주소는 `EXPO_PUBLIC_API_BASE_URL`(`.env.local`)로 받고, 공통 요청 함수 `src/api/client.ts`(타임아웃, 오류 메시지, 사용자 ID 헤더)를 새로 만든다.
+- 외부 서비스 키(Google TTS)는 서버로 옮기고 앱에서는 삭제한다.
+
+| 기능 | 지금 (프론트 직접 호출) | 파일 · 함수 | 백엔드 완성 후 | 바뀌는 점 |
+|---|---|---|---|---|
+| 단어 발음 정보 | Free Dictionary API(발음기호) + Wikimedia Commons API(원어민 mp3 주소) | `src/api/dictionary.ts` · `lookupWord()` | `GET /dictionary/{word}` | 서버가 조회·캐시(MySQL). Wikimedia 사용자 에이전트 정책도 서버에서 처리 |
+| 음소·발음기호 | 앱에 넣은 CMU 사전 `src/data/cmudict.json`(3.8MB) | `src/api/pronunciation.ts` · `pronounce()` | `/dictionary` 응답의 `arpabet`(서버 `g2p_en`) | 사전에 없는 단어도 처리. **cmudict.json·`cmu-pronouncing-dictionary`·`build:cmudict` 삭제 → 앱 용량 감소.** 음소→발음기호 변환(`tokensFromArpabet`)은 프론트에 유지 |
+| TTS (문장·단어 읽기) | Google Cloud TTS를 **앱에 넣은 API 키**로 직접 호출, 실패 시 기기 TTS | `src/api/tts.ts` · `synthesizeGoogle()` | `POST /tts` → mp3 주소 | 키가 앱에서 빠짐(`EXPO_PUBLIC_GOOGLE_TTS_API_KEY` 삭제). 서버에서 음성 파일 캐시. 원래 기획대로 오픈소스 TTS(Piper/Kokoro)로 바꿔도 앱은 그대로. URL 재생이라 iOS도 동작 |
+| 내 단어·문장 | 기기 저장(AsyncStorage) | `src/api/items.ts` · `listItems/addItem/deleteItem` | `GET/POST/DELETE /items` | 사용자 구분은 기기 UUID. 예시 데이터(SEED)는 서버 쪽으로 |
+| 홈 요약 | mock 데이터 | `src/api/home.ts` · `getHomeSummary()` | `GET /recommend` + `GET /history` | `MOCK_SCENARIO` 삭제 |
+
+**서버 응답 초안 (유성우 님과 합의 필요)**
+```ts
+// GET /dictionary/{word}
+type DictionaryResponse = {
+  word: string;
+  arpabet: string | null;   // 'TH IH1 NG K' (g2p_en). 프론트가 발음기호로 변환
+  ipa?: string;             // 사전 표기 (예비용)
+  audioUrl?: string;        // 원어민 음성 mp3 (없으면 null → 앱은 TTS)
+};
+
+// POST /tts  { text: string; rate: number }
+type TtsResponse = { audioUrl: string };  // 같은 text+rate는 서버 캐시 재사용
+```
+
+## 6-2. 로그인/회원가입 — Google OAuth (백엔드가 처리, 2026-11-25)
+- 로그인과 회원가입은 **한 화면, 한 버튼("Google로 계속하기")**. 처음 로그인하면 서버가 계정을 만든다.
+- 앱 쪽 구현: `src/api/auth.ts`, `src/auth/AuthProvider.tsx`, `src/screens/LoginScreen.tsx`
+- 서버 주소(`EXPO_PUBLIC_API_BASE_URL`)가 없으면 **데모 계정**으로 로그인(시연용). "로그인 없이 둘러보기"(게스트)도 있음 — 기록은 기기에만.
+
+**백엔드와 맞출 흐름**
+1. 앱이 브라우저로 `GET {API}/auth/google/login?redirect_uri={앱 주소}` 를 연다
+   - 앱 주소: `Linking.createURL('auth/callback')` → 빌드 앱은 `addictionary://auth/callback`, Expo Go는 `exp://…/--/auth/callback`
+   - 서버는 `redirect_uri`를 허용 목록으로 검사할 것
+2. 서버가 Google 로그인 처리 → 사용자 조회/생성 → `{redirect_uri}?token={JWT}&is_new=1|0` 으로 리다이렉트
+3. 앱이 토큰을 기기 보안 저장소(SecureStore)에 저장, 이후 모든 요청에 `Authorization: Bearer {token}`
+4. `GET /auth/me` → `{ id, name, email?, avatarUrl? }`
+5. 로그아웃 `POST /auth/logout`, 회원 탈퇴 `DELETE /users/me`
+- 게스트가 나중에 Google로 로그인하면 기기 데이터를 서버로 옮길지는 미정 (지금은 옮기지 않음)
+
+**전환 순서**: 서버 준비되는 대로 ① `/items`·`/dictionary` → ② `/tts` → ③ `/recommend`·`/history` → ④ `/assess`(발음 검사). 각 단계 후 CMU 사전·API 키 등 프론트 임시 코드를 지운다.
+
 ## 7. 구현 우선순위 (11월 3~4주)
 1. **P0 (3주 차):** 네비게이션 뼈대, Practice(녹음·재생) → Result(총점·단어 하이라이트·재녹음 상태), mock API
 2. **P0:** 내 문장 추가(사전 조회·TTS 표시), PhonemeDetail + 교정법

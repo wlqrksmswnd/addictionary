@@ -39,5 +39,5 @@ export function ProgressBar({ value, color = colors.primary, trackColor = colors
 const styles = StyleSheet.create({
   track: { width: '100%', borderRadius: radius.pill, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: radius.pill },
-  shine: { position: 'absolute', left: 6, right: 6, borderRadius: radius.pill, backgroundColor: 'rgba(255,255,255,0.3)' },
+  shine: { position: 'absolute', left: 6, right: 6, borderRadius: radius.pill, backgroundColor: colors.shine },
 });
