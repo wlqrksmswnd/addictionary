@@ -4,7 +4,7 @@
 작업 규칙과 고정 규약은 [`CLAUDE.md`](CLAUDE.md), 응답 형식은 [`docs/api_schema.md`](docs/api_schema.md) 참고.
 결정이 필요한 값·임시값 목록은 [`docs/todo_user.md`](docs/todo_user.md).
 
-> 상태: 단계 6. 음성 전처리·로그 멜·G2P·강제 정렬·GOP·재녹음 판정·오류 유형 판별·억양 평가·단어 사전·TTS 구현 완료(아직 `/evaluate`에 연결 전). `POST /evaluate`는 **고정 가짜 응답**(`meta.model_backend = "fake"`)을 반환한다.
+> 상태: 단계 7. `POST /evaluate`가 실제 파이프라인(전처리 → G2P → 음소 모델 → 정렬 → GOP → 오류 판별 → 억양 → 점수 보정 → DB 저장)으로 동작한다. 음소 모델은 아직 **mock**(`MODEL_BACKEND=mock`).
 
 ## 구조
 
@@ -12,13 +12,13 @@
 app/
   api/        라우터 (/health, /evaluate, /words, /tts, /audio/tts), errors.py(에러 → {code, message})
   core/       constants.py(고정 규약), config.py(환경 설정), errors.py(ApiError)
-  models/     base.py(PhonemeModel, ScoreCalibrator 인터페이스), mock.py, factory.py
+  models/     base.py(PhonemeModel, ScoreCalibrator 인터페이스), mock.py, calibrator_formula.py, factory.py
   schemas/    evaluate.py(/evaluate 응답 pydantic 모델)
   services/   audio.py(FFmpeg 변환·VAD·길이 검증), features.py(로그 멜), g2p.py, grouping.py,
               alignment.py(CTC 강제 정렬), gop.py, validity.py(재녹음 판정), errors.py(오류 유형·교정 문구),
               scoring.py(words[] 조립), pitch.py(F0·반음 곡선), intonation.py(DTW 억양 비교),
               dictionary.py(사전 API·DB 캐시), tts.py(TtsEngine·Google TTS·파일 캐시), http.py(재시도·키 가리기),
-              reference_audio.py(TTS 억양 기준), storage.py(업로드 비동기 저장·요청별 임시 디렉터리), fake_evaluator.py
+              reference_audio.py(TTS 억양 기준), pipeline.py(/evaluate 전체 흐름), storage.py(업로드 비동기 저장·요청별 임시 디렉터리)
   db/         SQLAlchemy 모델(users, sentences, evaluations), 세션
 migrations/   Alembic 마이그레이션
 configs/      thresholds.yaml (판정 기준값, 미정 값은 null)
@@ -144,6 +144,37 @@ Mock으로 결과 보기: `python -m scripts.demo_alignment` (정상 / TH→S / 
 
 - 이 입력과 설치 상태에서는 **band DTW가 모든 길이에서 더 빨랐다.** FastDTW가 항상 빠르지는 않다. C 확장이 있는 환경이나 band를 넓게 잡으면 결과가 달라질 수 있으므로 배포 환경에서 다시 돌려 볼 것.
 - pyin 첫 호출은 numba 컴파일로 약 7초가 걸린다(이후 약 0.1초/2초 음성). 서버 시작 시 미리 한 번 호출해 두는 것을 고려.
+
+## 평가 파이프라인 (`POST /evaluate`)
+
+`app/services/pipeline.py`의 `run_evaluation`:
+
+| 단계 (로그 이름) | 하는 일 | 실패하면 |
+|---|---|---|
+| `upload` | 녹음(·기준 음성) 비동기 저장, 요청별 임시 폴더 | 400 / 413 |
+| `preprocess` | FFmpeg 16kHz 모노 변환, VAD 무음 제거, 길이 검증 | `retry` (형식·무음·길이), ffmpeg 없음 → 503 |
+| `g2p` | 문장 → 단어별 음소 | 단어 없음 → 400, 발음 사전 없음 → 503 |
+| `features` / `model` | 로그 멜 `[T,80]` → 음소 로그확률 `[T/2,40]` (`MODEL_BACKEND`) | 모델 미구현 → 503 |
+| `alignment` / `gop` / `errors` / `assemble` | 강제 정렬, GOP, 치환·탈락·삽입 판별, `words[]` 조립 | `retry` (`too_short`/`too_slow`/`text_mismatch`) |
+| `intonation` | 기준 음성: `reference_audio`가 있으면 native, 없으면 TTS | **실패해도 발음 결과는 반환, `intonation`=null** |
+| `calibrate` | 점수 보정기(`CALIBRATOR_BACKEND`)로 문장 점수 | 보정 모델 미구현 → 503 |
+| `save` | `evaluations` 테이블에 저장 (`user_id`=null, retry 포함) | **저장 실패해도 응답은 반환** (로그) |
+
+- **점수 보정** (`app/models/calibrator_formula.py`, `score_source="formula"`): 발음 = 0.7×평균 + 0.3×최솟값(음소 점수, 삽입 제외). native 억양이면 0.8×발음 + 0.2×억양. 가중치는 `SENTENCE_SCORE_W_MEAN`/`W_MIN`/`INTONATION_WEIGHT`(임시값). 학습된 보정 모델을 같은 `ScoreCalibrator` 인터페이스로 만들어 `predict()`가 `score_source="calibration_model"`을 내면 응답에 그대로 나간다.
+- **단계별 시간**은 로그 한 줄, 전체는 `meta.latency_ms`:
+  ```
+  INFO app.services.pipeline: evaluate ok | total=231ms upload=2ms preprocess=95ms g2p=3ms features=6ms model=1ms alignment=4ms gop=1ms errors=3ms assemble=1ms intonation=103ms calibrate=0ms save=9ms
+  ```
+- **예외**: 서버 준비 문제는 503 `service_unavailable`, 그 밖의 예외는 500 `internal_error` — 둘 다 원인(트레이스백)은 서버 로그에만 남기고 응답에는 넣지 않는다.
+- **mock 모델 개발용 입력**: mock은 소리를 알아듣지 못하므로 기본은 '문장을 정확히 읽음'으로 가정한다. `mock_transcript`(들었다고 가정할 문장 → 다른 문장이면 `retry`), `mock_substitutions`(`TH:S,R:L` → 발음 오류)로 다른 상황을 만든다. `MODEL_BACKEND=mock`일 때만 쓰인다.
+
+```bash
+# Git Bash — 정상 / 발음 오류 / 다른 문장
+curl -F "audio=@rec.wav" -F "text=I think so." localhost:8000/evaluate
+curl -F "audio=@rec.wav" -F "text=I think so." -F "mock_substitutions=TH:S" localhost:8000/evaluate
+curl -F "audio=@rec.wav" -F "text=Walk down the street." -F "mock_transcript=Blue whales eat krill daily." localhost:8000/evaluate
+```
+(`-F`는 JSON이 아니라 폼이라 cmd·PowerShell(`curl.exe`)에서도 따옴표 문제 없이 동작한다.)
 
 ## 단어 사전 / TTS
 

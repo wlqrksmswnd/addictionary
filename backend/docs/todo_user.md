@@ -6,7 +6,7 @@
 - **임시값**: 동작하도록 넣어 둔 값. 근거 없이 정한 출발점이므로 반드시 다시 정해야 한다.
 - **미정**: 값이 비어 있거나(`null`/`None`) 기능이 아직 없다.
 
-최종 갱신: 2026-11-26 (6단계 완료 시점)
+최종 갱신: 2026-11-26 (7단계 완료 시점)
 
 > ### ⚠ Mock 으로만 검증됨 — 8단계(실제 모델 연결)에서 다시 확인할 것
 >
@@ -39,7 +39,9 @@
 | GOP 0~100 환산: `GOP_SCORE_CEIL`(이 GOP 이상 100점) | **임시값** 0.0 | `app/core/config.py` | 위와 같음 |
 | 단어 점수 집계 `WORD_SCORE_AGG` | **임시값** mean | `app/core/config.py` | 실제 녹음으로 mean / min 중 사람 평가와 더 잘 맞는 쪽 비교 |
 | 단어 `error_prob` | **임시 계산** `1 − 단어 점수 / 100` | `app/services/scoring.py` (`build_words`) | 점수 보정 단계(7단계)의 보정 모델 또는 수식. 지금 값은 확률이 아니라 점수를 뒤집은 것일 뿐이다 |
-| 문장 점수 `sentence.score` | **미정** (아직 계산 안 함, 가짜 응답만 있음) | — | 점수 보정 단계에서 결정 (단어 점수 집계 방식, 억양 반영 여부) |
+| 문장 점수 가중치 `SENTENCE_SCORE_W_MEAN` / `SENTENCE_SCORE_W_MIN` (음소 점수 평균·최솟값) | **임시값** 0.7 / 0.3 | `app/core/config.py` | 사람이 매긴 문장 점수와 비교(실제 모델 + 녹음 필요). 최솟값 비중이 크면 한 음소 실수에 민감해진다 |
+| 문장 점수에서 억양 비중 `INTONATION_WEIGHT` (native 기준일 때만) | **임시값** 0.2 | `app/core/config.py` | 기획 결정 + 사용자 평가 |
+| 학습된 점수 보정 모델 (`CALIBRATOR_BACKEND=model`) | **미정** (미구현 → 503) | `app/models/factory.py` | 보정 모델 학습 후 `ScoreCalibrator` 어댑터 구현 (`score_source='calibration_model'`) |
 | GOP 의 프레임별 최대에서 blank 제외 `GOP_EXCLUDE_BLANK` | 확정 (True 유지) | `app/core/config.py` | — |
 
 ## 3. 재녹음 판정
@@ -103,7 +105,6 @@
 | 최소 유성음 길이 `PITCH_MIN_VOICED_SEC` | **임시값** 0.3초 | `app/core/config.py` | 짧은 문장(한두 단어)에서 억양 점수를 낼지 결정 |
 | 무성음 처리 `PITCH_UNVOICED` | interpolate (기본) | `app/core/config.py` | 실제 음성에서 interpolate / drop 결과 비교 |
 | TTS 기준일 때 억양 점수를 총점에 반영할지 | 확정: 반영 안 함 (`tts` → `counts_toward_total=false`) | `app/services/intonation.py` | — |
-| 총점에서 억양 점수 비중 (`native` 일 때) | **미정** | `configs/thresholds.yaml` | 기획 결정 + 실제 사용자 평가 (점수 보정 단계) |
 | 억양 사유 코드(`too_short`, `no_voiced`)를 응답에 노출할지 | **미정** (지금은 `intonation`=null 만) | `docs/api_schema.md` | 앱에서 "억양을 평가할 수 없었어요" 이유를 보여줄지 앱 팀과 협의 |
 | fastdtw C 확장 | **미설치** (순수 Python) | — | 배포 환경에서 C 확장 설치 여부 확인 후 `scripts/bench_dtw.py` 다시 실행 |
 | pyin 첫 호출 지연(약 7초, numba 컴파일) | 대응 안 함 | — | API 연결 단계에서 서버 시작 시 미리 호출(warm-up) 여부 결정 |
@@ -124,6 +125,16 @@
 | TTS 음성 캐시 정리 정책 | **없음** (계속 쌓임) | `data/tts_cache/`, Docker `tts-cache` 볼륨 | 보관 기간 또는 최대 용량 결정 (같은 문장은 재사용되므로 문장 수에 비례해 증가) |
 | 사전 데이터 출처 표시 | **미정** | 앱 | Free Dictionary 의 뜻은 Wiktionary(CC BY-SA 3.0), 음성은 파일마다 라이선스가 다르다. 앱에 출처·라이선스 표시가 필요한지 확인 |
 | Google 기본 목소리(이름 미지정)가 어떤 종류인지 | **미확인** | — | 키를 넣고 이름 없이 한 번 호출해 결제 콘솔에서 종류 확인 (Standard 가 아니면 단가가 다를 수 있음) |
+
+## 6-2. 평가 파이프라인
+
+| 항목 | 현재 | 위치 | 확정에 필요한 것 |
+|---|---|---|---|
+| mock 개발용 입력 `mock_transcript` / `mock_substitutions` | 사용 중 (mock 일 때만) | `app/api/evaluate.py` | 실제 모델 연결(8단계) 후 이 입력을 남길지(테스트용) 지울지 결정 |
+| `/evaluate` 문장 최대 단어 수 | **제한 없음** (`/tts` 만 20단어) | `app/services/pipeline.py` | `MAX_SENTENCE_WORDS` 를 `/evaluate` 에도 적용할지 결정 (TTS 기준 음성이 20단어를 넘으면 억양만 null 이 된다) |
+| 평가 기록의 사용자 `evaluations.user_id` | **비어 있음** (로그인 전) | `app/db/models.py` | 로그인 방식 확정 후 채우기 |
+| pyin 첫 호출 지연 (약 7초) | 대응 안 함 — 서버 시작 후 첫 평가의 `intonation` 단계가 느림 | — | 서버 시작 시 미리 한 번 호출(warm-up)할지 결정. 로그의 `intonation=` 시간으로 확인 가능 |
+| 단계별 시간 응답 노출 | 로그에만 (`meta` 에는 전체 `latency_ms` 만) | `app/services/pipeline.py` | 앱에서 단계별 시간이 필요하면 `meta` 에 추가(스키마 변경) |
 
 ## 7. 앱 팀 / 기획 / 운영
 
