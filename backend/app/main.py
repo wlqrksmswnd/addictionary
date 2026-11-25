@@ -9,10 +9,12 @@ from app.api.health import router as health_router
 from app.api.words import router as words_router
 from app.core.config import get_settings
 from app.core.constants import API_VERSION
+from app.core.logging import configure_logging
 
 
 def create_app() -> FastAPI:
     settings = get_settings()
+    configure_logging(settings.LOG_LEVEL)
     app = FastAPI(title="Pronunciation Evaluation API", version=API_VERSION,
                   default_response_class=UTF8JSONResponse)
     app.add_middleware(

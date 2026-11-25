@@ -16,6 +16,7 @@ from torch import Tensor
 
 from app.core.config import Settings, get_settings
 from app.core.constants import PHONEME_TO_INDEX
+from app.core.timing import StageTimer, maybe_stage
 from app.schemas.evaluate import PhonemeResult, RetryReason, WordResult
 from app.services.alignment import AlignmentError, AlignmentResult, forced_align, frames_to_sec
 from app.services.errors import ErrorReport, detect_errors, load_corrections
@@ -116,13 +117,15 @@ def build_words(g2p: G2PResult, alignment: AlignmentResult, gops: list[PhonemeGo
 
 
 def evaluate_phonemes(log_probs: Tensor, g2p: G2PResult, speech_sec: float | None = None,
-                      time_offset_sec: float = 0.0, settings: Settings | None = None) -> PhonemeEvaluation:
+                      time_offset_sec: float = 0.0, settings: Settings | None = None,
+                      timer: StageTimer | None = None) -> PhonemeEvaluation:
     """
     Args:
         log_probs: PhonemeModel.predict 출력 [T', 40]
         g2p: 정답 문장의 G2P 결과
         speech_sec: 발화 길이(초). None 이면 T' x 0.02
         time_offset_sec: build_words 참고
+        timer: 주면 alignment / gop / errors / assemble 단계 시간을 기록한다
     """
     s = settings or get_settings()
     if not g2p.phonemes:
@@ -135,7 +138,8 @@ def evaluate_phonemes(log_probs: Tensor, g2p: G2PResult, speech_sec: float | Non
 
     targets = [PHONEME_TO_INDEX[p] for p in g2p.phonemes]
     try:
-        alignment = forced_align(log_probs, targets, settings=s)
+        with maybe_stage(timer, "alignment"):
+            alignment = forced_align(log_probs, targets, settings=s)
     except AlignmentError:
         # 길이 기준을 느슨하게 설정해 프레임이 음소 수보다 적은 경우
         return PhonemeEvaluation(ValidityResult("too_short", sec_per_phoneme=ratio))
@@ -145,7 +149,10 @@ def evaluate_phonemes(log_probs: Tensor, g2p: G2PResult, speech_sec: float | Non
     if reason:
         return PhonemeEvaluation(validity, alignment=alignment)
 
-    gops = compute_gops(log_probs, alignment, s)
-    errors = detect_errors(log_probs, alignment, g2p, s)
-    words = build_words(g2p, alignment, gops, time_offset_sec, s, errors=errors)
+    with maybe_stage(timer, "gop"):
+        gops = compute_gops(log_probs, alignment, s)
+    with maybe_stage(timer, "errors"):
+        errors = detect_errors(log_probs, alignment, g2p, s)
+    with maybe_stage(timer, "assemble"):
+        words = build_words(g2p, alignment, gops, time_offset_sec, s, errors=errors)
     return PhonemeEvaluation(validity, words=words, alignment=alignment, gops=gops, errors=errors)
