@@ -160,21 +160,37 @@ Mock으로 결과 보기: `python -m scripts.demo_alignment` (정상 / TH→S / 
 | `calibrate` | 점수 보정기(`CALIBRATOR_BACKEND`)로 문장 점수 | 보정 모델 미구현 → 503 |
 | `save` | `evaluations` 테이블에 저장 (`user_id`=null, retry 포함) | **저장 실패해도 응답은 반환** (로그) |
 
-- **점수 보정** (`app/models/calibrator_formula.py`, `score_source="formula"`): 발음 = 0.7×평균 + 0.3×최솟값(음소 점수, 삽입 제외). native 억양이면 0.8×발음 + 0.2×억양. 가중치는 `SENTENCE_SCORE_W_MEAN`/`W_MIN`/`INTONATION_WEIGHT`(임시값). 학습된 보정 모델을 같은 `ScoreCalibrator` 인터페이스로 만들어 `predict()`가 `score_source="calibration_model"`을 내면 응답에 그대로 나간다.
+- **점수 보정** (`app/models/calibrator_formula.py`, `score_source="formula"`): 문장 점수는 **음소 점수**에서 집계한다(단어 점수에서가 아님). 발음 = 0.7×평균 + 0.3×최솟값(음소 점수, 삽입 제외) − `INSERTION_PENALTY`×삽입 수÷단어 수(단어별 삽입 감점의 평균 → 모든 음소가 100점이면 단어 점수 평균과 같다). 삽입이 하나라도 있으면 100이 되지 않는다(최대 99.9). native 억양이면 0.8×발음 + 0.2×억양. 가중치는 `SENTENCE_SCORE_W_MEAN`/`W_MIN`/`INTONATION_WEIGHT`(임시값). 학습된 보정 모델을 같은 `ScoreCalibrator` 인터페이스로 만들어 `predict()`가 `score_source="calibration_model"`을 내면 응답에 그대로 나간다.
 - **단계별 시간**은 로그 한 줄, 전체는 `meta.latency_ms`:
   ```
   INFO app.services.pipeline: evaluate ok | total=231ms upload=2ms preprocess=95ms g2p=3ms features=6ms model=1ms alignment=4ms gop=1ms errors=3ms assemble=1ms intonation=103ms calibrate=0ms save=9ms
   ```
 - **예외**: 서버 준비 문제는 503 `service_unavailable`, 그 밖의 예외는 500 `internal_error` — 둘 다 원인(트레이스백)은 서버 로그에만 남기고 응답에는 넣지 않는다.
-- **mock 모델 개발용 입력**: mock은 소리를 알아듣지 못하므로 기본은 '문장을 정확히 읽음'으로 가정한다. `mock_transcript`(들었다고 가정할 문장 → 다른 문장이면 `retry`), `mock_substitutions`(`TH:S,R:L` → 발음 오류)로 다른 상황을 만든다. `MODEL_BACKEND=mock`일 때만 쓰인다.
+
+평가 호출 예 (`-F`는 JSON이 아니라 폼이라 cmd·PowerShell(`curl.exe`)에서도 따옴표 문제 없이 동작한다):
+```bash
+curl -F "audio=@rec.wav" -F "text=I think so." localhost:8000/evaluate
+curl -F "audio=@rec.wav" -F "text=I think so." -F "reference_audio=@native.wav" localhost:8000/evaluate
+```
+
+## 개발: mock 모델 전용 입력 (앱 팀 문서에는 없음)
+
+mock 모델은 소리를 알아듣지 못하고, 생성할 때 받은 음소열을 '들은 것'으로 내놓는다. 기본은 **목표 문장을 정확히 읽은 것**으로 가정하므로, 다른 상황(오류·다른 문장)을 만들려면 아래 입력을 쓴다.
+
+| 입력 | 전달 방식 | 값 | 효과 |
+|---|---|---|---|
+| `mock_transcript` | `/evaluate` 요청의 **multipart 폼 필드** (설정 파일 아님) | 문장 | mock 이 들었다고 가정할 문장. 목표 문장과 다르면 `retry`(`text_mismatch`) |
+| `mock_substitutions` | 〃 | `정답:들린` 쉼표 구분, 예 `TH:S,R:L` | 발음 오류 흉내 (문장에 없는 음소는 무시). 형식이 틀리면 400 `invalid_request` |
 
 ```bash
-# Git Bash — 정상 / 발음 오류 / 다른 문장
-curl -F "audio=@rec.wav" -F "text=I think so." localhost:8000/evaluate
-curl -F "audio=@rec.wav" -F "text=I think so." -F "mock_substitutions=TH:S" localhost:8000/evaluate
-curl -F "audio=@rec.wav" -F "text=Walk down the street." -F "mock_transcript=Blue whales eat krill daily." localhost:8000/evaluate
+curl -F "audio=@rec.wav" -F "text=I think so." -F "mock_substitutions=TH:S" localhost:8000/evaluate        # TH→S 치환
+curl -F "audio=@rec.wav" -F "text=Walk down the street." -F "mock_transcript=Blue whales eat krill daily." localhost:8000/evaluate  # retry
+curl -F "audio=@rec.wav" -F "text=Sit down." -F "mock_transcript=Sit uh down uh" localhost:8000/evaluate  # 단어마다 모음 삽입
 ```
-(`-F`는 JSON이 아니라 폼이라 cmd·PowerShell(`curl.exe`)에서도 따옴표 문제 없이 동작한다.)
+
+- **`MODEL_BACKEND=mock`일 때만** 쓰인다. 그 밖의 백엔드(public/custom)에서는 **무시**한다 — 형식 검사도 하지 않고 평가를 정상 진행하며, 서버 로그에 경고(`개발용 입력 … 무시`)만 남긴다. 실수로 보내도 실제 평가가 막히지 않게 하려는 선택이다.
+- 앱 팀용 문서(`docs/api_schema.md`, Swagger `/docs`)에는 노출하지 않는다. FastAPI는 multipart 폼 필드의 `include_in_schema=False`를 반영하지 않으므로, 엔드포인트 인자로 선언하지 않고 이미 파싱된 요청 폼에서 직접 읽는다(`app/api/evaluate.py` `_dev_inputs`). 그래서 Swagger 화면에서는 입력할 수 없고 curl 등으로 보낸다.
+- 테스트: `tests/test_pipeline.py`의 `test_dev_inputs_*`.
 
 ## 단어 사전 / TTS
 

@@ -130,7 +130,8 @@
 
 | 항목 | 현재 | 위치 | 확정에 필요한 것 |
 |---|---|---|---|
-| mock 개발용 입력 `mock_transcript` / `mock_substitutions` | 사용 중 (mock 일 때만) | `app/api/evaluate.py` | 실제 모델 연결(8단계) 후 이 입력을 남길지(테스트용) 지울지 결정 |
+| mock 개발용 입력 `mock_transcript` / `mock_substitutions` | 유지 (mock 일 때만 사용, 그 밖에는 무시. 앱 팀 문서·Swagger 비노출) | `app/api/evaluate.py`, README '개발' | 실제 모델 연결(8단계) 후 이 입력을 남길지(테스트용) 지울지 결정 |
+| 문장 점수의 삽입 감점 방식 | **임시** — 단어별 감점의 평균(`INSERTION_PENALTY` × 삽입 수 ÷ 단어 수), 삽입이 있으면 최대 99.9 | `app/models/calibrator_formula.py` | 삽입 1개가 문장 점수에 주는 영향을 사람 평가와 비교해 결정 (지금은 긴 문장일수록 감점이 작다) |
 | `/evaluate` 문장 최대 단어 수 | **제한 없음** (`/tts` 만 20단어) | `app/services/pipeline.py` | `MAX_SENTENCE_WORDS` 를 `/evaluate` 에도 적용할지 결정 (TTS 기준 음성이 20단어를 넘으면 억양만 null 이 된다) |
 | 평가 기록의 사용자 `evaluations.user_id` | **비어 있음** (로그인 전) | `app/db/models.py` | 로그인 방식 확정 후 채우기 |
 | pyin 첫 호출 지연 (약 7초) | 대응 안 함 — 서버 시작 후 첫 평가의 `intonation` 단계가 느림 | — | 서버 시작 시 미리 한 번 호출(warm-up)할지 결정. 로그의 `intonation=` 시간으로 확인 가능 |
