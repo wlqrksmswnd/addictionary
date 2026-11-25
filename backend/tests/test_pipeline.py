@@ -214,7 +214,7 @@ def _error(res, status, code):
 
 @pytest.mark.parametrize("env, log_text", [
     ({"FFPROBE_PATH": "no-such-ffprobe"}, "오디오 전처리 불가"),
-    ({"MODEL_BACKEND": "public"}, "음소 모델 미구현"),
+    ({"MODEL_BACKEND": "custom"}, "음소 모델을 사용할 수 없음"),  # 체크포인트 없음
     ({"CALIBRATOR_BACKEND": "model"}, "점수 보정 모델 미구현"),
 ])
 def test_server_side_problems_are_503_and_logged(client, recording, monkeypatch, caplog, env, log_text):

@@ -19,9 +19,12 @@ Settings.model_config["env_file"] = None
 
 
 def _clear_caches():
+    from app.models.factory import clear_model_cache
+
     get_settings.cache_clear()
     get_engine.cache_clear()
     get_sessionmaker.cache_clear()
+    clear_model_cache()
 
 
 @dataclass
@@ -52,6 +55,9 @@ def _isolated_settings(monkeypatch, tmp_path):
     monkeypatch.setenv("UPLOAD_TMP_DIR", str(tmp_path / "uploads"))
     monkeypatch.setenv("TTS_CACHE_DIR", str(tmp_path / "tts_cache"))
     monkeypatch.setenv("DICTIONARY_BACKOFF_SEC", "0")
+    # 실제 공개 모델(1.3GB)을 테스트에서 내려받거나 불러오지 않는다. 필요한 테스트는 가짜 로더를 쓴다
+    monkeypatch.setenv("HF_HUB_OFFLINE", "1")
+    monkeypatch.setenv("PUBLIC_MODEL_NAME", "tests/not-a-real-model")
     _clear_caches()
     yield
     _clear_caches()

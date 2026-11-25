@@ -2,19 +2,39 @@
 
 from __future__ import annotations
 
+import logging
+import threading
 from typing import Any
 
-from app.core.config import get_settings
+from app.core.config import Settings, get_settings
 from app.models.base import PhonemeModel, ScoreCalibrator
 from app.models.calibrator_formula import FormulaCalibrator
 from app.models.mock import MockPhonemeModel
+from app.models.validation import ModelLoadError
+
+logger = logging.getLogger(__name__)
+
+
+# 무거운 모델(public/custom)은 한 번만 로드해 요청마다 재사용한다. 키: 로드에 영향을 주는 설정 값
+_loaded: dict[tuple, PhonemeModel] = {}
+_load_lock = threading.Lock()
+
+
+def _cache_key(backend: str, s: Settings) -> tuple:
+    if backend == "custom":
+        return (backend, s.MODEL_CHECKPOINT_PATH, s.CUSTOM_MODEL_CLASS, repr(sorted(s.CUSTOM_MODEL_KWARGS.items())),
+                s.MODEL_DEVICE)
+    return (backend, s.PUBLIC_MODEL_NAME, s.PUBLIC_PHONEME_MAP_PATH, s.MODEL_DEVICE)
 
 
 def get_phoneme_model(backend: str | None = None, **kwargs: Any) -> PhonemeModel:
     """
     Args:
         backend: "mock" | "public" | "custom". None 이면 설정의 MODEL_BACKEND.
-        **kwargs: 구현체 생성자에 그대로 전달 (예: mock 의 phonemes, substitutions).
+        **kwargs: mock 생성자에 전달 (phonemes, substitutions). public/custom 은 받지 않는다.
+
+    Raises:
+        ModelLoadError: public/custom 모델을 불러올 수 없음 (메시지에 원인과 해결 방법)
     """
     settings = get_settings()
     backend = backend or settings.MODEL_BACKEND
@@ -22,13 +42,42 @@ def get_phoneme_model(backend: str | None = None, **kwargs: Any) -> PhonemeModel
     if backend == "mock":
         kwargs.setdefault("target_prob", settings.MOCK_TARGET_PROB)
         return MockPhonemeModel(**kwargs)
-    if backend == "public":
-        # TODO(USER): 사용할 공개 사전학습 모델(예: wav2vec2 계열 음소 인식) 선정 후 어댑터 구현
-        raise NotImplementedError("MODEL_BACKEND='public' is not implemented yet")
-    if backend == "custom":
-        # TODO(USER): 학습 팀 체크포인트 형식(파일 포맷, 로딩 방식) 확정 후 어댑터 구현
-        raise NotImplementedError("MODEL_BACKEND='custom' is not implemented yet")
-    raise ValueError(f"unknown MODEL_BACKEND: {backend!r} (expected mock|public|custom)")
+    if backend not in ("public", "custom"):
+        raise ValueError(f"unknown MODEL_BACKEND: {backend!r} (expected mock|public|custom)")
+    if kwargs:
+        raise TypeError(f"{backend} 모델은 생성 인자를 받지 않습니다: {sorted(kwargs)}")
+
+    key = _cache_key(backend, settings)
+    with _load_lock:  # 동시에 여러 요청이 와도 한 번만 로드
+        if key not in _loaded:
+            if backend == "custom":
+                from app.models.custom import CustomPhonemeModel
+
+                _loaded[key] = CustomPhonemeModel(settings)
+            else:
+                from app.models.public import PublicPhonemeModel
+
+                _loaded[key] = PublicPhonemeModel(settings)
+        return _loaded[key]
+
+
+def clear_model_cache() -> None:
+    """테스트·설정 변경용."""
+    with _load_lock:
+        _loaded.clear()
+
+
+def preload_model() -> str:
+    """서버 시작 시 호출. 'mock' / 'ready' / 'error' 를 돌려주고, 실패 원인은 로그에 남긴다 (서버는 계속 뜬다)."""
+    settings = get_settings()
+    if settings.MODEL_BACKEND == "mock":
+        return "mock"
+    try:
+        get_phoneme_model()
+        return "ready"
+    except ModelLoadError as e:
+        logger.error("모델 로드 실패 (MODEL_BACKEND=%s): %s", settings.MODEL_BACKEND, e)
+        return "error"
 
 
 def get_calibrator(backend: str | None = None) -> ScoreCalibrator:

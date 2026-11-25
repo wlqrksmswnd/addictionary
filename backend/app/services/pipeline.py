@@ -25,7 +25,9 @@ from app.core.config import Settings, get_settings
 from app.core.errors import ApiError
 from app.core.timing import StageTimer
 from app.db.models import Evaluation
+from app.core.constants import model_output_length
 from app.models.factory import get_calibrator, get_phoneme_model
+from app.models.validation import ModelContractError, ModelLoadError
 from app.schemas.evaluate import EvaluateResponse, IntonationResult, RetryReason, WordResult
 from app.services.audio import AudioProcessingError, AudioResult, preprocess_audio
 from app.services.features import log_mel
@@ -89,11 +91,22 @@ def _model(g2p: G2PResult, inp: EvaluateInput, s: Settings):
         kwargs = {"phonemes": heard or g2p.phonemes, "substitutions": _valid_subs(inp.mock_substitutions, heard)}
     try:
         return get_phoneme_model(**kwargs)
-    except NotImplementedError as e:
-        logger.error("음소 모델 미구현: MODEL_BACKEND=%s", s.MODEL_BACKEND)
+    except (ModelLoadError, NotImplementedError) as e:
+        logger.error("음소 모델을 사용할 수 없음 (MODEL_BACKEND=%s): %s", s.MODEL_BACKEND, e)
         raise ApiError(503, "service_unavailable", "발음 평가 모델이 준비되지 않았습니다.") from e
     except ValueError as e:  # mock 오류 주입 값이 잘못됨
         raise ApiError(400, "invalid_request", f"mock 입력이 올바르지 않습니다: {e}") from e
+
+
+def _infer(model, mel, audio: AudioResult):
+    """멜 규약 모델은 predict(mel), 파형이 필요한 모델(public)은 predict_waveform. 출력 규약 위반은 503."""
+    try:
+        if getattr(model, "requires_waveform", False):
+            return model.predict_waveform(audio.waveform, num_frames=model_output_length(mel.shape[0]))
+        return model.predict(mel)
+    except ModelContractError as e:
+        logger.error("모델 출력이 규약과 다름: %s", e)
+        raise ApiError(503, "service_unavailable", "발음 평가 모델이 올바르게 동작하지 않습니다.") from e
 
 
 def _valid_subs(subs: dict[str, str] | None, heard: list[str]) -> dict[str, str] | None:
@@ -195,7 +208,7 @@ def run_evaluation(inp: EvaluateInput, db: Session, timer: StageTimer | None = N
     with timer.stage("features"):
         mel = log_mel(audio.waveform, settings=s)
     with timer.stage("model"):
-        log_probs = _model(g2p, inp, s).predict(mel)
+        log_probs = _infer(_model(g2p, inp, s), mel, audio)
 
     result = evaluate_phonemes(log_probs, g2p, speech_sec=audio.speech_sec,
                                time_offset_sec=audio.trim_start_sec, settings=s, timer=timer)
