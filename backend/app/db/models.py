@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Any
 
-from sqlalchemy import JSON, DateTime, Float, ForeignKey, String, Text, func
+from sqlalchemy import JSON, Boolean, Date, DateTime, Float, ForeignKey, Integer, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -67,3 +67,25 @@ class Evaluation(TimestampMixin, Base):
 
     user: Mapped[User] = relationship(back_populates="evaluations")
     sentence: Mapped[Sentence | None] = relationship(back_populates="evaluations")
+
+
+class WordEntry(Base):
+    """사전 조회 캐시 (Free Dictionary API). 캐시가 있으면 외부 호출을 하지 않는다."""
+
+    __tablename__ = "word_entries"
+
+    word: Mapped[str] = mapped_column(String(64), primary_key=True)  # 소문자
+    found: Mapped[bool] = mapped_column(Boolean, nullable=False)  # False = 사전에 없음 (TTL 동안만 캐시)
+    phonetic: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    audio_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    meanings: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON, nullable=True)
+    fetched_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utcnow)
+
+
+class TtsUsage(Base):
+    """TTS 외부 호출 일일 집계 (과금 방지 상한). 서버를 재시작해도 유지된다."""
+
+    __tablename__ = "tts_usage"
+
+    day: Mapped[date] = mapped_column(Date, primary_key=True)  # UTC 날짜
+    calls: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
