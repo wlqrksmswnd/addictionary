@@ -1,12 +1,14 @@
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, Form, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.core.errors import ApiError
 from app.core.timing import StageTimer
 from app.db.session import get_db
@@ -16,13 +18,29 @@ from app.services.pipeline import EvaluateInput, parse_mock_substitutions, run_e
 from app.services.storage import request_temp_dir, save_upload
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 _ERROR_RESPONSES = {
-    400: {"model": ErrorResponse, "description": "audio 누락/빈 파일, text 누락/빈 문자열, 잘못된 개발용 입력"},
+    400: {"model": ErrorResponse, "description": "audio 누락/빈 파일, text 누락/빈 문자열"},
     413: {"model": ErrorResponse, "description": "업로드 크기 초과"},
     500: {"model": ErrorResponse, "description": "서버 내부 오류"},
     503: {"model": ErrorResponse, "description": "서버 의존성 문제 (ffmpeg·발음 사전·모델 미준비)"},
 }
+
+
+async def _dev_inputs(request: Request) -> tuple[str | None, str | None]:
+    """[개발용] mock 모델 전용 폼 필드 mock_transcript / mock_substitutions.
+
+    함수 인자로 선언하면 Swagger(OpenAPI)에 노출된다(FastAPI 는 multipart 폼 필드의 include_in_schema=False 를
+    반영하지 않음). 앱 팀용 문서에 나오지 않도록 이미 파싱된 요청 폼에서 직접 읽는다 (README '개발' 참고).
+    """
+    form = await request.form()  # FastAPI 가 본문을 파싱하며 캐시해 둔 폼 (다시 읽지 않음)
+
+    def text(name: str) -> str | None:
+        value = form.get(name)
+        return value if isinstance(value, str) and value.strip() else None
+
+    return text("mock_transcript"), text("mock_substitutions")
 
 
 @router.post(
@@ -40,19 +58,23 @@ async def evaluate(
     text: Annotated[str, Form(description="평가할 문장 (필수)")],
     tmp_dir: Annotated[Path, Depends(request_temp_dir)],
     db: Annotated[Session, Depends(get_db)],
+    request: Request,
     reference_audio: Annotated[UploadFile | None, File(
         description="(선택) 원어민 기준 음성. 있으면 억양을 이 음성과 비교(reference=native), "
                     "없으면 같은 문장의 TTS 음성과 비교(reference=tts)")] = None,
-    mock_transcript: Annotated[str | None, Form(
-        description="[개발용] MODEL_BACKEND=mock 일 때만 사용. mock 이 '들었다고' 가정할 문장. "
-                    "없으면 목표 문장을 정확히 읽은 것으로 본다. 다른 문장을 넣으면 retry 가 나온다")] = None,
-    mock_substitutions: Annotated[str | None, Form(
-        description="[개발용] MODEL_BACKEND=mock 일 때만 사용. 발음 오류 흉내. 예: 'TH:S,R:L'")] = None,
 ) -> EvaluateResponse:
     timer = StageTimer()
     if not text.strip():
         raise ApiError(400, "missing_text", "평가할 문장(text)이 필요합니다.")
-    subs = parse_mock_substitutions(mock_substitutions)
+    mock_transcript, mock_substitutions = await _dev_inputs(request)
+    if get_settings().MODEL_BACKEND == "mock":
+        subs = parse_mock_substitutions(mock_substitutions)
+    else:
+        # 실제 모델에서는 쓰지 않는다. 실수로 보내도 평가는 막지 않고 무시한다 (형식 검사도 하지 않음)
+        if mock_transcript or mock_substitutions:
+            logger.warning("MODEL_BACKEND=%s: 개발용 입력 mock_transcript/mock_substitutions 무시",
+                           get_settings().MODEL_BACKEND)
+        mock_transcript, subs = None, None
 
     with timer.stage("upload"):
         audio_path = await save_upload(audio, tmp_dir)

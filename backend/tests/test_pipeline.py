@@ -291,3 +291,67 @@ def test_stage_timings_reach_real_server_log(monkeypatch):
     assert "key=***" in out and "SECRET" not in out  # 하위 로거(app.services.*) 기록도 키를 가린다
     configure_logging("INFO")
     assert len(app_logger.handlers) == 1  # 여러 번 불러도 핸들러 하나
+
+
+# ---------------------------------------------------------------------------
+# 개발용 입력: mock 이 아니면 무시, 앱 팀 문서에는 숨김
+# ---------------------------------------------------------------------------
+@pytest.fixture
+def real_model_mode(monkeypatch):
+    """MODEL_BACKEND=custom 인 실제 모델 상황 흉내: 문장을 정확히 읽은 출력을 내는 모델. 개발용 kwargs 가 오면 실패."""
+    import app.services.pipeline as pipeline
+    from app.models.mock import MockPhonemeModel
+    from app.services.g2p import sentence_to_phonemes
+
+    _set(monkeypatch, MODEL_BACKEND="custom")
+
+    def factory(**kwargs):
+        assert kwargs == {}, f"실제 모델에 개발용 입력이 전달됨: {kwargs}"
+        return MockPhonemeModel(sentence_to_phonemes("I think so.").phonemes)
+
+    monkeypatch.setattr(pipeline, "get_phoneme_model", factory)
+
+
+@pytest.mark.parametrize("form", [
+    {"mock_transcript": "Blue whales eat krill daily."},  # mock 이면 retry 가 나올 입력
+    {"mock_substitutions": "TH:S"},  # mock 이면 치환이 나올 입력
+    {"mock_substitutions": "this is not valid"},  # mock 이면 400 이 나올 입력
+])
+def test_dev_inputs_are_ignored_when_not_mock(client, recording, real_model_mode, caplog, form):
+    caplog.set_level(logging.WARNING)
+    body = ok_body(post(client, recording, "I think so.", **form))
+    assert body.status == "ok" and body.meta.model_backend == "custom"
+    assert all(p.error_type is None for w in body.words for p in w.phonemes)
+    assert any("개발용 입력" in r.getMessage() and "무시" in r.getMessage() for r in caplog.records)
+
+
+def test_dev_inputs_apply_only_in_mock(client, recording):
+    assert ok_body(post(client, recording, "I think so.",
+                        mock_transcript="Blue whales eat krill daily.")).status == "retry"
+
+
+def test_dev_inputs_hidden_from_openapi(client):
+    spec = client.get("/openapi.json").json()
+    body_schema = next(v for k, v in spec["components"]["schemas"].items() if k.startswith("Body_evaluate"))
+    assert {"audio", "text", "reference_audio"} <= set(body_schema["properties"])
+    assert "mock_transcript" not in body_schema["properties"]
+    assert "mock_substitutions" not in body_schema["properties"]
+    assert "mock_" not in str(spec["paths"]["/evaluate"])
+
+
+def test_dev_inputs_not_in_app_team_doc():
+    from pathlib import Path
+
+    doc = (Path(__file__).resolve().parents[1] / "docs" / "api_schema.md").read_text(encoding="utf-8")
+    assert "mock_transcript" not in doc and "mock_substitutions" not in doc
+
+
+# ---------------------------------------------------------------------------
+# 삽입 감점이 문장 점수에도 반영
+# ---------------------------------------------------------------------------
+def test_insertion_in_every_word_keeps_sentence_below_100(client, recording):
+    body = ok_body(post(client, recording, "Sit down.", mock_transcript="Sit uh down uh"))
+    assert all(any(p.error_type == "insertion" for p in w.phonemes) for w in body.words)  # 모든 단어에 삽입
+    assert all(p.score == 100 for w in body.words for p in w.phonemes if p.error_type != "insertion")
+    assert body.sentence.score < 100
+    assert body.sentence.score == pytest.approx(sum(w.score for w in body.words) / len(body.words))  # 단어 점수 평균과 같음
