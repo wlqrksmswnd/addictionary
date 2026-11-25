@@ -6,9 +6,20 @@
 - **임시값**: 동작하도록 넣어 둔 값. 근거 없이 정한 출발점이므로 반드시 다시 정해야 한다.
 - **미정**: 값이 비어 있거나(`null`/`None`) 기능이 아직 없다.
 
-최종 갱신: 2026-11-26 (7단계 완료 시점)
+최종 갱신: 2026-11-26 (8단계 완료 시점)
 
-> ### ⚠ Mock 으로만 검증됨 — 8단계(실제 모델 연결)에서 다시 확인할 것
+> ### ⚠ 8단계에서 공개 모델(실제 CTC 모델)로 확인한 결과 — **임계값 재검토 필요**
+>
+> `configs/thresholds_report.md` (public 모델 + Windows SAPI 합성 음성 6개, 참고값):
+> - **`MIN_ALIGN_CONFIDENCE`(-3.0)로는 다른 문장을 하나도 걸러내지 못한다(6/6 통과).** 맞는 문장 -0.14 ~ -0.19, 다른 문장 -0.78 ~ -2.32 로
+>   두 분포는 겹치지 않고 그 사이(약 -0.5)에 기준을 두면 구분된다. Mock 은 blank 가 거의 없지만 실제 CTC 모델은 프레임의 약 79%가 blank 라
+>   다른 문장이어도 blank 구간 비용이 거의 없어 신뢰도가 높게 나온다. (실제 `/evaluate` 에서도 다른 문장이 `retry` 대신 5.7점 `ok` 로 나옴)
+>   → 실제 녹음으로 다시 측정해 확정할 것. 신뢰도를 blank 를 뺀 음소 프레임만으로 계산하는 방법도 검토할 만하다.
+> - 맞게 읽은 음성의 GOP 는 거의 모두 0(최소 -0.66) → 지금 GOP 환산(-5~0)에서 전부 100점. 오류 발음 녹음의 GOP 분포가 있어야 기준을 정할 수 있다.
+> - blank 평균 확률 0.79 → Mock 기준으로 정한 오류 판별 값(`INSERTION_MIN_PROB` 등)은 다시 볼 것.
+> - 공개 모델은 "walk" 의 모음을 AA 로 듣는다(CMUdict 는 AO) → AO 가 실제보다 낮게 평가될 수 있다.
+
+> ### ⚠ (3~7단계) Mock 으로만 검증된 규칙 — 실제 모델로 다시 확인할 것
 >
 > 3~4단계의 정렬·GOP·재녹음 판정·오류 유형 판별 규칙과 모든 기준값은 **MockPhonemeModel 의 확률로만 검증**했다.
 > Mock 은 정답(또는 들린) 음소에 0.9, 나머지 39개 클래스에 약 0.0026 을 주는 딱 잘린 분포이고, blank 가 거의 없다.
@@ -28,8 +39,8 @@
 |---|---|---|---|
 | 멜 세부값: `MEL_N_FFT`(400), `MEL_CENTER`(True), `MEL_F_MIN`(0), `MEL_F_MAX`(None), `MEL_LOG_EPS`(1e-6), `MEL_NORM_EPS`(1e-5), 윈도우 함수(hann) | **임시값** (torchaudio 기본값) | `app/core/config.py`, `app/core/constants.py` | 학습 팀(Colab) 전처리 코드의 실제 값. 특히 `MEL_CENTER`는 프레임 수 T를 바꾸므로 다르면 정렬 시각이 틀어진다 |
 | torch 버전 `torch==2.11.0` | **임시값** (torchaudio 2.11이 마지막 릴리스라 맞춤) | `pyproject.toml`, `Dockerfile` | 학습 팀의 torch 버전, 체크포인트 로딩 호환 확인 |
-| `MODEL_BACKEND=public` 어댑터 | **미정** (`NotImplementedError`) | `app/models/factory.py` | 사용할 공개 사전학습 음소 인식 모델 선정 (출력이 ARPAbet 39 + blank 와 맞는지) |
-| `MODEL_BACKEND=custom` 어댑터 | **미정** (`NotImplementedError`) | `app/models/factory.py` | 학습 팀 체크포인트 형식(파일 포맷, 로딩 방식, 입력 정규화 위치) |
+| 공개 모델 `PUBLIC_MODEL_NAME` (public, 동작 확인용) | **임시값** `facebook/wav2vec2-lv-60-espeak-cv-ft` (어댑터 구현됨, 실제 음성으로 동작 확인) | `app/core/config.py`, `data/phoneme_map_public.json` | 확인용으로 이 모델을 계속 쓸지 결정. 바꾸면 그 모델의 음소 표기에 맞게 매핑 표를 다시 만들어야 한다 |
+| 학습 팀 체크포인트 (custom) | 어댑터 구현됨, **체크포인트 없음** | `app/models/custom.py`, `docs/model_contract.md` | 학습 팀에 `docs/model_contract.md` 전달 → 체크포인트(TorchScript 권장) 받기 → `python -m scripts.check_model --backend custom` 으로 확인 |
 
 ## 2. 점수 / GOP
 

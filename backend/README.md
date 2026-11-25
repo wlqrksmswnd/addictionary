@@ -4,7 +4,8 @@
 작업 규칙과 고정 규약은 [`CLAUDE.md`](CLAUDE.md), 응답 형식은 [`docs/api_schema.md`](docs/api_schema.md) 참고.
 결정이 필요한 값·임시값 목록은 [`docs/todo_user.md`](docs/todo_user.md).
 
-> 상태: 단계 7. `POST /evaluate`가 실제 파이프라인(전처리 → G2P → 음소 모델 → 정렬 → GOP → 오류 판별 → 억양 → 점수 보정 → DB 저장)으로 동작한다. 음소 모델은 아직 **mock**(`MODEL_BACKEND=mock`).
+> 상태: 단계 8. 실제 모델 어댑터(custom: 팀 체크포인트, public: 공개 모델로 동작 확인) 추가.
+> 단계 7: `POST /evaluate`가 실제 파이프라인(전처리 → G2P → 음소 모델 → 정렬 → GOP → 오류 판별 → 억양 → 점수 보정 → DB 저장)으로 동작한다. 음소 모델은 아직 **mock**(`MODEL_BACKEND=mock`).
 
 ## 구조
 
@@ -12,7 +13,8 @@
 app/
   api/        라우터 (/health, /evaluate, /words, /tts, /audio/tts), errors.py(에러 → {code, message})
   core/       constants.py(고정 규약), config.py(환경 설정), errors.py(ApiError)
-  models/     base.py(PhonemeModel, ScoreCalibrator 인터페이스), mock.py, calibrator_formula.py, factory.py
+  models/     base.py(인터페이스), mock.py, custom.py(팀 체크포인트), public.py(공개 모델), validation.py(규약 검사),
+              calibrator_formula.py, factory.py
   schemas/    evaluate.py(/evaluate 응답 pydantic 모델)
   services/   audio.py(FFmpeg 변환·VAD·길이 검증), features.py(로그 멜), g2p.py, grouping.py,
               alignment.py(CTC 강제 정렬), gop.py, validity.py(재녹음 판정), errors.py(오류 유형·교정 문구),
@@ -23,8 +25,8 @@ app/
 migrations/   Alembic 마이그레이션
 configs/      thresholds.yaml (판정 기준값, 미정 값은 null)
 data/         confusions.json(혼동 후보), corrections.json(교정 문구 초안), samples/(샘플 음성)
-docs/         api_schema.md, examples/(응답 예시 JSON)
-scripts/      demo_alignment.py(Mock 정렬·GOP 출력), bench_dtw.py(FastDTW vs band DTW 시간 비교), list_voices.py(TTS 목소리 목록)
+docs/         api_schema.md, model_contract.md(모델 담당자용 규약), examples/(응답 예시 JSON)
+scripts/      demo_alignment.py, bench_dtw.py, list_voices.py, check_model.py(모델 점검 리포트), make_samples_sapi.py(샘플 음성)
 tests/
 ```
 
@@ -294,13 +296,52 @@ pytest
 ## 모델 교체
 
 `.env`의 `MODEL_BACKEND`로 선택한다. 서비스 코드는 `app.models.factory.get_phoneme_model()`로만 모델을 얻는다.
+public·custom 모델은 **서버 시작 시 한 번 로드**해서 요청마다 재사용한다(`MODEL_PRELOAD`). 로드에 실패해도 서버는 뜨고,
+`/health`의 `model_status`가 `error`, `/evaluate`는 503 `service_unavailable`이며 원인은 서버 로그에 남는다.
 
 | 값 | 설명 |
 |---|---|
-| `mock` | 정답 음소열을 균등 구간으로 깔아 주는 가짜 모델. 오류 주입 가능 |
-| `public` | 공개 사전학습 모델 어댑터 (미구현) |
-| `custom` | 팀 학습 모델 어댑터 (미구현) |
+| `mock` | 정답 음소열을 균등 구간으로 깔아 주는 가짜 모델. 오류 주입 가능 (README '개발' 참고) |
+| `public` | Hugging Face 공개 음소 인식 모델(wav2vec2 CTC). **파이프라인 동작 확인용 — 최종 제출용이 아니다** |
+| `custom` | 학습 팀 체크포인트. 입출력 규약은 [`docs/model_contract.md`](docs/model_contract.md) |
 
+### custom — 학습 팀 체크포인트 (`app/models/custom.py`)
+
+```
+MODEL_BACKEND=custom
+MODEL_CHECKPOINT_PATH=checkpoints/phoneme_model.pt     # TorchScript 면 이것만
+CUSTOM_MODEL_CLASS=models.phoneme_net:PhonemeNet       # state_dict 면 모델 클래스와
+CUSTOM_MODEL_KWARGS={"hidden": 256}                    # 생성자 인자
+MODEL_DEVICE=auto                                      # auto | cpu | cuda
+```
+- 로드 직후 더미 입력으로 출력 규약(`[T//2, 40]`, 클래스 40개, `log_softmax`)을 검사해, 어긋나면 무엇이 틀렸고 어떻게 고치는지 알려준다.
+- 체크포인트가 없으면: `MODEL_CHECKPOINT_PATH 가 비어 있습니다 … 아직 없으면 MODEL_BACKEND=mock 으로 두세요` / `체크포인트 파일이 없습니다: <경로>`.
+
+### public — 공개 모델 (`app/models/public.py`, 임시 검증용)
+
+> **최종 제출용이 아니다.** 실제 음성에서 파이프라인(정렬·GOP·오류 판별·점수)이 끝까지 도는지, 임계값이 어떤 분포를 보이는지 확인하는 용도다.
+
+- 설치: `pip install -e ".[public]"` (transformers). 첫 실행 때 모델(기본 `facebook/wav2vec2-lv-60-espeak-cv-ft`, 약 1.3GB, apache-2.0)을 내려받는다. 모델 이름은 `PUBLIC_MODEL_NAME`(TODO(USER): 확정).
+- 이 모델은 멜이 아니라 **원본 파형**을 입력으로 받는다. 고정 인터페이스 `predict(mel)`은 그대로 두고, public 만 `requires_waveform = True` + `predict_waveform(파형, num_frames)`로 파이프라인이 파형을 넘긴다 (custom·mock 은 멜 규약).
+- 출력 간격은 20ms(합성곱 stride 320)로 같지만 프레임 수가 멜 기준 `T//2`와 1개쯤 다를 수 있어, 확률을 시간축으로 선형 보간해 `T//2`에 맞춘다 (간격이 다른 모델도 같은 방식).
+- **음소 매핑** (`data/phoneme_map_public.json`, espeak IPA 392개 토큰 → ARPAbet 39 + blank):
+  - **merge**: 가장 가까운 ARPAbet 하나에 합친다 (예: `ɐ`·`ə` → AH, `ɫ` → L, `tʰ` → T, `ʔ` → T, `ʁ` → R).
+  - **split**: 토큰 하나가 ARPAbet 여러 개면 확률을 똑같이 나눈다 (예: `ɑːɹ` → AA+R, `əl` → AH+L, flap `ɾ` → T+D). GOP 는 정답 확률 − 최대 확률이라 똑같이 나뉜 두 음소는 손해를 보지 않는다.
+  - **blank**: `<pad>`(CTC blank)와 특수 토큰.
+  - **제외 → blank**: 표에 없는 토큰(다른 언어 음소, 성조 숫자 등). 영어 음소가 아닌 소리이므로 정답 음소 점수가 낮아지는 게 맞다고 봤다.
+  - 실제 vocab 적용 결과: 392개 중 merge 92 · split 14 · blank 4 · 제외 282. 39개 음소가 모두 최소 한 토큰에서 오는지 로드할 때 검사한다.
+- 알려진 차이: 이 모델은 "walk"의 모음을 AA(ɑ)로 듣는다(미국 영어 cot-caught 합류). CMUdict 는 AO 라 **AO 음소가 실제보다 낮게 평가될 수 있다** (점검 리포트 4절).
+
+### 모델 점검 리포트 (`scripts/check_model.py`)
+
+```bash
+python -m scripts.make_samples_sapi                 # (Windows) 내장 영어 음성으로 샘플 6개 + samples.json 생성 (커밋 안 함)
+python -m scripts.check_model --backend public      # → configs/thresholds_report.md
+```
+출력 shape, 정렬 신뢰도(맞는 문장 vs 다른 문장), GOP 분포, 음소별 평균 확률, 초/음소를 정리한다. 임계값을 정할 때 참고한다.
+실제 녹음이 생기면 `data/samples/<폴더>/samples.json`(`[{"file": "...", "text": "..."}]`)을 만들고 `--samples <폴더>`로 다시 돌린다.
+
+`MockPhonemeModel` 사용 예:
 ```python
 from app.models.factory import get_phoneme_model
 
