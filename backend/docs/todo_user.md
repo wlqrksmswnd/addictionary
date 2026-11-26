@@ -28,7 +28,7 @@
 | 정렬 신뢰도 기준 `MIN_ALIGN_CONFIDENCE` (→ `text_mismatch`) | **임시값** -3.0 (실제 모델에서 다른 문장을 못 거름) | `config.py`, `app/services/validity.py` | 기준값. 신뢰도 계산을 blank 를 뺀 음소 프레임만으로 바꿀지도 | 실제 모델로 '맞는 문장' vs '다른 문장' 녹음의 신뢰도 분포. 합성 음성 기준으로는 -0.5 근처에서 갈림 |
 | 멜 전처리 세부값 `MEL_N_FFT`(400), `MEL_CENTER`(True), `MEL_F_MIN`(0), `MEL_F_MAX`(None), `MEL_LOG_EPS`(1e-6), `MEL_NORM_EPS`(1e-5), 윈도우(hann) | **임시값** (torchaudio 기본값) | `config.py`, `app/core/constants.py`, `docs/model_contract.md` 2절 | 학습 코드와 같은 값으로 맞추기 (다르면 모델이 정상이어도 결과가 크게 나빠짐) | 학습 팀 전처리 코드. `MEL_CENTER` 는 프레임 수 T 를 바꾼다 |
 | 학습 팀 체크포인트 (`MODEL_BACKEND=custom`) | 어댑터 구현됨, **체크포인트 없음** | `app/models/custom.py`, `MODEL_CHECKPOINT_PATH`, `CUSTOM_MODEL_CLASS`, `CUSTOM_MODEL_KWARGS` | 받아서 연결 | 학습 팀에 `docs/model_contract.md` 전달 → 체크포인트(TorchScript 권장) → `check_model.py` 로 확인 |
-| 구글 로그인 설정 `GOOGLE_CLIENT_IDS`, `JWT_SECRET` | **미정** (비어 있음 → 로그인 503) | `.env` | 값 발급·생성 | Google Cloud 콘솔의 플랫폼별(Android: 패키지명+SHA-1, iOS: 번들 ID, Web) OAuth 클라이언트 ID / `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
+| 구글 로그인 설정 `GOOGLE_CLIENT_IDS`, `JWT_SECRET` | **미정** (비어 있음 → 로그인 503) | `.env` | 값 발급·생성. **안드로이드 우선**: 웹 클라이언트 ID(앱의 `serverClientId` 와 같은 값, 토큰 `aud` 에 주로 찍힘) + 안드로이드 클라이언트 ID. **iOS 는 나중에** iOS 클라이언트 ID 만 목록에 추가하고 서버 재시작 (코드 수정 없음) | Google Cloud 콘솔 OAuth 클라이언트 ID — Web, Android(패키지명 + debug·release 키 SHA-1 둘 다), 나중에 iOS(번들 ID). 클라이언트 Secret 은 쓰지 않음 / `JWT_SECRET`: `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
 
 ## 1. 모델 / 학습 팀
 
