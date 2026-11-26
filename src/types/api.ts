@@ -55,3 +55,39 @@ export type WordLookup = {
   ipa?: string;
   audioUrl?: string;
 };
+
+/** 2.3 발음 검사 결과 — POST /assess 응답 (frontend-plan.md 6장). 지금은 src/api/assess.ts의 예시 결과 */
+export type PhonemeScore = {
+  /** CMU 음소 (예: 'TH') */
+  symbol: string;
+  /** 학습자용 발음기호 (예: 'θ') */
+  ipa: string;
+  /** 0~100 */
+  score: number;
+  /** 실제로 들린 소리 (틀렸을 때) */
+  heard?: string;
+  /** 우선 대상 소리면 그 소리 → 교정법 연결 */
+  sound?: SoundPairId;
+  startMs: number;
+  endMs: number;
+};
+
+export type WordScore = {
+  text: string;
+  /** 0~100. 발음 사전에 없는 단어는 null */
+  score: number | null;
+  startMs: number;
+  endMs: number;
+  phonemes: PhonemeScore[];
+};
+
+export type AssessResult = {
+  /** retry = 녹음이 너무 짧거나 정렬 신뢰도 낮음 → 다시 녹음 안내 */
+  status: 'ok' | 'retry';
+  score: number | null;
+  /** 처음 보는 문장이라 참고용 점수 */
+  isReference: boolean;
+  /** AI 모델 연결 전 예시 결과 */
+  isMock: boolean;
+  words: WordScore[];
+};

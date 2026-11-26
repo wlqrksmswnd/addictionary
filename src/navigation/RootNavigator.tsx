@@ -11,7 +11,11 @@ import { DesignPreviewScreen, LessonDemoScreen } from '../screens/DesignPreviewS
 import { HomeScreen } from '../screens/HomeScreen';
 import { LoginScreen } from '../screens/LoginScreen';
 import { MyListScreen } from '../screens/MyListScreen';
-import { GameComingSoon, HistoryComingSoon, PracticeComingSoon } from '../screens/ComingSoonScreens';
+import { GameHomeScreen } from '../screens/GameHomeScreen';
+import { GameListenScreen } from '../screens/GameListenScreen';
+import { HistoryScreen } from '../screens/HistoryScreen';
+import { PracticeScreen } from '../screens/PracticeScreen';
+import { ResultScreen } from '../screens/ResultScreen';
 import { SettingsScreen } from '../screens/SettingsScreen';
 import type { MainTabParamList, RootStackParamList } from './types';
 
@@ -54,8 +58,8 @@ function MainTabs() {
     >
       <Tab.Screen name="Home" component={HomeScreen} options={{ headerShown: false }} />
       <Tab.Screen name="Library" component={MyListScreen} />
-      <Tab.Screen name="Game" component={GameComingSoon} />
-      <Tab.Screen name="History" component={HistoryComingSoon} />
+      <Tab.Screen name="Game" component={GameHomeScreen} options={{ title: '발음 맞추기 게임', tabBarLabel: '게임' }} />
+      <Tab.Screen name="History" component={HistoryScreen} options={{ title: '학습 기록', tabBarLabel: '기록' }} />
     </Tab.Navigator>
   );
 }
@@ -80,7 +84,9 @@ export function RootNavigator() {
         ) : (
           <>
             <Stack.Screen name="MainTabs" component={MainTabs} options={{ headerShown: false }} />
-            <Stack.Screen name="Practice" component={PracticeComingSoon} options={{ title: '발음 검사' }} />
+            <Stack.Screen name="Practice" component={PracticeScreen} options={{ title: '발음 검사' }} />
+            <Stack.Screen name="Result" component={ResultScreen} options={{ title: '발음 검사 결과' }} />
+            <Stack.Screen name="GameListen" component={GameListenScreen} options={{ headerShown: false, title: '듣고 고르기' }} />
             <Stack.Screen
               name="AddItem"
               component={AddItemScreen}

@@ -4,6 +4,7 @@ import Constants from 'expo-constants';
 import { useNavigation } from '@react-navigation/native';
 import { LoginCancelledError } from '../api/auth';
 import { hasBackend } from '../api/client';
+import { clearHistory } from '../api/history';
 import { clearItems } from '../api/items';
 import { DAILY_GOAL_RANGE, resetSettings, SLOW_RATE_OPTIONS, updateSettings, useSettings } from '../api/settings';
 import { TTS_SOURCE_LABEL } from '../api/tts';
@@ -78,6 +79,18 @@ export function SettingsScreen() {
     flash('내 단어·문장을 모두 지웠어요.');
   };
 
+  const onClearHistory = async () => {
+    const ok = await confirm({
+      title: '학습 기록 지우기',
+      message: '게임·발음 검사 기록과 연속 학습 일수가 모두 삭제되고 되돌릴 수 없어요.',
+      confirmText: '기록 지우기',
+      destructive: true,
+    });
+    if (!ok) return;
+    await clearHistory();
+    flash('학습 기록을 지웠어요.');
+  };
+
   const onResetSettings = async () => {
     const ok = await confirm({ title: '설정 초기화', message: '학습 설정을 처음 값으로 되돌릴까요?', confirmText: '초기화' });
     if (!ok) return;
@@ -121,12 +134,12 @@ export function SettingsScreen() {
 
       {/* 학습 */}
       <Section title="학습">
-        <Row label="오늘 목표" hint="하루에 연습할 문장 수">
+        <Row label="오늘 목표" hint="게임 한 판·발음 검사 한 번 = 1회">
           <Stepper
             value={settings.dailyGoal}
             min={DAILY_GOAL_RANGE.min}
             max={DAILY_GOAL_RANGE.max}
-            unit="문장"
+            unit="회"
             onChange={(dailyGoal) => updateSettings({ dailyGoal })}
           />
         </Row>
@@ -165,6 +178,8 @@ export function SettingsScreen() {
       {/* 데이터 */}
       <Section title="데이터">
         <LinkRow label="내 단어·문장 모두 지우기" danger onPress={onClearItems} />
+        <Divider />
+        <LinkRow label="학습 기록 지우기" danger onPress={onClearHistory} />
         <Divider />
         <LinkRow label="설정 초기화" onPress={onResetSettings} />
       </Section>

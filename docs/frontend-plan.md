@@ -143,7 +143,8 @@ type AssessResult = {
 | 음소·발음기호 | 앱에 넣은 CMU 사전 `src/data/cmudict.json`(3.8MB) | `src/api/pronunciation.ts` · `pronounce()` | `/dictionary` 응답의 `arpabet`(서버 `g2p_en`) | 사전에 없는 단어도 처리. **cmudict.json·`cmu-pronouncing-dictionary`·`build:cmudict` 삭제 → 앱 용량 감소.** 음소→발음기호 변환(`tokensFromArpabet`)은 프론트에 유지 |
 | TTS (문장·단어 읽기) | Google Cloud TTS를 **앱에 넣은 API 키**로 직접 호출, 실패 시 기기 TTS | `src/api/tts.ts` · `synthesizeGoogle()` | `POST /tts` → mp3 주소 | 키가 앱에서 빠짐(`EXPO_PUBLIC_GOOGLE_TTS_API_KEY` 삭제). 서버에서 음성 파일 캐시. 원래 기획대로 오픈소스 TTS(Piper/Kokoro)로 바꿔도 앱은 그대로. URL 재생이라 iOS도 동작 |
 | 내 단어·문장 | 기기 저장(AsyncStorage) | `src/api/items.ts` · `listItems/addItem/deleteItem` | `GET/POST/DELETE /items` | 사용자 구분은 기기 UUID. 예시 데이터(SEED)는 서버 쪽으로 |
-| 홈 요약 | mock 데이터 | `src/api/home.ts` · `getHomeSummary()` | `GET /recommend` + `GET /history` | `MOCK_SCENARIO` 삭제 |
+| 홈 요약·학습 기록 | 기기 저장 기록으로 계산 (`src/api/history.ts`), 추천 문장은 앱 데이터 | `src/api/home.ts` · `getHomeSummary()`, `history.ts` | `GET /recommend` + `POST/GET /history` | 기기 기록을 서버로 옮길지 결정 필요 |
+| 발음 검사 채점 | **예시 결과(mock)** — 녹음은 실제, 점수는 가짜 | `src/api/assess.ts` · `assessPronunciation()` | `POST /assess` (audio + text) | 결과·시트의 "예시 결과" 표시 제거, 점수를 기록에 반영 |
 
 **서버 응답 초안 (유성우 님과 합의 필요)**
 ```ts

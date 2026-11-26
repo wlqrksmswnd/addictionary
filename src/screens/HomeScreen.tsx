@@ -4,6 +4,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getHomeSummary } from '../api/home';
+import { onHistoryChange } from '../api/history';
 import { useSettings } from '../api/settings';
 import { ScoreSparkline } from '../components/ScoreSparkline';
 import { Button3D } from '../components/ui/Button3D';
@@ -40,6 +41,7 @@ export function HomeScreen() {
 
   useEffect(() => {
     load();
+    return onHistoryChange(load); // 게임·발음 검사 기록이 쌓이면 다시 계산
   }, [load]);
 
   const onRefresh = async () => {
@@ -79,7 +81,7 @@ export function HomeScreen() {
               icon={<Icon name="target" size={22} color={colors.sky} />}
               value={`${data.dailyGoal.done}/${data.dailyGoal.target}`}
               color={colors.skyDark}
-              accessibilityLabel={`오늘 목표 ${data.dailyGoal.target}문장 중 ${data.dailyGoal.done}문장 완료`}
+              accessibilityLabel={`오늘 목표 ${data.dailyGoal.target}회 중 ${data.dailyGoal.done}회 완료`}
             />
             <Pressable
               accessibilityRole="button"
@@ -135,7 +137,7 @@ function HomeContent({ data, onPractice, onGame, onLibrary }: ContentProps) {
   return (
     <>
       <Text style={styles.greeting}>
-        {goalLeft > 0 ? `오늘 목표까지 ${goalLeft}문장 남았어요!` : '오늘 목표 달성! 한 문장 더 해볼까요?'}
+        {goalLeft > 0 ? `오늘 목표까지 연습 ${goalLeft}번 남았어요!` : '오늘 목표 달성! 한 번 더 해볼까요?'}
       </Text>
 
       {/* 오늘의 추천 문장 — 히어로 카드 */}
@@ -164,10 +166,10 @@ function HomeContent({ data, onPractice, onGame, onLibrary }: ContentProps) {
 
       {/* 내 취약 소리 — 세트 카드 목록 */}
       <FadeIn index={1}>
-      <SectionTitle title="내가 약한 소리" hint={weakSounds.length > 0 ? '눌러서 게임으로 연습' : undefined} />
+      <SectionTitle title="내가 약한 소리" hint={weakSounds.length > 0 ? '게임 정답률 · 눌러서 연습' : undefined} />
       {weakSounds.length === 0 ? (
         <Card>
-          <Text style={styles.muted}>몇 문장만 연습하면 약한 소리를 찾아드릴게요.</Text>
+          <Text style={styles.muted}>발음 맞추기 게임을 한 판 하면 약한 소리를 찾아드릴게요.</Text>
         </Card>
       ) : (
         <View style={styles.list}>
@@ -179,12 +181,12 @@ function HomeContent({ data, onPractice, onGame, onLibrary }: ContentProps) {
 
       </FadeIn>
 
-      {/* 최근 점수 */}
+      {/* 최근 듣기 정답률 (게임 기록) — 발음 점수는 AI 모델 연결 후 추가 */}
       <FadeIn index={2}>
-      <SectionTitle title="최근 점수" />
+      <SectionTitle title="최근 듣기 정답률" />
       <Card>
         {recentScores.length === 0 ? (
-          <EmptyState icon="chart" tone="yellow" title="아직 기록이 없어요" body="첫 문장을 연습해보세요." style={styles.emptyInCard} />
+          <EmptyState icon="chart" tone="yellow" title="아직 기록이 없어요" body="발음 맞추기 게임을 한 판 해보세요." style={styles.emptyInCard} />
         ) : (
           <>
             <RecentScoreHeader scores={recentScores.map((p) => p.score)} />
@@ -234,7 +236,7 @@ function SectionTitle({ title, hint }: { title: string; hint?: string }) {
 function WeakSoundCard({ sound, rank, onPress }: { sound: WeakSound; rank: number; onPress: () => void }) {
   const c = scoreColors(sound.score);
   return (
-    <Card onPress={onPress} style={styles.weakCard} accessibilityLabel={`약한 소리 ${rank}위 ${sound.label}, ${sound.score}점, 게임으로 연습하기`}>
+    <Card onPress={onPress} style={styles.weakCard} accessibilityLabel={`약한 소리 ${rank}위 ${sound.label}, 정답률 ${sound.score}%, 게임으로 연습하기`}>
       <View style={[styles.weakBadge, { backgroundColor: c.bg, borderColor: c.fg }]}>
         <Text style={[styles.weakBadgeText, { color: c.text }]} numberOfLines={1} adjustsFontSizeToFit>
           {sound.label}
@@ -245,7 +247,7 @@ function WeakSoundCard({ sound, rank, onPress }: { sound: WeakSound; rank: numbe
           <Text style={styles.weakExample} numberOfLines={1}>
             {sound.example}
           </Text>
-          <Text style={[styles.weakScore, { color: c.text }]}>{sound.score}점</Text>
+          <Text style={[styles.weakScore, { color: c.text }]}>{sound.score}%</Text>
         </View>
         <ProgressBar value={sound.score / 100} color={c.fg} height={10} />
       </View>
@@ -262,11 +264,11 @@ function RecentScoreHeader({ scores }: { scores: number[] }) {
   return (
     <View style={styles.scoreHeader}>
       <Text style={[styles.scoreBig, { color: scoreColors(latest).text }]}>{latest}</Text>
-      <Text style={styles.scoreUnit}>점</Text>
+      <Text style={styles.scoreUnit}>%</Text>
       {diff !== null && (
         <View style={[styles.diffPill, { backgroundColor: up ? colors.goodSoft : colors.poorSoft }]}>
           <Text style={[styles.diffText, { color: up ? colors.goodText : colors.poorText }]}>
-            {up ? '▲' : '▼'} {Math.abs(diff)}점
+            {up ? '▲' : '▼'} {Math.abs(diff)}%p
           </Text>
         </View>
       )}

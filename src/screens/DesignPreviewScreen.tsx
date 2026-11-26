@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
+import { assessPronunciation } from '../api/assess';
 import { Button3D } from '../components/ui/Button3D';
 import { CelebrationView } from '../components/ui/CelebrationView';
 import { ChoiceButton, type ChoiceState } from '../components/ui/ChoiceButton';
@@ -53,6 +54,31 @@ export function DesignPreviewScreen() {
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       <Section title="레슨 화면 (LessonLayout + ChoiceButton + FeedbackSheet + CelebrationView)">
         <Button3D title="게임 흐름 데모 열기" variant="sky" icon={<Icon name="headphones" size={20} color={colors.textOnColor} />} onPress={() => navigation.navigate('LessonDemo')} />
+      </Section>
+
+      <Section title="발음 검사 결과 (예시 결과, 녹음 없이)">
+        <View style={styles.row}>
+          <Button3D
+            style={styles.flex1}
+            title="결과 화면"
+            variant="secondary"
+            onPress={async () => {
+              const text = 'I think three of them are thirsty.';
+              const result = await assessPronunciation({ text, audioUri: null, durationMs: 3200 });
+              navigation.navigate('Result', { text, audioUri: null, result });
+            }}
+          />
+          <Button3D
+            style={styles.flex1}
+            title="다시 녹음 안내"
+            variant="secondary"
+            onPress={async () => {
+              const text = 'Very good.';
+              const result = await assessPronunciation({ text, audioUri: null, durationMs: 300 });
+              navigation.navigate('Result', { text, audioUri: null, result });
+            }}
+          />
+        </View>
       </Section>
 
       <Section title="ModeTile">

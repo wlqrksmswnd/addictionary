@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, Text, View, type Insets, type StyleProp, type ViewStyle } from 'react-native';
 import { colors, DEPTH, font, radius, spacing, weight } from '../../constants/theme';
 import { tapHaptic } from '../../utils/haptics';
 
@@ -15,6 +15,8 @@ type Props = {
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
   accessibilityLabel?: string;
+  /** 누른 채 손가락(또는 버튼)이 이만큼 벗어나도 취소하지 않음 */
+  pressRetentionOffset?: Insets;
 };
 
 const PALETTE: Record<Button3DVariant, { face: string; edge: string; text: string; border?: string }> = {
@@ -40,6 +42,7 @@ export function Button3D({
   disabled,
   style,
   accessibilityLabel,
+  pressRetentionOffset,
 }: Props) {
   const p = disabled
     ? { face: colors.disabled, edge: colors.disabledDark, text: colors.disabledText, border: undefined }
@@ -53,6 +56,7 @@ export function Button3D({
       disabled={disabled}
       onPress={onPress}
       onPressIn={tapHaptic}
+      pressRetentionOffset={pressRetentionOffset}
       style={style}
     >
       {({ pressed }) => (

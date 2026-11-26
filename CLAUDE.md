@@ -30,13 +30,16 @@ App.tsx                      SafeAreaProvider + RootNavigator
 src/
   navigation/types.ts        RootStackParamList(MainTabs, Practice, AddItem, Settings, Login, DesignPreview·LessonDemo(개발용)), MainTabParamList(Home, Library, Game{pair?}, History)
   navigation/RootNavigator.tsx  루트 스택 + 하단 탭 4개, 탭·스택 공통 헤더(HEADER_OPTIONS)
-  screens/ComingSoonScreens.tsx  Game·History·Practice "준비 중" 화면 (PlaceholderScreen + EmptyState)
   screens/DesignPreviewScreen.tsx  개발용 공통 컴포넌트 미리보기 + 게임 흐름 데모(LessonDemo). 설정 맨 아래(__DEV__)
   screens/HomeScreen.tsx     2.1 홈
   screens/MyListScreen.tsx   2.5 내 문장 목록 (Library 탭)
   screens/AddItemScreen.tsx  2.5 단어·문장 추가 (모달)
   screens/LoginScreen.tsx    로그인/회원가입 (Google OAuth 한 버튼 + 둘러보기)
   screens/SettingsScreen.tsx 설정 (홈 상단 톱니바퀴)
+  screens/GameHomeScreen.tsx 2.6 게임 홈 (Game 탭) / GameListenScreen.tsx 듣고 고르기
+  screens/HistoryScreen.tsx  2.7 학습 기록 (History 탭)
+  screens/PracticeScreen.tsx 2.2 발음 검사 (녹음 실제, 채점 예시) / ResultScreen.tsx 2.3 결과 + 2.4 음소 상세 시트
+  hooks/useRecorder.ts       녹음 (expo-audio, 최대 15초)
   auth/AuthProvider.tsx      로그인 상태(useAuth). RootNavigator가 로그인 여부로 화면 묶음을 바꿈
   utils/confirm.ts           확인 창 (웹 confirm / 앱 Alert)
   utils/haptics.ts           tapHaptic()/feedbackHaptic() — 설정의 진동 여부를 따름
@@ -52,10 +55,13 @@ src/
   api/pronunciation.ts       pronounce(): CMU 사전 음소 → 학습자용 발음기호 + 목표 소리 표시 (사전은 처음 조회 때 로드)
   api/client.ts              우리 서버 공통 요청(apiFetch, 토큰 헤더). EXPO_PUBLIC_API_BASE_URL 없으면 hasBackend=false
   api/auth.ts                Google OAuth(서버 처리) / 데모 계정 / 게스트, 세션은 SecureStore(웹 localStorage)
+  api/history.ts             학습 기록(기기 저장) + 연속 일수·오늘 횟수·소리별 정답률 계산
+  api/assess.ts              발음 채점 — 지금은 예시 결과(mock). POST /assess로 교체 예정
   api/settings.ts            기기 설정(오늘 목표, 느리게 속도, 진동). useSettings()/getSettings()
   api/tts.ts                 speak()/stopSpeaking() — Google Cloud TTS(키는 .env.local의 EXPO_PUBLIC_GOOGLE_TTS_API_KEY), 실패 시 기기 TTS. 서버 TTS 생기면 이 파일만 교체
   data/cmudict.json          CMU 발음 사전 (npm run build:cmudict 로 생성, 직접 수정 금지)
   constants/sounds.ts        목표 소리 6가지 표시 이름
+  data/minimalPairs.ts       게임 최소대립쌍 (소리별 10쌍) / data/tips.ts 교정법 / data/recommendations.ts 추천 문장
   types/api.ts               SoundPairId, HomeSummary 등 API 타입
   constants/theme.ts         colors(각 색 face/Dark/Soft, 브랜드 연보라 #8B5CF6 — 흰 배경 위 작은 글자는 primaryText), spacing, radius, font, weight,
                              enFont(Nunito: 영어 문장·단어·숫자·로고에만, 한글엔 쓰지 말 것), cardBorder, DEPTH,
