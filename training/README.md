@@ -29,7 +29,11 @@ training/
 │  ├─ checkpoint.py
 │  ├─ export.py        TorchScript 내보내기 (+ 자동 규약 검사)
 │  └─ verify_export.py 백엔드 출력 규약 검사 (shape, 40, T//2, log_softmax, NaN)
-├─ tests/test_smoke.py 가짜 음성으로 CPU 스모크 테스트
+├─ scripts/
+│  ├─ prepare_librispeech.py  Colab 복구: aria2c 백그라운드 다운로드(start) → 대기·압축 해제·확인(finish)
+│  ├─ prepare_aihub.py        Colab 복구: Drive tar 복사 → 풀기 → zip 조각 오프셋순 합치기 → VL/VS 해제 → 개수 확인
+│  └─ summarize_run.py        실행 폴더 → results_summary.md (평가 시점별 PER, 마지막 loss/lr, 설정)
+├─ tests/                     CPU 스모크 테스트, AI Hub 변환, 스크립트 단위 테스트
 └─ requirements.txt
 ```
 
@@ -45,19 +49,27 @@ from google.colab import drive
 drive.mount('/content/drive')
 ```
 ```python
-# 3. 저장소 받기 (backend/ 의 규약 문서를 읽으므로 저장소 전체가 필요)
-!git clone -b backend <저장소 URL> /content/addictionary
+# 3. 저장소 받기 (backend/ 의 규약 문서를 읽으므로 저장소 전체가 필요). 학습 코드는 training 브랜치
+!git clone -b training <저장소 URL> /content/addictionary || git -C /content/addictionary pull
 %cd /content/addictionary/training
-!pip install -q -r requirements.txt
 ```
 ```python
-# 4. LibriSpeech 받기 (train-clean-100 6.3GB, dev/test-clean 각 약 0.35GB) → /content/data/LibriSpeech
-#    세션마다 다시 받기 싫으면 tar.gz 를 Drive 에 한 번 저장해 두고 거기서 풀기
-!mkdir -p /content/data && cd /content/data && \
- for s in train-clean-100 dev-clean test-clean; do \
-   wget -q https://www.openslr.org/resources/12/$s.tar.gz && tar xzf $s.tar.gz && rm $s.tar.gz; done
-!ls /content/data/LibriSpeech
+# 4. LibriSpeech 다운로드 시작 (백그라운드, 6.3GB + 0.7GB). 바로 끝나므로 기다리는 동안 다음 셀 진행
+!apt-get -qq install -y aria2 > /dev/null
+!python scripts/prepare_librispeech.py start
+#    진행률: !python scripts/prepare_librispeech.py status   또는   !tail -n 2 /content/data/librispeech/*.log
 ```
+```python
+# 4-1. 그동안 패키지 설치 + AI Hub 준비 (Drive 의 VS/VL tar → /content/data/aihub/{VS,VL}, 정상 값 둘 다 11,450)
+!pip install -q -r requirements.txt
+!python scripts/prepare_aihub.py            # 디스크가 부족하면 --cleanup (중간 파일 삭제)
+```
+```python
+# 4-2. 다운로드 완료까지 기다렸다가 /content/data/LibriSpeech/{train-clean-100,dev-clean,test-clean} 로 풀기
+!python scripts/prepare_librispeech.py finish --delete-archives
+```
+세 스크립트 모두 멱등이다: 다시 실행해도 끝난 단계는 건너뛰고, 받다 만 파일은 이어받는다
+(새 세션에서는 `/content` 가 비므로 다시 받고 풀게 된다).
 ```python
 # 5. 스모크 테스트 (CPU, 수십 초)
 !python -m pytest tests -q
@@ -67,6 +79,9 @@ drive.mount('/content/drive')
 #    처음 실행 때 g2p·길이 측정 매니페스트를 만들어 Drive 캐시에 저장 (수 분)
 !python -m phoneme_training.train --config configs/stage1_librispeech.yaml
 #    시간이 부족하면 일부만:  --set data.train.sources.0.args.max_hours=30 --set train.max_steps=3000
+#    (기본 max_steps 는 4000 — 시간 예산으로 축소, 원래 6000. 2단계는 2000, 원래 3000)
+#    resume 하면서 max_steps 를 줄여도 된다: 학습률은 새 max_steps·warmup 기준 일정으로 이어지고
+#    (train_log.jsonl 의 "resume" 기록에 이전/새 lr), 마지막 스텝에서 final/model.pt 를 저장한다
 #    OOM 이면:               --set train.batch_size=4 --set train.grad_accum=8 --set train.max_batch_seconds=60
 #                            (그래도 안 되면 --set model.gradient_checkpointing=true)
 ```
@@ -83,6 +98,10 @@ drive.mount('/content/drive')
 ```python
 # 8-1. AI Hub 변환 통계만 먼저 보기 (제외 건수, 매핑 안 된 기호, ER 합침 건수, 화자 분할)
 !python -m phoneme_training.data.aihub --label-root /content/data/aihub/VL    --audio-root /content/data/aihub/VS --out /content/aihub_report.json
+```
+```python
+# 8-2. 결과 요약 → <실행 폴더>/results_summary.md (평가 시점별 PER, 마지막 loss/lr, 사용한 설정)
+!python scripts/summarize_run.py /content/drive/MyDrive/pronunciation_model/stage1_librispeech
 ```
 ```python
 # 9. 2단계. init_from = 1단계 final/model.pt (best 를 쓰려면 --set init_from=...)
