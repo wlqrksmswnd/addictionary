@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import date, datetime, timezone
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, Date, DateTime, Float, ForeignKey, Integer, String, Text, func
+from sqlalchemy import JSON, Boolean, Date, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -24,10 +24,15 @@ class TimestampMixin:
 
 class User(TimestampMixin, Base):
     __tablename__ = "users"
+    __table_args__ = (UniqueConstraint("provider", "provider_subject", name="uq_users_provider_subject"),)
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
-    # TODO(USER): 로그인 방식(이메일/소셜/기기 ID) 확정 후 인증 식별자 컬럼 추가
     nickname: Mapped[str] = mapped_column(String(50), nullable=False)
+    # 소셜 로그인 식별자: (제공자, 제공자 쪽 사용자 ID) 가 한 사람. 이메일은 바뀔 수 있어 식별에 쓰지 않는다
+    provider: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    provider_subject: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    email: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    last_login_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
     sentences: Mapped[list[Sentence]] = relationship(back_populates="user", cascade="all, delete-orphan")
     evaluations: Mapped[list[Evaluation]] = relationship(back_populates="user", cascade="all, delete-orphan")
@@ -60,6 +65,7 @@ class Evaluation(TimestampMixin, Base):
     )
     text: Mapped[str] = mapped_column(Text, nullable=False)  # 평가 당시 문장 스냅샷
     status: Mapped[str] = mapped_column(String(10), nullable=False)  # ok | retry
+    retry_reason: Mapped[str | None] = mapped_column(String(30), nullable=True)
     score: Mapped[float | None] = mapped_column(Float, nullable=True)  # sentence.score (retry 면 null)
     intonation_score: Mapped[float | None] = mapped_column(Float, nullable=True)
     # 응답의 words[] (단어별 phonemes[] 포함) 그대로
