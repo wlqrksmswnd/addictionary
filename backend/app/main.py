@@ -6,6 +6,7 @@ from fastapi import FastAPI
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.account import router as account_router
 from app.api.errors import UTF8JSONResponse, register_error_handlers
 from app.api.evaluate import router as evaluate_router
 from app.api.health import router as health_router
@@ -41,6 +42,7 @@ def create_app() -> FastAPI:
     app.include_router(health_router)
     app.include_router(evaluate_router)
     app.include_router(words_router)
+    app.include_router(account_router)
     return app
 
 

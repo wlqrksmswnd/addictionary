@@ -78,3 +78,10 @@ def test_words_and_tts_examples_validate():
 
     WordResponse.model_validate_json((EXAMPLES / "word_hello.json").read_text(encoding="utf-8"))
     TtsResponse.model_validate_json((EXAMPLES / "tts_response.json").read_text(encoding="utf-8"))
+
+
+def test_auth_and_me_examples_validate():
+    from app.schemas.account import LoginResponse, WeakPhonemesOut
+
+    LoginResponse.model_validate_json((EXAMPLES / "login_response.json").read_text(encoding="utf-8"))
+    WeakPhonemesOut.model_validate_json((EXAMPLES / "weak_phonemes.json").read_text(encoding="utf-8"))

@@ -58,6 +58,9 @@ def _isolated_settings(monkeypatch, tmp_path):
     # 실제 공개 모델(1.3GB)을 테스트에서 내려받거나 불러오지 않는다. 필요한 테스트는 가짜 로더를 쓴다
     monkeypatch.setenv("HF_HUB_OFFLINE", "1")
     monkeypatch.setenv("PUBLIC_MODEL_NAME", "tests/not-a-real-model")
+    # 로그인: 테스트용 비밀값 (실제 값은 .env 에만)
+    monkeypatch.setenv("JWT_SECRET", "test-jwt-secret-that-is-at-least-32-characters")
+    monkeypatch.setenv("GOOGLE_CLIENT_IDS", '["test-client.apps.googleusercontent.com"]')
     _clear_caches()
     yield
     _clear_caches()
@@ -102,3 +105,37 @@ def client():
 @pytest.fixture
 def wav_bytes() -> bytes:
     return SAMPLE_WAV.read_bytes()
+
+
+# ---------------------------------------------------------------------------
+# 로그인: 가짜 제공자 검증기
+# ---------------------------------------------------------------------------
+class FakeVerifier:
+    """토큰 문자열 → 사용자. 'good-<이름>' 이면 통과, 그 밖에는 검증 실패."""
+
+    provider = "google"
+
+    def verify(self, token, token_type):
+        from app.services.auth import ProviderIdentity, ProviderTokenError
+
+        if not token.startswith("good-"):
+            raise ProviderTokenError("fake: invalid token")
+        name = token.removeprefix("good-")
+        return ProviderIdentity(provider="google", subject=f"sub-{name}", email=f"{name}@example.com",
+                                name=name.capitalize())
+
+
+@pytest.fixture
+def login(client):
+    """login("alice") → {"Authorization": "Bearer <JWT>"}. 가짜 검증기를 앱에 끼운다."""
+    from app.api.account import provider_verifier
+
+    client.app.dependency_overrides[provider_verifier] = lambda: FakeVerifier()
+
+    def do(name: str = "alice") -> dict[str, str]:
+        res = client.post("/auth/login", json={"provider": "google", "id_token": f"good-{name}"})
+        assert res.status_code == 200, res.text
+        return {"Authorization": f"Bearer {res.json()['access_token']}"}
+
+    yield do
+    client.app.dependency_overrides.clear()

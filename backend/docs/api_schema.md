@@ -1,4 +1,4 @@
-# API 스키마 — `/evaluate`, `/words`, `/tts` (초안 v0.10)
+# API 스키마 — `/evaluate`, `/words`, `/tts`, `/auth`, `/me` (초안 v0.11)
 
 > 앱 팀 전달용 문서. 백엔드의 모든 `/evaluate` 응답은 이 스키마를 따른다.
 > 스키마가 바뀌면 이 문서, 예시 JSON(`docs/examples/`), 서버 코드(`app/schemas/evaluate.py`)를 함께 수정한다.
@@ -15,10 +15,15 @@
 - 재녹음 요청: [`examples/evaluate_retry.json`](examples/evaluate_retry.json)
 - 에러: [`examples/error_missing_audio.json`](examples/error_missing_audio.json)
 - 단어 사전: [`examples/word_hello.json`](examples/word_hello.json), TTS: [`examples/tts_response.json`](examples/tts_response.json)
+- 로그인: [`examples/login_response.json`](examples/login_response.json), 자주 틀리는 소리: [`examples/weak_phonemes.json`](examples/weak_phonemes.json)
 
 ---
 
 ## 0. 요청
+
+**로그인(선택):** `Authorization: Bearer <access_token>` 헤더를 붙이면(12절) 평가 결과가 내 기록에 저장된다.
+헤더 없이도 평가는 되지만 기록은 남지 않는다. **헤더가 있는데 토큰이 잘못됐거나 만료되면 401 `unauthorized`** (조용히 비로그인 처리하지 않음 → 앱은 다시 로그인).
+
 
 `POST /evaluate`, `Content-Type: multipart/form-data`
 
@@ -194,6 +199,9 @@ pitch(목소리 높낮이) 곡선을 기준 음성과 DTW로 비교한 결과. �
 | 502 | `tts_failed` | `/tts`: 음성 생성 서비스(Google) 호출 실패 |
 | 503 | `dictionary_unavailable` | `/words/{word}`: 사전 서비스에 연결할 수 없음(재시도 후에도 실패) |
 | 503 | `service_unavailable` | `/evaluate`: 서버 쪽 준비 문제(음성 변환 도구, 발음 사전, 음소 모델·점수 보정 모델 미준비). 원인은 서버 로그에 남는다 |
+| 401 | `unauthorized` | 로그인 필요: `Authorization` 헤더가 없거나, 토큰이 잘못됨·만료됨·사용자 없음. 응답 헤더 `WWW-Authenticate: Bearer`. 앱은 다시 로그인한다 |
+| 401 | `login_failed` | `/auth/login`: 구글 토큰 검증 실패(만료, 다른 앱용 토큰, 위조 등) |
+| 503 | `auth_not_configured` | 서버에 로그인 설정(구글 클라이언트 ID, 토큰 서명 키)이 없음 |
 | 503 | `tts_not_configured` | `/tts`: 서버에 음성 생성(TTS)이 설정되지 않음 |
 | 413 | `file_too_large` | 업로드 최대 크기 초과(서버 설정 `MAX_UPLOAD_BYTES`, 현재 미설정) |
 | 404 | `not_found` | 없는 경로 |
@@ -272,6 +280,114 @@ curl -X POST http://localhost:8000/tts -H "Content-Type: application/json"      
 
 `/words`, `/tts` 응답의 `audio_url`이 가리키는 WAV 파일. `Content-Type: audio/wav`. 없는 파일은 404 `not_found`.
 
+## 11. `POST /auth/login` — 구글 로그인
+
+앱이 구글 로그인으로 받은 토큰을 보내면, 서버가 구글 토큰을 검증하고 **이 서비스 전용 토큰(`access_token`)**을 돌려준다.
+이후 요청에는 `Authorization: Bearer <access_token>`을 붙인다. 처음 로그인하면 계정이 만들어진다.
+
+```bash
+curl -X POST http://localhost:8000/auth/login -H "Content-Type: application/json"      -d '{"provider": "google", "id_token": "<구글 ID 토큰>"}'
+```
+
+요청 (JSON)
+
+| 필드 | 타입 | 필수 | 설명 |
+|---|---|---|---|
+| `provider` | `"google"` | 예 | 로그인 제공자 (현재 구글만) |
+| `id_token` | string | 둘 중 하나 | 구글 로그인 결과의 **ID 토큰 (권장)**. 서버가 서명·발급자·대상 앱·만료를 직접 검증 |
+| `access_token` | string | 둘 중 하나 | 구글 액세스 토큰. ID 토큰을 쓸 수 없을 때. 우리 앱의 클라이언트 ID 로 발급된 토큰이어야 한다 |
+
+`id_token`과 `access_token`은 **정확히 하나만** 보낸다 (둘 다/둘 다 없음 → 400 `invalid_request`).
+앱의 구글 로그인 설정에서 **이 서버에 등록된 클라이언트 ID**(플랫폼별 Android/iOS/Web)로 토큰을 받아야 한다 — 다른 클라이언트 ID 로 받은 토큰은 401 `login_failed`.
+
+응답
+
+```json
+{
+  "access_token": "eyJhbGciOiJIUzI1NiIs…",
+  "token_type": "bearer",
+  "expires_in": 604800,
+  "user": {"id": 1, "nickname": "Alice", "email": "alice@gmail.com", "provider": "google"},
+  "is_new_user": true
+}
+```
+
+| 필드 | 타입 | 설명 |
+|---|---|---|
+| `access_token` | string | 이 서비스 전용 토큰. 앱에 안전하게 저장(기기 보안 저장소) |
+| `token_type` | `"bearer"` | 항상 bearer |
+| `expires_in` | number | 유효 시간(초, 현재 7일). **갱신 토큰은 없다** — 만료되면(401) 구글 로그인을 다시 해서 새로 받는다 |
+| `user` | object | `id`, `nickname`(구글 이름 또는 이메일 앞부분), `email`(구글이 확인한 이메일만, 없으면 null), `provider` |
+| `is_new_user` | boolean | 이번 로그인으로 가입했는지 (첫 화면 안내 등에 사용) |
+
+에러: `invalid_request`(400), `login_failed`(401), `auth_not_configured`(503).
+
+## 12. `/me/*` — 내 문장·기록·약점 (로그인 필수)
+
+모두 `Authorization: Bearer <access_token>` 필요. 없거나 잘못되면 401 `unauthorized`. 다른 사용자의 데이터는 보이지 않는다.
+
+### `GET /me/sentences` — 내가 추가한 문장
+
+```json
+{"sentences": [{"id": 3, "text": "Thank you very much.", "created_at": "2026-11-26T05:10:00"}]}
+```
+최신순. `created_at`은 UTC.
+
+### `POST /me/sentences` — 문장 추가
+
+요청 `{"text": "I really like it."}` → **201** + `{"id", "text", "created_at"}`.
+- 앞뒤·중복 공백은 정리해서 저장한다.
+- **같은 문장이 이미 있으면 새로 만들지 않고 200 + 기존 문장**을 돌려준다.
+- 최대 20단어(서버 설정). 에러: `missing_text`(빈 문장·영어 단어 없음), `text_too_long`(400).
+- 이 문장으로 평가할 때 억양 기준은 TTS 음성이다(`intonation.reference = "tts"`).
+
+### `DELETE /me/sentences/{id}` — 문장 삭제
+
+**204** (본문 없음). 없거나 내 문장이 아니면 404 `not_found`. 이 문장으로 한 평가 기록은 지워지지 않는다.
+
+### `GET /me/history?limit=N` — 내 평가 기록
+
+로그인한 상태로 `/evaluate`를 호출한 기록만 있다. 최신순, `limit` 기본 20 · 최대 100.
+
+```json
+{
+  "items": [
+    {"id": 12, "text": "I think so.", "status": "ok", "retry_reason": null, "score": 78.5,
+     "intonation_score": null, "model_backend": "mock", "created_at": "2026-11-26T05:12:31"}
+  ],
+  "limit": 20
+}
+```
+
+| 필드 | 설명 |
+|---|---|
+| `status` / `retry_reason` | 평가 응답과 같음 (`retry`면 `score`는 null) |
+| `score` | 문장 점수 |
+| `intonation_score` | 억양 점수 (억양을 계산하지 못했으면 null) |
+
+### `GET /me/weak-phonemes?limit=N` — 자주 틀리는 소리
+
+최근 평가 기록(최대 100개, `status=ok`만)에서 음소별로 집계해 **오류(치환·탈락) 횟수가 많은 순 → 평균 GOP 가 낮은 순**으로 상위 N개(`limit` 기본 5, 최대 39). 3번 미만 나온 음소는 뺀다(서버 설정).
+
+```json
+{
+  "phonemes": [
+    {"phoneme": "TH", "count": 12, "error_count": 7, "error_rate": 0.583, "mean_gop": -3.42,
+     "mean_score": 41.2, "common_heard": "S", "tip": "혀끝을 윗니와 아랫니 사이에 살짝 내밀고, …"}
+  ],
+  "evaluations_used": 18
+}
+```
+
+| 필드 | 설명 |
+|---|---|
+| `phoneme` | ARPAbet 음소 |
+| `count` / `error_count` / `error_rate` | 나온 횟수 / 치환·탈락으로 판정된 횟수 / 비율 |
+| `mean_gop` / `mean_score` | 평균 GOP(0 이 가장 좋음) / 평균 음소 점수(0~100) |
+| `common_heard` | 가장 많이 대신 들린 음소 (치환이 없으면 null) |
+| `tip` | 가장 흔한 오류의 교정 문구 (없으면 null) |
+| `evaluations_used` | 집계에 쓴 평가 수 |
+
 ## 억양 기준 음성 (참고)
 
 사용자가 직접 추가한 문장은 원어민 녹음이 없으므로 같은 문장의 TTS 음성을 억양 비교 기준으로 쓴다. 이때 `/evaluate` 응답의 `intonation.reference = "tts"`, `counts_toward_total = false`(총점에 반영 안 함).
@@ -290,3 +406,4 @@ curl -X POST http://localhost:8000/tts -H "Content-Type: application/json"      
 | v0.8 | 2026-11-26 | `GET /words/{word}`(8절), `POST /tts`(9절), `GET /audio/tts/{filename}`(10절) 추가. 에러 코드 `invalid_word`, `word_not_found`, `dictionary_unavailable`, `text_too_long`, `tts_not_configured`, `tts_daily_limit`, `tts_failed` 추가. `/evaluate` 형식 변경 없음 |
 | v0.9 | 2026-11-26 | `/evaluate`가 고정 가짜 응답 대신 실제 파이프라인으로 응답(`model_backend="mock"`). 요청에 `reference_audio`(선택) 추가. `sentence.score` 계산식 명시. 에러 코드 `service_unavailable` 추가. 응답 필드 형식 변경 없음 |
 | v0.10 | 2026-11-26 | 형식 변경 없음, **값의 의미 변경**: `sentence.score`에 삽입 감점 반영(삽입이 있으면 100 불가) |
+| v0.11 | 2026-11-26 | 구글 로그인 `POST /auth/login`(11절), 로그인 필수 `/me/sentences`·`/me/history`·`/me/weak-phonemes`(12절) 추가. `/evaluate`에 선택 `Authorization` 헤더(로그인 시에만 기록 저장, 잘못된 토큰은 401). 에러 코드 `unauthorized`, `login_failed`, `auth_not_configured` 추가 |

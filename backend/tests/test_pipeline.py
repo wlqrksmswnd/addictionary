@@ -42,11 +42,11 @@ def ref_voice(tmp_path) -> bytes:
     return write_wav(tmp_path / "ref.wav", voice(rise_fall, 1.8), SR).read_bytes()
 
 
-def post(client, audio: bytes, text: str, name="rec.wav", **form):
+def post(client, audio: bytes, text: str, name="rec.wav", headers=None, **form):
     files = {"audio": (name, audio, "audio/wav")}
     if "reference_audio" in form:
         files["reference_audio"] = ("ref.wav", form.pop("reference_audio"), "audio/wav")
-    return client.post("/evaluate", files=files, data={"text": text, **form})
+    return client.post("/evaluate", files=files, data={"text": text, **form}, headers=headers)
 
 
 def ok_body(res) -> EvaluateResponse:
@@ -175,32 +175,41 @@ def test_too_short_for_long_sentence(client, tmp_path):
 # ---------------------------------------------------------------------------
 # DB 저장
 # ---------------------------------------------------------------------------
-def test_results_are_saved(client, recording):
-    ok_body(post(client, recording, "I think so.", mock_substitutions="TH:S"))
-    ok_body(post(client, recording, "Walk down the street.", mock_transcript="Blue whales eat krill daily."))
+def test_results_are_saved_only_when_logged_in(client, recording, login):
+    ok_body(post(client, recording, "I think so."))  # 로그인 없이 → 평가만, 저장 안 함
+    assert rows() == []
+
+    headers = login("alice")
+    ok_body(post(client, recording, "I think so.", headers=headers, mock_substitutions="TH:S"))
+    ok_body(post(client, recording, "Walk down the street.", headers=headers,
+                 mock_transcript="Blue whales eat krill daily."))
     saved = rows()
     assert len(saved) == 2
     ok, retry = saved
-    assert ok.user_id is None and ok.status == "ok" and ok.model_backend == "mock"
+    assert ok.user_id is not None and ok.user_id == retry.user_id
+    assert ok.status == "ok" and ok.model_backend == "mock" and ok.retry_reason is None
     assert ok.score is not None and ok.text == "I think so."
     assert ok.phoneme_results[1]["phonemes"][0]["error_type"] == "substitution"
     assert ok.created_at is not None
-    assert retry.status == "retry" and retry.score is None and retry.phoneme_results is None
+    assert retry.status == "retry" and retry.retry_reason == "text_mismatch"
+    assert retry.score is None and retry.phoneme_results is None
     with get_sessionmaker()() as sess:  # JSON 'null' 문자열이 아니라 SQL NULL 로 저장됐는지
         from sqlalchemy import text as sql
 
         assert sess.execute(sql("select count(*) from evaluations where phoneme_results is null")).scalar() == 1
 
 
-def test_db_failure_does_not_break_response(client, recording, monkeypatch, caplog):
+def test_db_failure_does_not_break_response(client, recording, monkeypatch, caplog, login):
     from sqlalchemy.orm import Session
+
+    headers = login("alice")  # 로그인해야 저장을 시도한다
 
     def broken_commit(self):
         raise RuntimeError("db down")
 
     monkeypatch.setattr(Session, "commit", broken_commit)
     caplog.set_level(logging.ERROR)
-    assert ok_body(post(client, recording, "I think so.")).status == "ok"
+    assert ok_body(post(client, recording, "I think so.", headers=headers)).status == "ok"
     assert any("평가 기록 저장 실패" in r.getMessage() for r in caplog.records)
 
 

@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 
+from app.api.deps import OptionalUser
 from app.core.config import get_settings
 from app.core.errors import ApiError
 from app.core.timing import StageTimer
@@ -24,6 +25,7 @@ _ERROR_RESPONSES = {
     400: {"model": ErrorResponse, "description": "audio 누락/빈 파일, text 누락/빈 문자열"},
     413: {"model": ErrorResponse, "description": "업로드 크기 초과"},
     500: {"model": ErrorResponse, "description": "서버 내부 오류"},
+    401: {"model": ErrorResponse, "description": "Authorization 헤더가 있는데 토큰이 잘못됨/만료 (헤더 없이는 로그인 없이 사용 가능)"},
     503: {"model": ErrorResponse, "description": "서버 의존성 문제 (ffmpeg·발음 사전·모델 미준비)"},
 }
 
@@ -59,6 +61,7 @@ async def evaluate(
     tmp_dir: Annotated[Path, Depends(request_temp_dir)],
     db: Annotated[Session, Depends(get_db)],
     request: Request,
+    user: OptionalUser,
     reference_audio: Annotated[UploadFile | None, File(
         description="(선택) 원어민 기준 음성. 있으면 억양을 이 음성과 비교(reference=native), "
                     "없으면 같은 문장의 TTS 음성과 비교(reference=tts)")] = None,
@@ -90,4 +93,5 @@ async def evaluate(
     inp = EvaluateInput(audio_path=audio_path, text=text, work_dir=tmp_dir, reference_path=reference_path,
                         mock_transcript=mock_transcript, mock_substitutions=subs)
     # 전처리·추론·정렬은 CPU/블로킹 작업이라 스레드풀에서 실행
-    return await run_in_threadpool(run_evaluation, inp, db, timer)
+    # 로그인한 경우에만 기록 저장 (Authorization: Bearer <토큰>, 없으면 평가만)
+    return await run_in_threadpool(run_evaluation, inp, db, timer, None, user.id if user else None)

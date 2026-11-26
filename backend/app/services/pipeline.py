@@ -8,7 +8,7 @@
   억양 계산이 어떤 이유로든 실패하면 발음 결과는 그대로 돌려주고 intonation 만 null (원인은 로그).
 - 재녹음(retry)이면 억양·점수 계산을 건너뛴다 (스키마상 sentence/words/intonation 이 null).
 - 서버 쪽 의존성 문제(ffmpeg 없음, NLTK 데이터 없음, 모델·보정기 미구현)는 503 service_unavailable.
-- DB 저장 실패는 응답을 막지 않는다 (로그만).
+- DB 저장: 로그인한 경우에만(user_id). 저장 실패는 응답을 막지 않는다 (로그만).
 - 단계별 시간은 로그 한 줄로 남기고, 전체 시간은 meta.latency_ms.
 """
 
@@ -159,12 +159,16 @@ def _calibrate(words: list[WordResult], intonation: IntonationResult | None) -> 
     })
 
 
-def _save(db: Session, text: str, resp: EvaluateResponse) -> None:
+def _save(db: Session, text: str, resp: EvaluateResponse, user_id: int | None) -> None:
+    """로그인한 경우에만 기록을 남긴다."""
+    if user_id is None:
+        return
     try:
         db.add(Evaluation(
-            user_id=None,  # 로그인 연동 전
+            user_id=user_id,
             text=text,
             status=resp.status,
+            retry_reason=resp.retry_reason,
             score=resp.sentence.score if resp.sentence else None,
             intonation_score=resp.intonation.score if resp.intonation else None,
             phoneme_results=[w.model_dump() for w in resp.words] if resp.words else None,
@@ -180,7 +184,8 @@ def _save(db: Session, text: str, resp: EvaluateResponse) -> None:
 # 전체
 # ---------------------------------------------------------------------------
 def run_evaluation(inp: EvaluateInput, db: Session, timer: StageTimer | None = None,
-                   settings: Settings | None = None) -> EvaluateResponse:
+                   settings: Settings | None = None, user_id: int | None = None) -> EvaluateResponse:
+    """user_id: 로그인한 사용자. None(비로그인)이면 평가는 하지만 기록은 저장하지 않는다."""
     s = settings or get_settings()
     timer = timer or StageTimer()
     text = " ".join(inp.text.split())
@@ -193,7 +198,7 @@ def run_evaluation(inp: EvaluateInput, db: Session, timer: StageTimer | None = N
             "meta": {"model_backend": s.MODEL_BACKEND, "latency_ms": 0.0},
         })
         with timer.stage("save"):
-            _save(db, text, resp)
+            _save(db, text, resp, user_id)
         resp.meta.latency_ms = round(timer.total_ms(), 1)
         logger.info("evaluate %s%s | %s", status, f"({reason})" if reason else "", timer.summary())
         return resp
