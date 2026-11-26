@@ -94,7 +94,7 @@ train:
   lr: 3.0e-5                 # 이어서 학습이므로 1단계보다 낮게
   weight_decay: 0.005
   warmup_ratio: 0.05
-  max_steps: 3000            # TODO(USER)
+  max_steps: 2000            # 시간 예산으로 축소, 원래 3000
   epochs: 0
   max_grad_norm: 1.0
   freeze_base_steps: 0
