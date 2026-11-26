@@ -39,6 +39,14 @@ def min_samples(settings: Settings | None = None) -> int:
     return s.MEL_N_FFT // 2 + 1 if s.MEL_CENTER else WIN_LENGTH
 
 
+def mel_num_frames(num_samples: int, settings: Settings | None = None) -> int:
+    """파형 샘플 수 → log_mel 프레임 수 T (center=True: 1 + N // 160, False: 1 + (N - 400) // 160)."""
+    s = settings or get_settings()
+    if s.MEL_CENTER:
+        return 1 + num_samples // HOP_LENGTH
+    return max(0, 1 + (num_samples - WIN_LENGTH) // HOP_LENGTH)
+
+
 def log_mel(waveform: Tensor | np.ndarray, sample_rate: int = SAMPLE_RATE,
             settings: Settings | None = None) -> Tensor:
     """

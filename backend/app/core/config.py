@@ -37,6 +37,12 @@ class Settings(BaseSettings):
     CUSTOM_MODEL_CLASS: str = ""
     # 모델 클래스 생성자 인자 (env 에서는 JSON: CUSTOM_MODEL_KWARGS='{"hidden": 256}')
     CUSTOM_MODEL_KWARGS: dict[str, Any] = {}
+    # 모델 입력 종류. auto = 체크포인트 옆 export_info.json 으로 판별 (없으면 mel = 기존 규약)
+    #   mel      : 정규화된 로그 멜 [1, T, 80]
+    #   waveform : 16kHz 모노 float32 원본 파형 [1, N] (VAD 후, 정규화는 모델 안에서). 학습 팀 wav2vec2 내보내기
+    CUSTOM_MODEL_INPUT: Literal["auto", "mel", "waveform"] = "auto"
+    # export_info.json 경로 (비우면 체크포인트와 같은 폴더의 export_info.json, 상대 경로는 backend/ 기준)
+    CUSTOM_EXPORT_INFO_PATH: str | None = None
 
     # --- public: 파이프라인 동작 확인용 공개 모델 (최종 제출용 아님) ---
     # TODO(USER): 사용할 공개 모델 확정. 기본값은 espeak IPA 음소를 내는 wav2vec2 CTC 모델(약 1.3GB, apache-2.0)

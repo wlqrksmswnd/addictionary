@@ -23,7 +23,7 @@ _load_lock = threading.Lock()
 def _cache_key(backend: str, s: Settings) -> tuple:
     if backend == "custom":
         return (backend, s.MODEL_CHECKPOINT_PATH, s.CUSTOM_MODEL_CLASS, repr(sorted(s.CUSTOM_MODEL_KWARGS.items())),
-                s.MODEL_DEVICE)
+                s.MODEL_DEVICE, s.CUSTOM_MODEL_INPUT, s.CUSTOM_EXPORT_INFO_PATH, s.MEL_CENTER)
     return (backend, s.PUBLIC_MODEL_NAME, s.PUBLIC_PHONEME_MAP_PATH, s.MODEL_DEVICE)
 
 

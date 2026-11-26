@@ -5,29 +5,50 @@
 2. state_dict (`torch.save`) — CUSTOM_MODEL_CLASS="패키지.모듈:클래스", CUSTOM_MODEL_KWARGS 로 모델을 만든 뒤
    가중치를 넣는다. 파일이 dict 이면 "state_dict" 또는 "model" 키 안의 가중치도 찾는다.
 
-로드할 때 더미 입력으로 한 번 돌려 출력 규약(shape, 클래스 수, 로그확률)을 미리 검사한다 → 요청이 오기 전에 실패.
-CPU/GPU 는 MODEL_DEVICE(auto 면 자동), eval 모드, 추론은 torch.inference_mode.
+입력 종류 (CUSTOM_MODEL_INPUT, 기본 auto)
+- mel      : 정규화된 로그 멜 [1, T, 80] → predict(mel). 기존 규약 (model_contract.md 2절)
+- waveform : 16kHz 모노 float32 원본 파형 [1, N] → predict_waveform. 학습 팀 wav2vec2 내보내기(export.py)가 이 형식.
+             백엔드는 정규화하지 않고 VAD 로 자른 파형을 그대로 넣는다 (평균 0·분산 1 정규화는 모델 안에서 한다).
+- auto     : 체크포인트 옆 export_info.json 의 "input_type"(mel|waveform) → 없으면 "input" 설명 문자열의 첫 단어로
+             판별. export_info.json 이 없으면 mel.
+export_info.json 이 있으면 classes(음소 순서)·mel_center(출력 프레임 수 공식)·sample_rate 가 백엔드와 같은지도 검사한다.
+
+로드할 때 더미 입력으로 한 번 돌려 출력 규약(shape, 클래스 수, T // 2 프레임, 로그확률)을 미리 검사한다
+→ 요청이 오기 전에 실패. CPU/GPU 는 MODEL_DEVICE(auto 면 자동), eval 모드, 추론은 torch.inference_mode.
 """
 
 from __future__ import annotations
 
 import importlib
+import json
 import logging
+import time
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
+import numpy as np
 import torch
 from torch import Tensor, nn
 
 from app.core.config import Settings, get_settings
-from app.core.constants import N_MELS
+from app.core.constants import N_MELS, PHONEMES, SAMPLE_RATE, model_output_length
 from app.models.base import PhonemeModel
-from app.models.validation import ModelLoadError, check_log_probs, check_mel_input, pick_device
+from app.models.validation import (
+    ModelContractError,
+    ModelLoadError,
+    check_log_probs,
+    check_mel_input,
+    pick_device,
+)
+from app.services.features import mel_num_frames
 
 logger = logging.getLogger(__name__)
 
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
 _SELF_TEST_FRAMES = 200  # 2초 분량 멜
+# 파형 모델 자체 시험 길이: 31840 = 멜 200프레임(center=True), 31999 = 멜 프레임 수가 홀수인 경계 (T // 2 내림 확인)
+_SELF_TEST_SAMPLES = (31_840, 31_999)
+InputType = Literal["mel", "waveform"]
 
 
 def _resolve(path: str) -> Path:
@@ -63,6 +84,82 @@ def _extract_state_dict(obj: Any) -> dict[str, Tensor]:
                          "torch.save(model.state_dict()) 또는 {'state_dict': ...} 형식이어야 합니다.")
 
 
+# ---------------------------------------------------------------------------
+# export_info.json (학습 팀 export.py 산출물) — 입력 종류 판별과 설정 일치 검사
+# ---------------------------------------------------------------------------
+def read_export_info(checkpoint: Path, s: Settings) -> tuple[dict[str, Any] | None, Path]:
+    """export_info.json 을 읽는다. 없으면 (None, 찾아본 경로). 깨진 파일이면 ModelLoadError."""
+    if s.CUSTOM_EXPORT_INFO_PATH:
+        path = _resolve(s.CUSTOM_EXPORT_INFO_PATH)
+        if not path.is_file():
+            raise ModelLoadError(f"CUSTOM_EXPORT_INFO_PATH 파일이 없습니다: {path}")
+    else:
+        path = checkpoint.parent / "export_info.json"
+        if not path.is_file():
+            return None, path
+    try:
+        info = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        raise ModelLoadError(f"export_info.json 을 읽을 수 없습니다: {path} ({e})") from e
+    if not isinstance(info, dict):
+        raise ModelLoadError(f"export_info.json 은 JSON 객체여야 합니다: {path}")
+    return info, path
+
+
+def input_type_from_info(info: dict[str, Any]) -> InputType | None:
+    """"input_type" 키가 있으면 그 값, 없으면 "input" 설명 문자열의 첫 단어(waveform… / mel…)로 판별."""
+    declared = info.get("input_type")
+    if declared is not None:
+        if declared not in ("mel", "waveform"):
+            raise ModelLoadError(f"export_info.json 의 input_type 은 'mel' 또는 'waveform' 이어야 합니다: {declared!r}")
+        return declared
+    words = str(info.get("input", "")).split()
+    first = words[0].lower() if words else ""
+    if first.startswith("waveform"):
+        return "waveform"
+    if first.startswith(("mel", "log_mel", "logmel")):
+        return "mel"
+    return None
+
+
+def resolve_input_type(setting: str, info: dict[str, Any] | None, info_path: Path) -> InputType:
+    """설정(CUSTOM_MODEL_INPUT)과 export_info.json 으로 입력 종류를 정한다. 둘이 다르면 에러 (조용히 고르지 않는다)."""
+    from_info = input_type_from_info(info) if info is not None else None
+    if setting == "mel" or setting == "waveform":
+        if from_info is not None and from_info != setting:
+            raise ModelLoadError(
+                f"CUSTOM_MODEL_INPUT={setting} 이지만 {info_path.name} 에는 입력이 {from_info} 로 적혀 있습니다. "
+                "둘 중 맞는 쪽으로 맞춰 주세요 (보통 CUSTOM_MODEL_INPUT=auto).")
+        return setting
+    if info is None:
+        return "mel"  # export_info.json 이 없으면 기존 규약 (멜 입력)
+    if from_info is None:
+        raise ModelLoadError(
+            f"{info_path} 에서 입력 종류(mel/waveform)를 알 수 없습니다. export_info.json 에 "
+            "'input_type': 'waveform' (또는 'mel') 을 넣거나 .env 에 CUSTOM_MODEL_INPUT 을 지정하세요.")
+    return from_info
+
+
+def check_export_info(info: dict[str, Any], info_path: Path, s: Settings) -> None:
+    """export_info.json 에 적힌 값이 백엔드 규약·설정과 같은지 검사한다 (적혀 있는 항목만)."""
+    classes = info.get("classes")
+    if classes is not None and tuple(classes) != PHONEMES:
+        first_diff = next((i for i, (a, b) in enumerate(zip(classes, PHONEMES, strict=False)) if a != b),
+                          min(len(classes), len(PHONEMES)))
+        raise ModelLoadError(
+            f"{info_path.name} 의 음소 순서(classes)가 백엔드와 다릅니다 (개수 {len(classes)}, "
+            f"인덱스 {first_diff}부터 다름). docs/model_contract.md 3절 순서로 학습·내보내기 했는지 확인하세요.")
+    center = info.get("mel_center")
+    if center is not None and bool(center) != s.MEL_CENTER:
+        raise ModelLoadError(
+            f"{info_path.name} 의 mel_center={center} 인데 백엔드 MEL_CENTER={s.MEL_CENTER} 입니다. "
+            "출력 프레임 수(T // 2) 공식이 달라 정렬이 어긋납니다. 내보낼 때 --mel-center 를 백엔드와 같게 하거나 "
+            ".env 의 MEL_CENTER 를 바꾸세요.")
+    sr = info.get("sample_rate")
+    if sr is not None and int(sr) != SAMPLE_RATE:
+        raise ModelLoadError(f"{info_path.name} 의 sample_rate={sr} 입니다. 백엔드는 {SAMPLE_RATE}Hz 고정입니다.")
+
+
 class CustomPhonemeModel(PhonemeModel):
     def __init__(self, settings: Settings | None = None) -> None:
         s = settings or get_settings()
@@ -79,11 +176,26 @@ class CustomPhonemeModel(PhonemeModel):
                 f"(MODEL_CHECKPOINT_PATH={s.MODEL_CHECKPOINT_PATH!r}, 상대 경로는 backend/ 기준). "
                 "파일 위치를 확인하거나, 아직 없으면 MODEL_BACKEND=mock 으로 두세요.")
 
+        info, info_path = read_export_info(path, s)
+        self.input_type: InputType = resolve_input_type(s.CUSTOM_MODEL_INPUT, info, info_path)
+        if info is not None:
+            check_export_info(info, info_path, s)
+        self.settings = s
         self.device = pick_device(s.MODEL_DEVICE)
         self.path = path
+        t0 = time.perf_counter()
         self.model = self._load(path, s).to(self.device).eval()
+        self.load_sec = time.perf_counter() - t0
+        t0 = time.perf_counter()
         self._self_test()
-        logger.info("custom 모델 로드 완료: %s (device=%s)", path.name, self.device)
+        self.self_test_sec = time.perf_counter() - t0
+        logger.info("custom 모델 로드 완료: %s (입력=%s, device=%s, 로드 %.2fs, 자체 시험 %.2fs)",
+                    path.name, self.input_type, self.device, self.load_sec, self.self_test_sec)
+
+    @property
+    def requires_waveform(self) -> bool:
+        """True 면 파이프라인이 predict(mel) 대신 predict_waveform 을 부른다 (public 어댑터와 같은 방식)."""
+        return self.input_type == "waveform"
 
     def _load(self, path: Path, s: Settings) -> nn.Module:
         if not s.CUSTOM_MODEL_CLASS:
@@ -122,13 +234,48 @@ class CustomPhonemeModel(PhonemeModel):
     def _self_test(self) -> None:
         """더미 입력으로 출력 규약을 미리 검사 (요청이 오기 전에 실패하도록)."""
         try:
-            self.predict(torch.zeros(_SELF_TEST_FRAMES, N_MELS))
+            if self.input_type == "waveform":
+                for n in _SELF_TEST_SAMPLES:
+                    frames = model_output_length(mel_num_frames(n, self.settings))
+                    self.predict_waveform(np.zeros(n, dtype=np.float32), num_frames=frames)
+            else:
+                self.predict(torch.zeros(_SELF_TEST_FRAMES, N_MELS))
         except ModelLoadError:
             raise
+        except ModelContractError as e:
+            raise ModelLoadError(f"체크포인트 출력이 규약과 다릅니다 (입력={self.input_type}): {e}") from e
         except Exception as e:
-            raise ModelLoadError(f"체크포인트 로드 후 시험 추론 실패: {e}") from e
+            lines = str(e).strip().splitlines()
+            hint = ""
+            if self.input_type == "mel":
+                hint = (" 파형 입력 모델(wav2vec2 등)이면 export_info.json 을 체크포인트 옆에 두거나 "
+                        "CUSTOM_MODEL_INPUT=waveform 으로 지정하세요.")
+            raise ModelLoadError(
+                f"체크포인트 로드 후 시험 추론 실패 (입력={self.input_type}): {type(e).__name__}: "
+                f"{lines[-1] if lines else ''}.{hint}") from e
+
+    def predict_waveform(self, waveform: np.ndarray | Tensor, num_frames: int) -> Tensor:
+        """16kHz 모노 파형 [N] → [num_frames, 40] 로그확률 (num_frames = 멜 프레임 수 T // 2).
+
+        정규화하지 않고 그대로 넣는다 (내보낸 모델이 안에서 평균 0·분산 1 로 정규화한다).
+        """
+        if self.input_type != "waveform":
+            raise ModelContractError("이 custom 모델은 멜 입력 모델입니다. predict(mel) 을 쓰세요.")
+        x = torch.as_tensor(waveform, dtype=torch.float32)
+        if x.dim() == 2 and x.shape[0] == 1:
+            x = x[0]
+        if x.dim() != 1:
+            raise ModelContractError(f"입력 파형은 1차원 [N] (16kHz 모노) 이어야 합니다. 받은 shape: {tuple(x.shape)}")
+        with torch.inference_mode():
+            out = self.model(x.to(self.device).unsqueeze(0))  # [1, N]
+        if isinstance(out, (tuple, list)):
+            out = out[0]
+        return check_log_probs(out, num_input_frames=mel_num_frames(x.numel(), self.settings),
+                               expected_frames=num_frames, source="custom 모델(파형 입력)")
 
     def predict(self, mel: Tensor) -> Tensor:
+        if self.input_type == "waveform":
+            raise ModelContractError("이 custom 모델은 원본 파형을 입력으로 받습니다. predict_waveform 을 쓰세요.")
         check_mel_input(mel)
         with torch.inference_mode():
             out = self.model(mel.to(self.device, torch.float32).unsqueeze(0))  # [1, T, 80]

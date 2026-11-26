@@ -35,7 +35,7 @@ flowchart TD
 | ② | 음성 전처리 | 녹음 파일 (wav·m4a·webm·mp3) | float32 파형 16kHz 모노 (앞뒤 무음 제거), 잘라낸 시작 시각 / 또는 재녹음 사유 | `services/audio.py` | ~100ms |
 | ③ | G2P | 목표 문장 (영어) | 단어 목록, 전체 ARPAbet 음소열(39개, 강세 없음), 음소→단어 인덱스 | `services/g2p.py` | ~0ms (첫 요청만 3~9초) |
 | ④ | 특징 추출 | 파형 | 로그 멜 스펙트로그램 `[T, 80]` (10ms 간격, 발화 단위 정규화) | `services/features.py` | ~2ms |
-| ⑤ | 음소 인식 모델 | 로그 멜 `[T, 80]` (public 은 파형) | 프레임별 음소 로그확률 `[T/2, 40]` (20ms 간격, 0 = blank) | `models/` | mock ~0ms · public ~200ms |
+| ⑤ | 음소 인식 모델 | 로그 멜 `[T, 80]` (public·파형 입력 custom 은 16kHz 파형) | 프레임별 음소 로그확률 `[T/2, 40]` (20ms 간격, 0 = blank) | `models/` | mock ~0ms · public ~200ms |
 | ⑥ | 강제 정렬 | 로그확률 + 정답 음소열 | 음소별 프레임 구간, 정렬 신뢰도 / 또는 재녹음 사유 | `services/alignment.py`, `validity.py` | ~2ms |
 | ⑦ | GOP | 로그확률 + 정렬 구간 | 음소별 GOP(≤0) → 0~100 점수 | `services/gop.py` | ~1ms |
 | ⑧ | 오류 판별 | 로그확률 + 정렬 + 혼동 후보 표 | 음소별 `error_type`(치환·탈락·삽입), 들린 음소, 교정 문구 | `services/errors.py` + `data/*.json` | ~2ms |

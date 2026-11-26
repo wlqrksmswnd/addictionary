@@ -73,6 +73,7 @@ python -m scripts.demo             # 다른 터미널에서 시연
 | `GOOGLE_CLIENT_IDS` | `[]` | 구글 로그인 클라이언트 ID 목록(JSON). 없으면 로그인 503 |
 | `JWT_SECRET` | (빈 값) | 자체 토큰 서명 키 32자 이상: `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
 | `MODEL_CHECKPOINT_PATH`, `CUSTOM_MODEL_CLASS` | (빈 값) | `custom` 모델 체크포인트 (4절) |
+| `CUSTOM_MODEL_INPUT` | `auto` | `custom` 모델 입력: `auto`(체크포인트 옆 `export_info.json` 으로 판별) / `mel` / `waveform` (4절) |
 | `CORS_ORIGINS` | `["*"]` | 허용 origin. 운영에서는 좁힌다 |
 | 판정 기준값 (`GOP_SCORE_*`, `MIN_ALIGN_CONFIDENCE` 등) | 임시값 | 근거가 아직 없는 값 → [`docs/todo_user.md`](docs/todo_user.md) |
 
@@ -84,11 +85,13 @@ python -m scripts.demo             # 다른 터미널에서 시연
 | 값 | 설명 | 설정 |
 |---|---|---|
 | `mock` (기본) | 정답 음소열을 그대로 '들은 것'으로 내는 가짜 모델. 시연·개발용 (8절 개발용 입력으로 오류를 흉내) | — |
-| `custom` | 학습 팀 체크포인트 ([규약](docs/model_contract.md)). TorchScript(권장) 또는 state_dict + 클래스 | `MODEL_CHECKPOINT_PATH`, (`CUSTOM_MODEL_CLASS`, `CUSTOM_MODEL_KWARGS`), `MODEL_DEVICE=auto` |
+| `custom` | 학습 팀 체크포인트 ([규약](docs/model_contract.md)). TorchScript(권장) 또는 state_dict + 클래스. 입력은 멜 또는 **원본 파형**(학습 팀 wav2vec2 내보내기) | `MODEL_CHECKPOINT_PATH`, (`CUSTOM_MODEL_CLASS`, `CUSTOM_MODEL_KWARGS`, `CUSTOM_MODEL_INPUT`), `MODEL_DEVICE=auto` |
 | `public` | Hugging Face 공개 wav2vec2 음소 모델(약 1.3GB). **파이프라인 동작 확인용, 최종 제출용 아님** | `pip install -e ".[public]"`, `PUBLIC_MODEL_NAME` |
 
 - public·custom 은 서버 시작 시 한 번 로드해 재사용한다. 로드에 실패해도 서버는 뜨고 `/health` 의 `model_status` 가 `"error"`,
   `/evaluate` 는 503 이며 원인(예: `체크포인트 파일이 없습니다: …`)은 서버 로그에 남는다.
+- 학습 팀 내보내기(`phoneme_model.pt` + `export_info.json` + `vocab.json`)는 **폴더째** 두고 `MODEL_CHECKPOINT_PATH` 로
+  `phoneme_model.pt` 를 가리킨다. `export_info.json` 의 입력 종류(waveform)·음소 순서·`mel_center` 를 읽어 검사한다.
 - 모델 점검 리포트: `python -m scripts.check_model --backend public` → `configs/thresholds_report.md`.
 - 상세: [`docs/design_notes.md`](docs/design_notes.md) '모델 어댑터 상세'.
 
