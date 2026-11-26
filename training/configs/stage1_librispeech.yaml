@@ -1,0 +1,91 @@
+# 1단계: LibriSpeech train-clean-100 으로 wav2vec2-base 음소 CTC 미세 조정 (Colab T4 15GB 기준)
+# 명령행에서 덮어쓰기: --set train.batch_size=4 --set train.grad_accum=8
+run_name: stage1_librispeech
+
+paths:
+  data_root: /content/data
+  output_root: /content/drive/MyDrive/pronunciation_model
+  # 매니페스트(음소열·길이) 캐시. Drive 에 두면 다음 세션에서 g2p 를 다시 돌리지 않는다
+  cache_dir: /content/drive/MyDrive/pronunciation_model/cache
+  contract: null  # null = ../backend/docs/model_contract.md
+
+g2p:
+  use_cmudict: true
+  oov: g2p_en        # 사전에 없는 단어: g2p_en(신경망 예측) | skip | error
+  extra_lexicon: null
+
+model:
+  pretrained: facebook/wav2vec2-base
+  gradient_checkpointing: false   # OOM 이면 true (속도 약 20~30% 감소)
+  spec_augment: true
+  # TODO(USER): SpecAugment 강도. 100시간 미세 조정의 흔한 출발값
+  mask_time_prob: 0.05
+  mask_time_length: 10
+  mask_feature_prob: 0.008
+  mask_feature_length: 64
+  layerdrop: 0.05
+  hidden_dropout: 0.1
+  activation_dropout: 0.0
+  attention_dropout: 0.1
+  feat_proj_dropout: 0.0
+  final_dropout: 0.0
+
+data:
+  sample_rate: 16000
+  rebuild_cache: false
+  train:
+    min_duration: 1.0
+    max_duration: 16.0      # 긴 발화 제외 (T4 메모리)
+    epoch_size: null        # null = 소스 전체 크기 합
+    sources:
+      - adapter: librispeech
+        ratio: 1.0
+        args:
+          split: train-clean-100
+          root: ${paths.data_root}/LibriSpeech
+          # TODO(USER): 학습 시간 제한용 부분 사용 (셋 중 하나만 써도 된다)
+          max_hours: null       # 예: 30 → 약 30시간 분량만
+          fraction: null        # 예: 0.3
+          max_samples: null
+          seed: 0
+  eval:
+    - name: librispeech_dev_clean
+      adapter: librispeech
+      args: {split: dev-clean, root: "${paths.data_root}/LibriSpeech"}
+      periodic: true
+      periodic_max_samples: 600   # 학습 중 주기적 평가는 일부만 (전체는 마지막에)
+    - name: librispeech_test_clean
+      adapter: librispeech
+      args: {split: test-clean, root: "${paths.data_root}/LibriSpeech"}
+      periodic: false              # 마지막에만
+    - name: aihub_validation       # 한국인 학습자 발화. 파서 구현 전에는 건너뜀
+      adapter: aihub
+      optional: true
+      args: {split: Validation, root: "${paths.data_root}/aihub"}
+      periodic: true
+      periodic_max_samples: 600
+
+train:
+  seed: 42
+  device: auto
+  fp16: true
+  batch_size: 8              # 마이크로 배치
+  grad_accum: 4              # 실효 배치 = 8 × 4 = 32
+  max_batch_seconds: 110     # 배치의 (최장 길이 × 개수) 상한 → OOM 방지. 줄이면 메모리 감소
+  num_workers: 2
+  lr: 1.0e-4
+  weight_decay: 0.005
+  warmup_ratio: 0.1
+  max_steps: 6000            # TODO(USER): 학습 시간 예산에 맞게 (0 이면 epochs 사용)
+  epochs: 0
+  max_grad_norm: 1.0
+  freeze_base_steps: 0       # >0 이면 처음 N 스텝은 출력층만 학습
+  log_every: 25
+  eval_every: 1000
+  save_every: 500
+  keep_last: 3
+  eval_batch_size: 16
+  eval_max_batch_seconds: 200
+  best_metric_set: librispeech_dev_clean
+
+init_from: null
