@@ -62,6 +62,43 @@ def _scheduler(opt: torch.optim.Optimizer, total: int, warmup: int) -> torch.opt
     return torch.optim.lr_scheduler.LambdaLR(opt, f)
 
 
+def _apply_schedule(sched: torch.optim.lr_scheduler.LambdaLR) -> float:
+    """resume 직후 현재 설정의 스케줄(max_steps·warmup)로 학습률을 다시 계산해 옵티마이저에 넣는다.
+
+    scheduler.load_state_dict 는 last_epoch·base_lrs 만 복원하고 lr 함수는 새 설정의 것을 쓰지만, 옵티마이저의 lr 은
+    체크포인트에 저장된 '이전 일정' 값이라 다음 sched.step() 전까지 한 스텝을 이전 학습률로 업데이트하게 된다.
+    """
+    for g, base, fn in zip(sched.optimizer.param_groups, sched.base_lrs, sched.lr_lambdas, strict=True):
+        g["lr"] = base * fn(sched.last_epoch)
+    sched._last_lr = [g["lr"] for g in sched.optimizer.param_groups]
+    return sched._last_lr[0]
+
+
+# resume 때 바뀌면 에폭별 배치 순서가 달라져 '이미 본 배치 건너뛰기'가 어긋나는 설정 (거부하지 않고 경고)
+_ORDER_KEYS = ("train.seed", "train.batch_size", "train.grad_accum", "train.max_batch_seconds", "data.train")
+
+
+def _flatten(d: Any, prefix: str = "") -> dict[str, Any]:
+    if not isinstance(d, dict):
+        return {prefix: d}
+    out: dict[str, Any] = {}
+    for k, v in d.items():
+        out.update(_flatten(v, f"{prefix}.{k}" if prefix else str(k)))
+    return out
+
+
+def _warn_config_diff(old: dict[str, Any], new: dict[str, Any]) -> None:
+    a, b = _flatten(old), _flatten(new)
+    changed = sorted(k for k in a.keys() | b.keys() if a.get(k) != b.get(k))
+    for k in changed:
+        risky = any(k == p or k.startswith(p + ".") for p in _ORDER_KEYS)
+        note = " (데이터 순서가 바뀌어 resume 위치가 어긋날 수 있음)" if risky else ""
+        if k == "train.lr":
+            note = " (base lr 은 체크포인트 값을 그대로 쓴다)"
+        (logger.warning if risky or k == "train.lr" else logger.info)(
+            "resume 설정 차이: %s = %r → %r%s", k, a.get(k), b.get(k), note)
+
+
 def _rng_state() -> dict[str, Any]:
     st = {"python": random.getstate(), "numpy": np.random.get_state(), "torch": torch.get_rng_state()}
     if torch.cuda.is_available():
@@ -124,7 +161,7 @@ def train(cfg: dict[str, Any], resume: str = "auto") -> dict[str, Any]:
     scaler = torch.amp.GradScaler("cuda", enabled=amp)
     step, epoch, batch_in_epoch, best = 0, 0, 0, math.inf
 
-    ck_path = None
+    ck_path, resume_rec = None, None
     if resume == "auto":
         ck_path = latest_checkpoint(ckpt_dir)
     elif resume not in ("none", ""):
@@ -140,7 +177,16 @@ def train(cfg: dict[str, Any], resume: str = "auto") -> dict[str, Any]:
         step, epoch, batch_in_epoch = st["step"], st["epoch"], st["batch_in_epoch"]
         best = st.get("best_metric", math.inf)
         _set_rng_state(st["rng"])
-        logger.info("resume: %s (step %d, epoch %d, 배치 %d부터)", ck_path, step, epoch, batch_in_epoch)
+        _warn_config_diff(st.get("train_config") or {}, cfg)
+        old_lr = opt.param_groups[0]["lr"]
+        new_lr = _apply_schedule(sched)
+        logger.info("resume: %s (step %d, epoch %d, 배치 %d부터) · lr %.3e → %.3e (전체 %d스텝 · warmup %d 기준)",
+                    ck_path, step, epoch, batch_in_epoch, old_lr, new_lr, total, warmup)
+        resume_rec = {"type": "resume", "step": step, "checkpoint": str(ck_path), "old_lr": old_lr, "lr": new_lr,
+                      "max_steps": total, "warmup": warmup}
+        if step >= total:
+            logger.warning("체크포인트 step %d 가 max_steps %d 이상입니다 → 더 학습하지 않고 최종 평가·저장만 합니다.",
+                           step, total)
     elif cfg.get("init_from"):
         st = load_any(cfg["init_from"])
         if tuple(st["phonemes"]) != vocab.phonemes:
@@ -160,6 +206,9 @@ def train(cfg: dict[str, Any], resume: str = "auto") -> dict[str, Any]:
     def log(rec: dict[str, Any]) -> None:
         log_f.write(json.dumps(rec, ensure_ascii=False) + "\n")
         log_f.flush()
+
+    if resume_rec:
+        log(resume_rec)
 
     def state() -> dict[str, Any]:
         return {"model_state": model.state_dict(), "optimizer": opt.state_dict(), "scheduler": sched.state_dict(),

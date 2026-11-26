@@ -192,3 +192,49 @@ def test_train_resume_export(data_root, tmp_path, monkeypatch):
     failed = [c for c in report["checks"] if not c["ok"]]
     assert report["ok"], failed
     assert (tmp_path / "export" / "vocab.json").is_file() and (tmp_path / "export" / "export_info.json").is_file()
+
+
+def test_resume_with_smaller_max_steps(data_root, tmp_path, monkeypatch):
+    """max_steps 10 으로 학습 → step 4 에서 끊김 → max_steps 7 로 resume (Colab 에서 6000 → 4000 으로 줄인 상황)."""
+    lr = 5.0e-4
+    real_save = ckpt_mod.save_training_state
+
+    def crash_after_4(ckpt_dir, step, state, keep_last=3):
+        path = real_save(ckpt_dir, step, state, keep_last)
+        if step == 4:
+            raise KeyboardInterrupt("simulated disconnect")
+        return path
+
+    monkeypatch.setattr(train_mod, "save_training_state", crash_after_4)
+    with pytest.raises(KeyboardInterrupt):
+        train_mod.train(_cfg(data_root, tmp_path, 10), resume="none")  # warmup round(10*0.2)=2
+    monkeypatch.setattr(train_mod, "save_training_state", real_save)
+
+    res = train_mod.train(_cfg(data_root, tmp_path, 7), resume="auto")  # warmup round(7*0.2)=1
+    run = Path(res["run_dir"])
+    assert res["step"] == 7
+    recs = [json.loads(x) for x in (run / "train_log.jsonl").read_text(encoding="utf-8").splitlines()]
+    resume = next(r for r in recs if r["type"] == "resume")
+    # resume 직후 학습률 = 새 일정 f(4) = (7-4)/(7-1), 이전 일정이면 (10-4)/(10-2)
+    assert resume["step"] == 4 and resume["max_steps"] == 7 and resume["warmup"] == 1
+    assert math.isclose(resume["old_lr"], lr * 6 / 8, rel_tol=1e-6)
+    assert math.isclose(resume["lr"], lr * 3 / 6, rel_tol=1e-6)
+    after = {r["step"]: r["lr"] for r in recs[recs.index(resume):] if r["type"] == "train"}
+    assert sorted(after) == [5, 6, 7]
+    for s, v in after.items():  # 기록되는 lr = 그 스텝 업데이트 뒤의 값 = lr × (7 - s) / 6
+        assert math.isclose(v, lr * (7 - s) / 6, rel_tol=1e-6, abs_tol=1e-12)
+    final = torch.load(run / "final" / "model.pt", weights_only=False)
+    assert final["step"] == 7 and final["train_config"]["train"]["max_steps"] == 7
+    assert ckpt_mod.latest_checkpoint(run / "checkpoints").name == "step_00000007.pt"
+
+    # 체크포인트가 이미 새 max_steps 이상이면: 에러 없이 학습은 건너뛰고 최종 평가·저장만
+    res2 = train_mod.train(_cfg(data_root, tmp_path, 5), resume="auto")
+    assert res2["step"] == 7 and (run / "final" / "model.pt").is_file()
+
+    # 실제 학습 로그 형식으로 결과 요약 스크립트 확인
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("summarize_run", Path(__file__).parents[1] / "scripts" / "summarize_run.py")
+    summ = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(summ)
+    text = summ.summarize(run)
+    assert "(final, 전체)" in text and "| 4 | 7 | 1 |" in text and "| `train.max_steps` | 5 |" in text
