@@ -241,6 +241,10 @@ curl http://localhost:8000/words/hello
 | `word` | string | 소문자로 정규화한 단어 |
 | `phonetic` | string \| null | 발음기호(IPA). 사전에 없으면 `null` |
 | `meanings` | array | 품사별 뜻. `[{part_of_speech, definitions: [{definition, example}]}]`. 품사마다 최대 3개(서버 설정). `example`은 없으면 `null` |
+| `part_of_speech` | string | (`meanings[]` 안) 품사. 예: `noun`, `verb` |
+| `definitions` | array | (`meanings[]` 안) 이 품사의 뜻 목록 |
+| `definition` | string | (`definitions[]` 안) 뜻 |
+| `example` | string \| null | (`definitions[]` 안) 예문. 없으면 `null` |
 | `audio_url` | string \| null | 예시 음성 URL. 사전 음성(mp3 등, 외부 URL) 또는 TTS 음성(이 서버의 `/audio/tts/…wav`). 둘 다 없으면 `null` |
 | `audio_source` | `"dictionary"` \| `"tts"` \| `null` | 음성 출처. `null`이면 음성 없음 |
 | `audio_error` | string \| null | TTS 대체에 실패한 이유(에러 코드, 예: `tts_not_configured`, `tts_daily_limit`, `tts_failed`). **이 경우에도 응답은 200**이고 뜻은 들어 있다 |
@@ -331,7 +335,13 @@ curl -X POST http://localhost:8000/auth/login -H "Content-Type: application/json
 ```json
 {"sentences": [{"id": 3, "text": "Thank you very much.", "created_at": "2026-11-26T05:10:00"}]}
 ```
-최신순. `created_at`은 UTC.
+
+| 필드 | 타입 | 설명 |
+|---|---|---|
+| `sentences` | array | 내 문장 목록, 최신순 |
+| `id` | number | 문장 ID (삭제할 때 사용) |
+| `text` | string | 문장 (공백 정리됨) |
+| `created_at` | string | 추가한 시각 (ISO 8601, UTC) |
 
 ### `POST /me/sentences` — 문장 추가
 
@@ -361,9 +371,15 @@ curl -X POST http://localhost:8000/auth/login -H "Content-Type: application/json
 
 | 필드 | 설명 |
 |---|---|
+| `items` | 평가 기록 목록, 최신순 |
+| `limit` | 실제로 적용된 최대 개수 |
+| `id` | 평가 기록 ID |
+| `text` | 평가한 문장 |
 | `status` / `retry_reason` | 평가 응답과 같음 (`retry`면 `score`는 null) |
 | `score` | 문장 점수 |
 | `intonation_score` | 억양 점수 (억양을 계산하지 못했으면 null) |
+| `model_backend` | 평가에 쓴 음소 모델 (`meta.model_backend`와 같음) |
+| `created_at` | 평가한 시각 (ISO 8601, UTC) |
 
 ### `GET /me/weak-phonemes?limit=N` — 자주 틀리는 소리
 
@@ -381,6 +397,7 @@ curl -X POST http://localhost:8000/auth/login -H "Content-Type: application/json
 
 | 필드 | 설명 |
 |---|---|
+| `phonemes` | 자주 틀리는 순서의 목록 |
 | `phoneme` | ARPAbet 음소 |
 | `count` / `error_count` / `error_rate` | 나온 횟수 / 치환·탈락으로 판정된 횟수 / 비율 |
 | `mean_gop` / `mean_score` | 평균 GOP(0 이 가장 좋음) / 평균 음소 점수(0~100) |
