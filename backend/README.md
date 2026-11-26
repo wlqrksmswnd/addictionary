@@ -31,7 +31,8 @@ copy .env.example .env; docker compose up --build -d          # Windows PowerShe
 docker compose exec api python -m scripts.demo
 ```
 
-끝에 `[OK ]` 세 줄이 나오면 정상이다. 서버를 켠 뒤 첫 요청은 발음 사전 로딩 때문에 수 초 걸린다.
+끝에 `[OK ]` 세 줄이 나오면 정상이다. 서버는 시작할 때 발음 사전(G2P)·억양(pitch) 첫 로딩을 백그라운드로 미리 한다
+(약 15초, `/health` 의 `warmup_status` 가 `loading` → `ready`). 그 전에 온 요청도 처리되지만 느릴 수 있다.
 
 - `.env` 의 비밀번호(`MYSQL_PASSWORD` 등)는 시연용 기본값이다. 운영에서는 바꾼다.
 - 코드를 바꾼 뒤에는 **반드시 `--build`** 를 붙여 다시 띄운다. 빼면 예전 이미지(예전 코드)로 뜬다.
@@ -74,13 +75,14 @@ python -m scripts.demo             # 다른 터미널에서 시연
 | `JWT_SECRET` | (빈 값) | 자체 토큰 서명 키 32자 이상: `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
 | `MODEL_CHECKPOINT_PATH`, `CUSTOM_MODEL_CLASS` | (빈 값) | `custom` 모델 체크포인트 (4절) |
 | `CUSTOM_MODEL_INPUT` | `auto` | `custom` 모델 입력: `auto`(체크포인트 옆 `export_info.json` 으로 판별) / `mel` / `waveform` (4절) |
+| `WARMUP_ON_STARTUP` | `true` | 서버 시작 시 G2P·pitch 첫 로딩을 백그라운드로 미리 (`/health` 의 `warmup_status`) |
 | `CORS_ORIGINS` | `["*"]` | 허용 origin. 운영에서는 좁힌다 |
 | 판정 기준값 (`GOP_SCORE_*`, `MIN_ALIGN_CONFIDENCE` 등) | 임시값 | 근거가 아직 없는 값 → [`docs/todo_user.md`](docs/todo_user.md) |
 
 ## 4. 모델 교체 (`MODEL_BACKEND`)
 
 서비스 코드는 `app.models.factory.get_phoneme_model()` 로만 모델을 얻는다. `.env` 를 바꾸고 서버를 다시 띄우면 된다
-(Docker: `docker compose up -d --force-recreate api`). 확인: `/health` 의 `model_backend`, `model_status`.
+(Docker: `docker compose up -d --force-recreate api`). 확인: `/health` 의 `model_backend`, `model_status`, `warmup_status`.
 
 | 값 | 설명 | 설정 |
 |---|---|---|

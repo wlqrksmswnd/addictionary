@@ -15,10 +15,13 @@ from app.core.config import get_settings
 from app.core.constants import API_VERSION
 from app.core.logging import configure_logging
 from app.models.factory import preload_model
+from app.services.warmup import start_warmup
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # G2P·pitch 등 첫 로딩을 백그라운드로 미리 (서버는 바로 뜨고, 실패해도 계속 동작). 상태는 /health 의 warmup_status
+    app.state.warmup = start_warmup(get_settings().WARMUP_ON_STARTUP)
     # public/custom 모델은 시작할 때 한 번 로드해 둔다 (첫 요청이 느려지지 않게, 실패는 바로 로그로 알림)
     app.state.model_status = "not_loaded"
     if get_settings().MODEL_PRELOAD:

@@ -102,7 +102,7 @@
 | 무성음 처리 `PITCH_UNVOICED` | interpolate | `config.py` | interpolate / drop | 실제 음성에서 두 방식 비교 |
 | 억양 사유 코드(`too_short`, `no_voiced`) 응답 노출 | **미정** (지금은 `intonation`=null 만) | `docs/api_schema.md` | 노출할지 | 앱 팀 협의 |
 | fastdtw C 확장 | 미설치 (순수 Python) | — | 배포 환경에서 확인 | `scripts/bench_dtw.py` 재실행 |
-| 서버 시작 시 미리 호출(warm-up) | **없음** — 첫 요청 G2P 3~9초, 첫 억양 계산 약 2초 | — | 넣을지 | 시연·운영에서 첫 요청 지연이 문제인지 |
+| 서버 시작 warm-up `WARMUP_ON_STARTUP` | **구현됨** (켜짐): G2P 약 7초 + pitch 약 8초를 백그라운드로, `/health` 의 `warmup_status` | `app/services/warmup.py` | 앱 첫 요청 타임아웃을 몇 초로 둘지 (warm-up 끝나기 전 요청은 느림) | 앱 HTTP 타임아웃 설정, 서버 시작 후 시연까지의 시간 |
 
 ## 7. G2P
 

@@ -58,6 +58,8 @@ def _isolated_settings(monkeypatch, tmp_path):
     # 실제 공개 모델(1.3GB)을 테스트에서 내려받거나 불러오지 않는다. 필요한 테스트는 가짜 로더를 쓴다
     monkeypatch.setenv("HF_HUB_OFFLINE", "1")
     monkeypatch.setenv("PUBLIC_MODEL_NAME", "tests/not-a-real-model")
+    # 서버 시작 warm-up(G2P·pitch 첫 로딩, 약 15초)은 테스트마다 돌리지 않는다. test_warmup.py 에서 켜고 확인
+    monkeypatch.setenv("WARMUP_ON_STARTUP", "false")
     # 로그인: 테스트용 비밀값 (실제 값은 .env 에만)
     monkeypatch.setenv("JWT_SECRET", "test-jwt-secret-that-is-at-least-32-characters")
     monkeypatch.setenv("GOOGLE_CLIENT_IDS", '["test-client.apps.googleusercontent.com"]')

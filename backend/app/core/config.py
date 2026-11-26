@@ -29,6 +29,9 @@ class Settings(BaseSettings):
     MODEL_DEVICE: Literal["auto", "cpu", "cuda"] = "auto"
     # 서버 시작 시 모델을 미리 한 번 로드할지 (public/custom). 실패해도 서버는 뜨고 /evaluate 는 503
     MODEL_PRELOAD: bool = True
+    # 서버 시작 시 G2P(발음 사전)·pitch 첫 로딩을 백그라운드로 미리 할지
+    # (첫 요청 6~15초 지연 방지, app/services/warmup.py). 상태는 /health 의 warmup_status
+    WARMUP_ON_STARTUP: bool = True
 
     # --- custom: 학습 팀 체크포인트 (docs/model_contract.md) ---
     # 체크포인트 파일 경로 (상대 경로는 backend/ 기준). TorchScript(.pt) 또는 state_dict
