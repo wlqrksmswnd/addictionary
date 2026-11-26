@@ -57,7 +57,7 @@ class Evaluation(TimestampMixin, Base):
     __tablename__ = "evaluations"
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
-    # 로그인 연동 전에는 비어 있다 (TODO(USER): 로그인 방식 확정 후 채우기)
+    # 로그인한 사용자의 평가만 저장하므로 실제로는 항상 채워진다. 이전 기록(7~8단계)과 호환되게 nullable 유지
     user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True)
     # 저장된 문장으로 평가했을 때만 값이 있다. 문장이 지워져도 기록은 남긴다.
     sentence_id: Mapped[int | None] = mapped_column(

@@ -35,7 +35,7 @@ def group_by_word(words: Sequence[str], items: Sequence[T], word_index: Sequence
         raise ValueError(f"items ({len(items)}) and word_index ({len(word_index)}) length mismatch")
 
     groups = [WordGroup(index=i, word=w) for i, w in enumerate(words)]
-    for item, idx in zip(items, word_index):
+    for item, idx in zip(items, word_index, strict=True):
         if not 0 <= idx < len(groups):
             raise ValueError(f"word index {idx} out of range for {len(groups)} words")
         groups[idx].items.append(item)

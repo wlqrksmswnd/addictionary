@@ -78,8 +78,8 @@ def mock_http(monkeypatch) -> MockHttp:
 
 @pytest.fixture
 def db():
-    from app.db.base import Base
     from app.db import models  # noqa: F401
+    from app.db.base import Base
 
     Base.metadata.create_all(get_engine())
     with get_sessionmaker()() as session:
@@ -93,8 +93,8 @@ def upload_root(tmp_path) -> Path:
 
 @pytest.fixture
 def client():
-    from app.db.base import Base
     from app.db import models  # noqa: F401
+    from app.db.base import Base
     from app.main import create_app
 
     Base.metadata.create_all(get_engine())

@@ -247,7 +247,8 @@ def test_history_limit_capped(client, login):
 def google_keys(mock_http):
     GoogleVerifier._jwks, GoogleVerifier._jwks_at = None, 0.0
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-    jwk = jwt.algorithms.RSAAlgorithm.to_jwk(key.public_key(), as_dict=True) | {"kid": "k1", "alg": "RS256", "use": "sig"}
+    jwk = jwt.algorithms.RSAAlgorithm.to_jwk(key.public_key(), as_dict=True)
+    jwk |= {"kid": "k1", "alg": "RS256", "use": "sig"}
     mock_http.route("www.googleapis.com", lambda r: httpx.Response(200, json={"keys": [jwk]}))
 
     def sign(kid="k1", **claims):

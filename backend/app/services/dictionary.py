@@ -126,7 +126,8 @@ def lookup_word(word: str, db: Session, settings: Settings | None = None) -> Wor
     try:
         entries = _fetch(key, s)
     except http.UpstreamError as e:
-        raise ApiError(503, "dictionary_unavailable", f"사전 서비스에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요. ({e})") from e
+        raise ApiError(503, "dictionary_unavailable",
+                       f"사전 서비스에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요. ({e})") from e
 
     entry = cached or WordEntry(word=key)
     entry.fetched_at = utcnow()

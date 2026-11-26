@@ -29,7 +29,9 @@ _PS = r"""
 Add-Type -AssemblyName System.Speech
 $s = New-Object System.Speech.Synthesis.SpeechSynthesizer
 $s.SelectVoice('{voice}')
-$fmt = New-Object System.Speech.AudioFormat.SpeechAudioFormatInfo(16000, [System.Speech.AudioFormat.AudioBitsPerSample]::Sixteen, [System.Speech.AudioFormat.AudioChannel]::Mono)
+$bits = [System.Speech.AudioFormat.AudioBitsPerSample]::Sixteen
+$mono = [System.Speech.AudioFormat.AudioChannel]::Mono
+$fmt = New-Object System.Speech.AudioFormat.SpeechAudioFormatInfo(16000, $bits, $mono)
 $s.SetOutputToWaveFile('{path}', $fmt)
 $s.Speak('{text}')
 $s.Dispose()
@@ -47,7 +49,8 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--voice", default="Microsoft Zira Desktop")
     args = ap.parse_args(argv)
     if sys.platform != "win32":
-        raise SystemExit("Windows 전용입니다 (System.Speech). 다른 OS 에서는 직접 녹음한 파일과 samples.json 을 쓰세요.")
+        raise SystemExit("Windows 전용입니다 (System.Speech). "
+                         "다른 OS 에서는 직접 녹음한 파일과 samples.json 을 쓰세요.")
 
     out = Path(args.out)
     out = out if out.is_absolute() else BACKEND_ROOT / out

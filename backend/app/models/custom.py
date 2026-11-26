@@ -69,7 +69,8 @@ class CustomPhonemeModel(PhonemeModel):
         if not s.MODEL_CHECKPOINT_PATH:
             raise ModelLoadError(
                 "MODEL_BACKEND=custom 이지만 MODEL_CHECKPOINT_PATH 가 비어 있습니다. "
-                "학습 팀에게 받은 체크포인트 파일 경로를 .env 에 넣어 주세요 (예: MODEL_CHECKPOINT_PATH=checkpoints/model.pt). "
+                "학습 팀에게 받은 체크포인트 파일 경로를 .env 에 넣어 주세요 "
+                "(예: MODEL_CHECKPOINT_PATH=checkpoints/model.pt). "
                 "체크포인트가 아직 없으면 MODEL_BACKEND=mock 으로 두세요.")
         path = _resolve(s.MODEL_CHECKPOINT_PATH)
         if not path.is_file():
@@ -88,7 +89,7 @@ class CustomPhonemeModel(PhonemeModel):
         if not s.CUSTOM_MODEL_CLASS:
             try:
                 return torch.jit.load(str(path), map_location="cpu")
-            except Exception as e:  # noqa: BLE001
+            except Exception as e:
                 raise ModelLoadError(
                     f"TorchScript 로 불러올 수 없습니다: {path.name} ({type(e).__name__}). "
                     "state_dict 체크포인트라면 CUSTOM_MODEL_CLASS(예: models.net:PhonemeNet)를 지정하세요.") from e
@@ -100,7 +101,7 @@ class CustomPhonemeModel(PhonemeModel):
             raise ModelLoadError(f"{s.CUSTOM_MODEL_CLASS} 생성 실패 ({e}). CUSTOM_MODEL_KWARGS 를 확인하세요.") from e
         try:
             raw = torch.load(str(path), map_location="cpu", weights_only=True)
-        except Exception as e:  # noqa: BLE001
+        except Exception as e:
             raise ModelLoadError(f"체크포인트를 읽을 수 없습니다: {path.name} ({type(e).__name__}: {e})") from e
         state = _extract_state_dict(raw)
         try:
@@ -124,7 +125,7 @@ class CustomPhonemeModel(PhonemeModel):
             self.predict(torch.zeros(_SELF_TEST_FRAMES, N_MELS))
         except ModelLoadError:
             raise
-        except Exception as e:  # noqa: BLE001
+        except Exception as e:
             raise ModelLoadError(f"체크포인트 로드 후 시험 추론 실패: {e}") from e
 
     def predict(self, mel: Tensor) -> Tensor:

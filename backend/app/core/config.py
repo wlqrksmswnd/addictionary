@@ -169,7 +169,8 @@ class Settings(BaseSettings):
     INTONATION_DTW_BAND: int = 30
     # 점수 환산: 정렬 경로 1스텝당 평균 거리(반음)가 BEST 이하 → 100점, WORST 이상 → 0점, 사이는 선형
     # TODO(USER): 임시값. 합성 음성 기준(같은 억양 변형 ≤ 0.04, 끝 올림 억양 ≈ 1.0)으로 잡았다.
-    #             실제 음성은 pyin 잡음·자연스러운 변동으로 거리가 더 크므로 원어민끼리 비교한 거리 범위를 측정해서 정할 것
+    #             실제 음성은 pyin 잡음·자연스러운 변동으로 거리가 더 크므로
+    #             원어민끼리 비교한 거리 범위를 측정해서 정할 것
     INTONATION_DIST_BEST: float = 0.2  # TODO(USER) 임시값
     INTONATION_DIST_WORST: float = 1.0  # TODO(USER) 임시값
     # 응답 user_curve / ref_curve 최대 점 수 (앱 그래프용)
@@ -201,7 +202,8 @@ class Settings(BaseSettings):
     #             목소리 종류(Standard/WaveNet/Neural2/Chirp 3 HD …)마다 무료 한도·단가가 다르다 (README 참고)
     TTS_VOICE_MALE: str = ""
     TTS_VOICE_FEMALE: str = ""
-    TTS_DEFAULT_VOICE: Literal["male", "female"] = "female"
+    TTS_DEFAULT_VOICE: Literal["male", "female"] = "female"  # TODO(USER) 임시값
+    # Google TTS 호출 타임아웃(초)
     TTS_TIMEOUT_SEC: float = 10.0
     # 5xx·타임아웃일 때만 재시도 (4xx 는 재시도해도 같은 결과)
     TTS_MAX_RETRIES: int = 1
@@ -254,10 +256,10 @@ class Settings(BaseSettings):
     # TODO(USER): 모두 임시값. 실제 녹음(정상 / 다른 문장 / 중간에 멈춤)으로 분포를 본 뒤 조정할 것.
     # ------------------------------------------------------------------
     # 정렬 경로 전체(blank 포함) 프레임 평균 로그확률이 이보다 낮으면 text_mismatch
-    MIN_ALIGN_CONFIDENCE: float = -3.0
+    MIN_ALIGN_CONFIDENCE: float = -3.0  # TODO(USER) 임시값 — 실제 모델에서는 다른 문장을 못 거름 (todo_user.md 0절)
     # 발화 길이 / 정답 음소 수 (초/음소). 보통 말하기는 약 0.08~0.12
-    MIN_SEC_PER_PHONEME: float = 0.03  # 미만 → too_short (문장을 다 읽지 않음)
-    MAX_SEC_PER_PHONEME: float = 0.5  # 초과 → too_slow
+    MIN_SEC_PER_PHONEME: float = 0.03  # TODO(USER) 임시값. 미만 → too_short (문장을 다 읽지 않음)
+    MAX_SEC_PER_PHONEME: float = 0.5  # TODO(USER) 임시값. 초과 → too_slow
 
 
 @lru_cache

@@ -45,3 +45,14 @@ include = ["app*"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+extend-exclude = [".venv", "migrations/versions"]  # 마이그레이션은 Alembic 자동 생성 형식 유지
+
+[tool.ruff.lint]
+# 오류(E/F/W), import 정렬(I), 버그 가능성(B), 최신 문법(UP), ruff 고유(RUF), 광범위 except(BLE)
+select = ["E", "F", "W", "I", "B", "UP", "RUF", "BLE"]
+# 한국어 주석·문자열의 '·', '–', 전각 괄호 등을 '헷갈리는 유니코드'로 잡지 않게
+ignore = ["RUF001", "RUF002", "RUF003"]

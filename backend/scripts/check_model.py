@@ -1,6 +1,7 @@
 """모델 점검 리포트: 샘플 음성으로 모델을 돌려 출력 shape, 음소별 평균 확률, 정렬 신뢰도·GOP 분포를 정리한다.
 
-실행: python -m scripts.check_model [--backend public] [--samples data/samples/generated] [--out configs/thresholds_report.md]
+실행: python -m scripts.check_model [--backend public] [--samples data/samples/generated]
+                                  [--out configs/thresholds_report.md]
 
 - 샘플 폴더의 samples.json([{file, text}, ...])을 읽는다. 없으면 scripts/make_samples_sapi.py 로 만든다 (Windows).
 - 정렬 신뢰도는 '맞는 문장'과 '다른 문장'(다음 샘플의 문장)으로 각각 정렬해 두 분포를 비교한다
@@ -23,7 +24,7 @@ import torch
 from app.core.config import get_settings
 from app.core.constants import INDEX_TO_PHONEME, PHONEME_TO_INDEX, model_output_length
 from app.models.factory import get_phoneme_model
-from app.services.alignment import AlignmentError, forced_align, frames_to_sec
+from app.services.alignment import AlignmentError, forced_align
 from app.services.audio import preprocess_audio
 from app.services.features import log_mel
 from app.services.g2p import sentence_to_phonemes
@@ -91,7 +92,7 @@ def run(backend: str, samples_dir: Path, work: Path) -> dict:
         targets = [PHONEME_TO_INDEX[p] for p in g2p.phonemes]
         ali = forced_align(lp, targets)
         conf_ok.append(ali.confidence)
-        for seg, g in zip(ali.segments, compute_gops(lp, ali)):
+        for seg, g in zip(ali.segments, compute_gops(lp, ali), strict=True):
             d = per_phoneme[seg.phoneme]
             d["n"] += 1
             d["prob"].append(float(lp[seg.start_frame:seg.end_frame, seg.phoneme_id].exp().mean()))
@@ -126,7 +127,9 @@ def report(r: dict) -> str:
     L.append("# 모델 점검 리포트 (임계값 참고용)\n")
     L.append(f"- 생성: {datetime.now():%Y-%m-%d %H:%M} · `python -m scripts.check_model`")
     L.append(f"- 모델: `MODEL_BACKEND={r['backend']}` · `{name}` · device={device} · 로드 {r['load_sec']:.1f}초")
-    L.append(f"- 샘플: `{r['samples_dir'].relative_to(BACKEND_ROOT) if r['samples_dir'].is_relative_to(BACKEND_ROOT) else r['samples_dir']}` "
+    sd = r["samples_dir"]
+    shown = sd.relative_to(BACKEND_ROOT) if sd.is_relative_to(BACKEND_ROOT) else sd
+    L.append(f"- 샘플: `{shown}` "
              f"{len(r['rows'])}개 (출처: {', '.join(json.loads(x) or '미기재' for x in sources)})")
     L.append("\n> **참고값이다.** 샘플이 합성 음성(SAPI)이거나 몇 개뿐이면 분포를 대표하지 못한다. "
              "실제 원어민·한국인 학습자 녹음으로 다시 돌린 뒤 임계값을 정할 것. "
@@ -162,7 +165,8 @@ def report(r: dict) -> str:
             L.append(f"- 두 분포가 겹치지 않는다 (맞는 문장 최솟값 {lo_ok:.3f} > 다른 문장 최댓값 {hi_bad:.3f}). "
                      f"참고 후보: 중간값 **{(lo_ok + hi_bad) / 2:.2f}**")
         else:
-            L.append(f"- 두 분포가 겹친다 (맞는 문장 최솟값 {lo_ok:.3f} ≤ 다른 문장 최댓값 {hi_bad:.3f}) → 신뢰도만으로는 구분이 어렵다")
+            L.append(f"- 두 분포가 겹친다 (맞는 문장 최솟값 {lo_ok:.3f} ≤ 다른 문장 최댓값 {hi_bad:.3f}) "
+                     "→ 신뢰도만으로는 구분이 어렵다")
 
     L.append(f"\n## 3. GOP 분포 — 맞는 문장 (`GOP_SCORE_FLOOR` {s.GOP_SCORE_FLOOR} → 0점, "
              f"`GOP_SCORE_CEIL` {s.GOP_SCORE_CEIL} → 100점)\n")
@@ -175,7 +179,8 @@ def report(r: dict) -> str:
         L.append(f"- 현재 환산으로 점수: 중앙 {score(statistics.median(g)):.0f}점, p25 {score(_pct(g, .25)):.0f}점, "
                  f"p5 {score(_pct(g, .05)):.0f}점 · `LOW_SCORE_TIP_THRESHOLD`({s.LOW_SCORE_TIP_THRESHOLD}) 미만 "
                  f"{low}/{len(g)}개")
-        L.append(f"- 참고: 맞게 읽은 음성의 p5 GOP 는 {_pct(g, .05):.2f}. 정상 발음이 대부분 높은 점수가 되려면 FLOOR 를 "
+        L.append(f"- 참고: 맞게 읽은 음성의 p5 GOP 는 {_pct(g, .05):.2f}. "
+                 "정상 발음이 대부분 높은 점수가 되려면 FLOOR 를 "
                  "이보다 충분히 낮게 둬야 한다. 오류 발음 녹음의 GOP 분포와 함께 보고 정할 것.")
 
     L.append("\n## 4. 음소별 — 정렬 구간의 정답 음소 평균 확률 / 평균 GOP (맞는 문장)\n")

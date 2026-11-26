@@ -1,3 +1,4 @@
+import itertools
 import json
 import os
 import shutil
@@ -11,7 +12,12 @@ from app.models.mock import MockPhonemeModel
 from app.schemas.evaluate import EvaluateResponse
 from app.services.alignment import PhonemeSegment
 from app.services.errors import (
-    BACKEND_ROOT, ErrorDataError, _judge_substitution, _phoneme_probs, load_confusions, load_corrections,
+    BACKEND_ROOT,
+    ErrorDataError,
+    _judge_substitution,
+    _phoneme_probs,
+    load_confusions,
+    load_corrections,
 )
 from app.services.g2p import sentence_to_phonemes
 from app.services.scoring import evaluate_phonemes
@@ -149,7 +155,7 @@ def test_deletion_mid_word_has_no_tip_without_entry():
 
 def test_word_final_vowel_insertion():
     g2p = sentence_to_phonemes("Sit down.")
-    res = evaluate("Sit down.", heard=g2p.phonemes + ["AH"])  # down 뒤에 '으'
+    res = evaluate("Sit down.", heard=[*g2p.phonemes, "AH"])  # down 뒤에 '으'
     down = res.words[1]
     ins = down.phonemes[-1]
     assert (ins.expected, ins.heard, ins.error_type, ins.gop) == (None, "AH", "insertion", None)
@@ -165,13 +171,13 @@ def test_insertion_between_words_attaches_to_previous_word():
     assert [p.error_type for p in sit.phonemes] == [None, None, None, "insertion"]
     assert sit.phonemes[-1].heard == "UH"
     times = [(p.start_sec, p.end_sec) for p in flat(res)]
-    assert all(a[1] <= b[0] for a, b in zip(times, times[1:]))  # 삽입과 겹치지 않음
+    assert all(a[1] <= b[0] for a, b in itertools.pairwise(times))  # 삽입과 겹치지 않음
 
 
 def test_insertion_min_length_from_settings(monkeypatch):
     _set(monkeypatch, INSERTION_MIN_SEC=1.0)
     g2p = sentence_to_phonemes("Sit down.")
-    assert errors_of(evaluate("Sit down.", heard=g2p.phonemes + ["AH"])) == []
+    assert errors_of(evaluate("Sit down.", heard=[*g2p.phonemes, "AH"])) == []
 
 
 def test_result_fits_response_schema():
@@ -205,7 +211,8 @@ def _edit(path, fn):
 
 
 def test_editing_corrections_changes_tip_without_restart(editable_corrections):
-    th = lambda: next(p for p in flat(evaluate("I think so.", subs={"TH": "S"})) if p.error_type)
+    def th():
+        return next(p for p in flat(evaluate("I think so.", subs={"TH": "S"})) if p.error_type)
     assert th().tip == CORRECTIONS["substitution"]["TH"]["S"]
 
     _edit(editable_corrections, lambda d: d["substitution"]["TH"].__setitem__("S", "새 문구"))
@@ -279,7 +286,7 @@ def test_every_tip_pair_is_a_listed_confusion():
 def test_insertion_penalty_from_settings(monkeypatch):
     _set(monkeypatch, INSERTION_PENALTY=25)
     g2p = sentence_to_phonemes("Sit down.")
-    down = evaluate("Sit down.", heard=g2p.phonemes + ["AH"]).words[1]
+    down = evaluate("Sit down.", heard=[*g2p.phonemes, "AH"]).words[1]
     assert (down.score, down.error_prob) == (75.0, 0.25)
 
 

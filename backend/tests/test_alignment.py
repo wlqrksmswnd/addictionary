@@ -1,3 +1,4 @@
+import itertools
 import math
 
 import pytest
@@ -30,7 +31,7 @@ def assert_ordered(segments, n_frames):
     for a in segments:
         assert 0 <= a.start_frame < a.end_frame <= n_frames
         assert a.span_start <= a.start_frame and a.end_frame <= a.span_end
-    for a, b in zip(segments, segments[1:]):
+    for a, b in itertools.pairwise(segments):
         assert a.end_frame <= b.start_frame  # 겹치지 않고 순서대로
         assert a.span_end == b.span_start  # 표시용 구간은 빈틈없이 이어진다
 

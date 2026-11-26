@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from itertools import pairwise
 from typing import Literal
 
 from torch import Tensor
@@ -75,7 +76,7 @@ def build_words(g2p: G2PResult, alignment: AlignmentResult, gops: list[PhonemeGo
 
     corrections = load_corrections(s) if errors else None
     add_insertions(-1)
-    for k, (seg, g) in enumerate(zip(alignment.segments, gops)):
+    for k, (seg, g) in enumerate(zip(alignment.segments, gops, strict=True)):
         j = errors.judgements[k] if errors else None
         score = round(g.score, 1)
         tip = j.tip if j else None
@@ -92,7 +93,7 @@ def build_words(g2p: G2PResult, alignment: AlignmentResult, gops: list[PhonemeGo
         add_insertions(k)
 
     # 표시용 구간이 삽입 구간과 겹치지 않도록 이웃 음소 구간을 잘라 낸다
-    for (a, _), (b, _) in zip(items, items[1:]):
+    for (a, _), (b, _) in pairwise(items):
         if a["end_sec"] > b["start_sec"]:
             if b["error_type"] == "insertion":
                 a["end_sec"] = b["start_sec"]

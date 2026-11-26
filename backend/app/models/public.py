@@ -22,7 +22,14 @@ import torch
 from torch import Tensor
 
 from app.core.config import Settings, get_settings
-from app.core.constants import ARPABET_PHONEMES, BLANK_INDEX, MODEL_FRAME_SEC, NUM_PHONEMES, PHONEME_TO_INDEX, SAMPLE_RATE
+from app.core.constants import (
+    ARPABET_PHONEMES,
+    BLANK_INDEX,
+    MODEL_FRAME_SEC,
+    NUM_PHONEMES,
+    PHONEME_TO_INDEX,
+    SAMPLE_RATE,
+)
 from app.models.base import PhonemeModel
 from app.models.validation import ModelContractError, ModelLoadError, check_log_probs, pick_device
 
@@ -97,7 +104,8 @@ def load_from_hub(name: str):
         from huggingface_hub import hf_hub_download
         from transformers import Wav2Vec2FeatureExtractor, Wav2Vec2ForCTC
     except ImportError as e:
-        raise ModelLoadError("MODEL_BACKEND=public 에는 transformers 가 필요합니다: pip install -e \".[public]\"") from e
+        raise ModelLoadError(
+            "MODEL_BACKEND=public 에는 transformers 가 필요합니다: pip install -e \".[public]\"") from e
     vocab = json.loads(Path(hf_hub_download(name, "vocab.json")).read_text(encoding="utf-8"))
     return vocab, Wav2Vec2FeatureExtractor.from_pretrained(name), Wav2Vec2ForCTC.from_pretrained(name)
 
@@ -114,13 +122,14 @@ class PublicPhonemeModel(PhonemeModel):
             self.model = model.to(self.device).eval()
         except ModelLoadError:
             raise
-        except Exception as e:  # noqa: BLE001 — 네트워크·모델 이름 오류 등
+        except Exception as e:
             raise ModelLoadError(
                 f"공개 모델을 불러올 수 없습니다: {self.name} ({type(e).__name__}: {str(e)[:200]}). "
                 "인터넷 연결(Hugging Face)과 PUBLIC_MODEL_NAME 을 확인하세요.") from e
 
         if self.model.config.vocab_size != len(vocab):
-            raise ModelLoadError(f"모델 출력 크기({self.model.config.vocab_size})와 vocab.json({len(vocab)})이 다릅니다.")
+            raise ModelLoadError(
+                f"모델 출력 크기({self.model.config.vocab_size})와 vocab.json({len(vocab)})이 다릅니다.")
         self.mapping, self.map_report = build_mapping_matrix(vocab, load_phoneme_map(s.PUBLIC_PHONEME_MAP_PATH))
         self.mapping = self.mapping.to(self.device)
         stride = math.prod(self.model.config.conv_stride)

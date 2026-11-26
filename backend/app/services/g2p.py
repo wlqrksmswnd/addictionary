@@ -98,7 +98,7 @@ def ensure_nltk_data(settings: Settings | None = None) -> None:
             try:
                 if not nltk.download(pkg, download_dir=s.NLTK_DATA_DIR, quiet=True, raise_on_error=True):
                     errors.append(f"{pkg}: download returned False")
-            except Exception as e:  # 네트워크 오류 등
+            except Exception as e:  # noqa: BLE001 — nltk.download 는 네트워크·파일 오류를 여러 종류로 던진다
                 errors.append(f"{pkg}: {e}")
         missing = _missing_resources()
     if missing:
@@ -183,4 +183,4 @@ def sentence_to_phonemes(text: str, g2p: G2p | None = None) -> G2PResult:
     from nltk import pos_tag  # 동형이의어 선택용 (g2p_en 과 동일하게 소문자로 태깅)
 
     tags = [t for _, t in pos_tag([normalize_word(w) for w in words])]
-    return G2PResult.from_words([_word_phonemes(g2p, w, t) for w, t in zip(words, tags)])
+    return G2PResult.from_words([_word_phonemes(g2p, w, t) for w, t in zip(words, tags, strict=True)])

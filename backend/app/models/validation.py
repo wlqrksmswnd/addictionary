@@ -61,7 +61,8 @@ def check_log_probs(out: Tensor, num_input_frames: int | None = None, expected_f
 
 def pick_device(setting: str) -> torch.device:
     if setting == "cuda" and not torch.cuda.is_available():
-        raise ModelLoadError("MODEL_DEVICE=cuda 이지만 CUDA(GPU)를 사용할 수 없습니다. MODEL_DEVICE=auto 또는 cpu 로 바꾸세요.")
+        raise ModelLoadError(
+            "MODEL_DEVICE=cuda 이지만 CUDA(GPU)를 사용할 수 없습니다. MODEL_DEVICE=auto 또는 cpu 로 바꾸세요.")
     if setting == "auto":
         return torch.device("cuda" if torch.cuda.is_available() else "cpu")
     return torch.device(setting)

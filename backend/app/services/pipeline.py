@@ -22,10 +22,10 @@ import numpy as np
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
+from app.core.constants import model_output_length
 from app.core.errors import ApiError
 from app.core.timing import StageTimer
 from app.db.models import Evaluation
-from app.core.constants import model_output_length
 from app.models.factory import get_calibrator, get_phoneme_model
 from app.models.validation import ModelContractError, ModelLoadError
 from app.schemas.evaluate import EvaluateResponse, IntonationResult, RetryReason, WordResult
@@ -70,7 +70,8 @@ def _preprocess(path: Path, work_dir: Path, s: Settings) -> AudioResult:
         return preprocess_audio(path, work_dir, s)
     except AudioProcessingError as e:
         logger.error("오디오 전처리 불가 (서버 설정): %s", e)
-        raise ApiError(503, "service_unavailable", "음성 처리 기능을 사용할 수 없습니다. 관리자에게 문의해 주세요.") from e
+        raise ApiError(503, "service_unavailable",
+                       "음성 처리 기능을 사용할 수 없습니다. 관리자에게 문의해 주세요.") from e
 
 
 def _g2p(text: str) -> G2PResult:
@@ -136,7 +137,7 @@ def _intonation(audio: AudioResult, inp: EvaluateInput, db: Session, s: Settings
         return outcome.result
     except ApiError as e:  # TTS 미설정·한도·실패 등
         logger.info("억양 생략: 기준 음성 TTS 불가 (%s)", e.code)
-    except Exception:  # noqa: BLE001 — 억양은 부가 기능이므로 발음 결과를 막지 않는다
+    except Exception:
         logger.exception("억양 계산 실패")
     return None
 
@@ -175,7 +176,7 @@ def _save(db: Session, text: str, resp: EvaluateResponse, user_id: int | None) -
             model_backend=resp.meta.model_backend,
         ))
         db.commit()
-    except Exception:  # noqa: BLE001 — 저장 실패가 사용자 응답을 막지 않게
+    except Exception:
         db.rollback()
         logger.exception("평가 기록 저장 실패")
 

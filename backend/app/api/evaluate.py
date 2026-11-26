@@ -25,7 +25,8 @@ _ERROR_RESPONSES = {
     400: {"model": ErrorResponse, "description": "audio 누락/빈 파일, text 누락/빈 문자열"},
     413: {"model": ErrorResponse, "description": "업로드 크기 초과"},
     500: {"model": ErrorResponse, "description": "서버 내부 오류"},
-    401: {"model": ErrorResponse, "description": "Authorization 헤더가 있는데 토큰이 잘못됨/만료 (헤더 없이는 로그인 없이 사용 가능)"},
+    401: {"model": ErrorResponse,
+          "description": "Authorization 헤더가 있는데 토큰이 잘못됨/만료 (헤더 없이는 로그인 없이 사용 가능)"},
     503: {"model": ErrorResponse, "description": "서버 의존성 문제 (ffmpeg·발음 사전·모델 미준비)"},
 }
 

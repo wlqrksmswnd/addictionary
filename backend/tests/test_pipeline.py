@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import itertools
 import logging
 
 import numpy as np
@@ -75,7 +76,7 @@ def test_full_response_from_real_pipeline(client, recording):
     assert all(p.error_type is None and p.gop is not None for p in phonemes)
     # 음소 시각은 무음 제거 전 원본 녹음 기준 (앞쪽 0.5초 무음 - 패딩 0.1초 이후)
     assert phonemes[0].start_sec == pytest.approx(0.4, abs=0.1)
-    assert all(a.end_sec <= b.start_sec for a, b in zip(phonemes, phonemes[1:]))
+    assert all(a.end_sec <= b.start_sec for a, b in itertools.pairwise(phonemes))
     assert body.intonation is None  # 테스트에는 TTS 키가 없어 억양 생략 (발음 결과는 정상)
 
 
@@ -363,4 +364,5 @@ def test_insertion_in_every_word_keeps_sentence_below_100(client, recording):
     assert all(any(p.error_type == "insertion" for p in w.phonemes) for w in body.words)  # 모든 단어에 삽입
     assert all(p.score == 100 for w in body.words for p in w.phonemes if p.error_type != "insertion")
     assert body.sentence.score < 100
-    assert body.sentence.score == pytest.approx(sum(w.score for w in body.words) / len(body.words))  # 단어 점수 평균과 같음
+    # 단어 점수 평균과 같음
+    assert body.sentence.score == pytest.approx(sum(w.score for w in body.words) / len(body.words))

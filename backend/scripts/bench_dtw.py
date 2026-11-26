@@ -60,10 +60,10 @@ def main() -> None:
 
     for n in args.lengths:
         x, y = make_pair(n)
-        t_fast, r_fast = timed(lambda: dtw_fast(x, y, s.INTONATION_FASTDTW_RADIUS), args.repeat)
-        t_band, r_band = timed(lambda: dtw_band(x, y, s.INTONATION_DTW_BAND), args.repeat)
+        t_fast, r_fast = timed(lambda x=x, y=y: dtw_fast(x, y, s.INTONATION_FASTDTW_RADIUS), args.repeat)
+        t_band, r_band = timed(lambda x=x, y=y: dtw_band(x, y, s.INTONATION_DTW_BAND), args.repeat)
         if n <= EXACT_MAX_LEN:
-            t_exact, r_exact = timed(lambda: dtw_band(x, y, None), 1)
+            t_exact, r_exact = timed(lambda x=x, y=y: dtw_band(x, y, None), 1)
             err_fast = f"{(r_fast.distance - r_exact.distance) / r_exact.distance:+.2%}"
             err_band = f"{(r_band.distance - r_exact.distance) / r_exact.distance:+.2%}"
             exact = f"{t_exact * 1000:.0f}ms"

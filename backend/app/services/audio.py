@@ -161,9 +161,9 @@ def make_vad(settings: Settings | None = None) -> Vad:
     if s.VAD_BACKEND in ("auto", "webrtc"):
         try:
             return WebRtcVad(s.VAD_AGGRESSIVENESS)
-        except ImportError:
+        except ImportError as e:
             if s.VAD_BACKEND == "webrtc":
-                raise AudioProcessingError("VAD_BACKEND=webrtc 이지만 webrtcvad 를 import 할 수 없습니다.")
+                raise AudioProcessingError("VAD_BACKEND=webrtc 이지만 webrtcvad 를 import 할 수 없습니다.") from e
             logger.warning("webrtcvad unavailable, falling back to energy VAD")
     return EnergyVad(s.ENERGY_VAD_THRESHOLD_DBFS)
 

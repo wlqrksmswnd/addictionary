@@ -1,5 +1,7 @@
 """MockPhonemeModel 로 정렬 → GOP → 재녹음 판정 → words[] 조립까지 확인."""
 
+import itertools
+
 import pytest
 import torch
 
@@ -26,7 +28,7 @@ def flat(words):
 def assert_ordered(phonemes):
     for p in phonemes:
         assert p.start_sec < p.end_sec
-    for a, b in zip(phonemes, phonemes[1:]):
+    for a, b in itertools.pairwise(phonemes):
         assert a.end_sec <= b.start_sec
 
 

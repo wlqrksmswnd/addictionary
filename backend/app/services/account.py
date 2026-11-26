@@ -61,7 +61,8 @@ def history(user: User, limit: int, db: Session) -> list[Evaluation]:
                            .order_by(Evaluation.created_at.desc(), Evaluation.id.desc()).limit(limit)))
 
 
-def weak_phonemes(user: User, limit: int, db: Session, settings: Settings | None = None) -> tuple[list[WeakPhoneme], int]:
+def weak_phonemes(user: User, limit: int, db: Session,
+                  settings: Settings | None = None) -> tuple[list[WeakPhoneme], int]:
     """최근 WEAK_PHONEME_WINDOW 개 평가(ok)에서 음소별로 집계해 자주 틀리는 순으로 돌려준다.
 
     순위: 오류 횟수(치환·탈락) 많은 순 → 평균 GOP 낮은 순. WEAK_PHONEME_MIN_COUNT 번 미만 나온 음소는 뺀다.

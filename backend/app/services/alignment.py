@@ -22,6 +22,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from itertools import pairwise
 from typing import Literal
 
 import numpy as np
@@ -94,7 +95,7 @@ def frames_to_sec(frame: int | float) -> float:
 
 def min_frames_required(targets: Sequence[int]) -> int:
     """CTC 로 targets 를 정렬하는 데 필요한 최소 프레임 수 = 음소 수 + 연속 중복 수."""
-    repeats = sum(1 for a, b in zip(targets, targets[1:]) if a == b)
+    repeats = sum(1 for a, b in pairwise(targets) if a == b)
     return len(targets) + repeats
 
 
@@ -123,7 +124,7 @@ def _build(lp: np.ndarray, targets: Sequence[int], token_of_frame: np.ndarray,
     # 표시용 경계: 이웃 음소 사이 blank 구간의 가운데
     cuts = [(bounds[k - 1][1] + bounds[k][0]) // 2 for k in range(1, len(bounds))]
     segments = []
-    for k, (target, (start, end)) in enumerate(zip(targets, bounds)):
+    for k, (target, (start, end)) in enumerate(zip(targets, bounds, strict=True)):
         segments.append(PhonemeSegment(
             index=k, phoneme_id=int(target), start_frame=start, end_frame=end,
             mean_log_prob=float(lp[start:end, target].mean()),

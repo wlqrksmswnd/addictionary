@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Mapping, Sequence
+from itertools import pairwise
 
 import torch
 from torch import Tensor
@@ -83,7 +84,7 @@ class MockPhonemeModel(PhonemeModel):
         """음소별 [start, end) 출력 프레임 구간."""
         n = len(self.phonemes)
         edges = [round(i * num_output_frames / n) for i in range(n + 1)]
-        return list(zip(edges[:-1], edges[1:]))
+        return list(pairwise(edges))
 
     def predict(self, mel: Tensor) -> Tensor:
         if mel.dim() != 2 or mel.shape[1] != N_MELS:
@@ -98,7 +99,7 @@ class MockPhonemeModel(PhonemeModel):
             log_probs[:, BLANK_INDEX] = high
             return log_probs
 
-        for (start, end), heard in zip(self.segment_bounds(t_out), self.heard_phonemes):
+        for (start, end), heard in zip(self.segment_bounds(t_out), self.heard_phonemes, strict=True):
             log_probs[start:end, PHONEME_TO_INDEX[heard]] = high
         return log_probs
 

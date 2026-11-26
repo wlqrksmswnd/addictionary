@@ -4,7 +4,8 @@
      → 사용자 생성/조회 → 자체 JWT 발급 → 앱은 이후 Authorization: Bearer <JWT> 로 호출
 
 구글 토큰 검증 (GoogleVerifier)
-- id_token: 구글 공개키(JWKS)로 서명을 서버에서 직접 검증하고 iss(발급자), aud(우리 클라이언트 ID), exp(만료)를 확인한다.
+- id_token: 구글 공개키(JWKS)로 서명을 서버에서 직접 검증하고
+  iss(발급자), aud(우리 클라이언트 ID), exp(만료)를 확인한다.
 - access_token: 구글 tokeninfo 로 조회하고 aud/azp 가 우리 클라이언트 ID 인지 확인한다. 다른 앱용으로 발급된 토큰을
   들고 와서 로그인하는 것(confused deputy)을 막기 위해서다.
 - 제공자 검증기는 ProviderVerifier 인터페이스로 감싸 테스트에서 가짜로 바꿔 끼운다 (get_verifier 의존성).

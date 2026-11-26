@@ -13,7 +13,14 @@ from app.core.config import get_settings
 from app.core.errors import ApiError
 from app.db.session import get_db
 from app.schemas.account import (
-    HistoryItem, HistoryOut, LoginRequest, LoginResponse, SentenceIn, SentenceList, SentenceOut, UserOut,
+    HistoryItem,
+    HistoryOut,
+    LoginRequest,
+    LoginResponse,
+    SentenceIn,
+    SentenceList,
+    SentenceOut,
+    UserOut,
     WeakPhonemesOut,
 )
 from app.schemas.error import ErrorResponse
@@ -71,7 +78,8 @@ def delete_my_sentence(sentence_id: int, user: CurrentUser, db: DB) -> Response:
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-@router.get("/me/history", response_model=HistoryOut, responses=_err(401), tags=["me"], summary="내 평가 기록 (최근 N개)")
+@router.get("/me/history", response_model=HistoryOut, responses=_err(401), tags=["me"],
+            summary="내 평가 기록 (최근 N개)")
 def my_history(user: CurrentUser, db: DB, limit: Annotated[int | None, Query(ge=1)] = None) -> HistoryOut:
     s = get_settings()
     n = min(limit or s.HISTORY_DEFAULT_LIMIT, s.HISTORY_MAX_LIMIT)
