@@ -9,7 +9,8 @@ wav2vec2-base 미세 조정, CTC, 40 클래스 (0 = blank + ARPAbet 39). 출력�
 training/
 ├─ configs/
 │  ├─ stage1_librispeech.yaml   1단계: LibriSpeech train-clean-100
-│  └─ stage2_aihub.yaml         2단계: 1단계 가중치 + LibriSpeech/AI Hub(Training) 섞어서
+│  ├─ stage2_aihub.yaml         2단계: 1단계 가중치 + LibriSpeech/AI Hub(train 화자) 섞어서
+│  └─ ipa_to_arpabet.json       AI Hub IPA → ARPAbet 39 변환표
 ├─ phoneme_training/
 │  ├─ vocab.py         규약 문서 표 파싱 → Vocab (40개, 0=blank 검증)
 │  ├─ g2p.py           문장 → 음소열 (CMUdict 우선, OOV 는 g2p_en 예측, 강세 숫자 제거)
@@ -17,7 +18,8 @@ training/
 │  ├─ data/
 │  │  ├─ base.py       어댑터 인터페이스 (Sample, 매니페스트 캐시, 부분 사용 옵션, 레지스트리)
 │  │  ├─ librispeech.py
-│  │  ├─ aihub.py      자리만 (라벨 파서 = NotImplementedError, TODO(USER))
+│  │  ├─ aihub.py      AI Hub 라벨 파싱, 제외 규칙, 화자 단위 분할, 변환 리포트
+│  │  ├─ ipa.py        IPA 토큰열 → ARPAbet (이중모음 합치기, ə r→ER 옵션, 단독 a/e/o)
 │  │  ├─ mixing.py     비율 섞기, 길이 기준 배치, 학습/검증 분리 검사, collate
 │  │  └─ audio.py      soundfile 로 읽기, 16kHz 리샘플, 발화 정규화
 │  ├─ model.py         wav2vec2-base + CTC 출력층, CNN 동결, SpecAugment, 내보내기용 래퍼
@@ -69,7 +71,7 @@ drive.mount('/content/drive')
 #                            (그래도 안 되면 --set model.gradient_checkpointing=true)
 ```
 ```python
-# 7. 전체 평가 (dev-clean, test-clean, aihub Validation[파서 구현 후]) → .../best/reports/eval_*.json
+# 7. 전체 평가 (dev-clean, test-clean, aihub valid) → .../best/reports/eval_*.json
 !python -m phoneme_training.evaluate --config configs/stage1_librispeech.yaml \
    --checkpoint /content/drive/MyDrive/pronunciation_model/stage1_librispeech/best/model.pt
 ```
@@ -79,7 +81,11 @@ drive.mount('/content/drive')
    --checkpoint /content/drive/MyDrive/pronunciation_model/stage1_librispeech/best/model.pt
 ```
 ```python
-# 9. 2단계 (AI Hub 파서 구현 후). init_from = 1단계 final/model.pt (best 를 쓰려면 --set init_from=...)
+# 8-1. AI Hub 변환 통계만 먼저 보기 (제외 건수, 매핑 안 된 기호, ER 합침 건수, 화자 분할)
+!python -m phoneme_training.data.aihub --label-root /content/data/aihub/VL    --audio-root /content/data/aihub/VS --out /content/aihub_report.json
+```
+```python
+# 9. 2단계. init_from = 1단계 final/model.pt (best 를 쓰려면 --set init_from=...)
 !python -m phoneme_training.train --config configs/stage2_aihub.yaml
 ```
 
@@ -94,7 +100,7 @@ drive.mount('/content/drive')
   추정치이므로 첫 실행에서 `nvidia-smi` 로 확인하고 조정.
 - **CTC 손실**: 패딩을 뺀 실제 출력 길이로 직접 계산. wav2vec2-base 는 attention_mask 없이 0 패딩으로 넣는 것이
   권장 방식이라 HF 내장 손실 대신 사용.
-- **분리 보장**: `is_eval_split` 인 분할(dev/test, AI Hub Validation)은 학습 소스로 넣으면 실행 시 거부되고,
+- **분리 보장**: `is_eval_split` 인 분할(dev/test, AI Hub valid/test)은 학습 소스로 넣으면 실행 시 거부되고,
   학습·검증에 같은 오디오 파일이 있으면 시작 전에 실패한다.
 - **resume**: 에폭별 배치 순서가 (seed, epoch) 로 결정되고 RNG 상태도 저장하므로, 끊겼다 이어 학습해도 끊김 없이
   돌린 것과 같은 가중치가 나온다 (스모크 테스트에서 확인).
@@ -113,3 +119,14 @@ drive.mount('/content/drive')
 `CUSTOM_MODEL_INPUT=waveform` 을 두고 `requires_waveform = True` 로 `predict_waveform(waveform, num_frames)` 에서
 `model(waveform[None])` 을 호출 (public 어댑터와 같은 방식). 이 저장소 작업에서는 backend/ 를 고치지 않았다.
 백엔드 `MEL_CENTER=false` 로 바꾸면 내보낼 때 `--mel-center false` 로 맞춘다.
+
+## AI Hub 데이터 (교육용 한국인의 영어 음성)
+
+- **정답**: `phonemeText`(실제 발음)에서 `***` 를 뺀 열 → `configs/ipa_to_arpabet.json` 으로 ARPAbet 39 변환.
+  `transAnsw`(표준 발음)·`tagging`·점수·화자는 `Sample.meta` 에 보관 (오류 검출 평가용, 정답에는 안 씀).
+- **변환 순서**: 강세·장음 표시 제거 → 이중모음 합치기(a ɪ→AY, a ʊ→AW, e ɪ→EY, o ʊ→OW, ɔ ɪ→OY) →
+  `merge_er`(기본 true): ə/ɜ + r 이 음절 끝(다음이 모음이 아님)이면 ER → 홀로 남은 a→AA, e→EH, o→OW → 단일 기호표.
+- **제외**: 필드 null, 태그 O, 표준 쪽 쓰레기 기호(`junk_symbols`), 시퀀스 길이 불일치, 매핑 안 되는 기호,
+  변환 후 빈 열, 음성 없음. 이유별 건수·매핑 안 된 기호는 `<cache_dir>/aihub_conversion_report.json`.
+- **분할**: 음성이 VS 뿐이라 VS 를 화자(recorderId) 단위로 train/valid/test ≈ 80/10/10 (`split_seed`).
+  배정은 `<cache_dir>/aihub_speaker_split.json` 에 저장되고 이후 재사용 (설정이 다르면 실행 거부).

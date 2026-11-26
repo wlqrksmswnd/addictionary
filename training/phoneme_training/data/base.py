@@ -29,6 +29,8 @@ class Sample:
     duration: float  # 초
     utt_id: str = ""
     source: str = field(default="", compare=False)
+    # 정답에 쓰지 않는 부가 정보 (AI Hub: 표준 발음·tagging·점수·화자 → 오류 검출 평가용)
+    meta: dict | None = field(default=None, compare=False)
 
 
 @dataclass

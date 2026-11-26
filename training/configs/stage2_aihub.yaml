@@ -1,6 +1,8 @@
-# 2단계: 1단계 가중치에서 이어서, LibriSpeech + AI Hub(Training 분할) 를 섞어 학습.
-# 전제: aihub 라벨 파서 구현 (phoneme_training/data/aihub.py, TODO(USER)).
-# AI Hub Validation 분할은 eval 에만 둔다 (train.sources 에 넣으면 실행 시 거부된다).
+# 2단계: 1단계 가중치에서 이어서, LibriSpeech + AI Hub 를 섞어 학습.
+# AI Hub 는 음성이 VS 뿐이라 VS 를 화자(recorderId) 단위로 train/valid/test(약 80/10/10)로 나눈다.
+# 화자 배정은 <cache_dir>/aihub_speaker_split.json 에 저장되고 이후 그대로 쓴다.
+# valid/test 는 eval 에만 둔다 (train.sources 에 넣으면 실행 시 거부된다).
+# 아래 aihub args 의 split_seed / valid_fraction / test_fraction / merge_er 는 모든 aihub 항목에서 같아야 한다.
 run_name: stage2_aihub
 
 paths:
@@ -50,17 +52,27 @@ data:
       - adapter: aihub
         ratio: 0.5
         args:
-          split: Training
-          root: ${paths.data_root}/aihub
-          label_parser: default     # TODO(USER): 구현한 파서 이름
-          label_glob: "**/*.json"   # TODO(USER): 라벨 파일 위치
+          split: train
+          label_root: ${paths.data_root}/aihub/VL   # TODO(USER): 라벨(JSON) 압축을 푼 위치
+          audio_root: ${paths.data_root}/aihub/VS   # TODO(USER): 음성(wav) 압축을 푼 위치
+          label_glob: "**/*.json"
+          split_seed: 0
+          valid_fraction: 0.1
+          test_fraction: 0.1
+          merge_er: true
           max_hours: null
   eval:
-    - name: aihub_validation
+    - name: aihub_valid
       adapter: aihub
-      args: {split: Validation, root: "${paths.data_root}/aihub", label_parser: default}
+      args: {split: valid, label_root: "${paths.data_root}/aihub/VL", audio_root: "${paths.data_root}/aihub/VS",
+             split_seed: 0, valid_fraction: 0.1, test_fraction: 0.1, merge_er: true}
       periodic: true
       periodic_max_samples: 600
+    - name: aihub_test             # 최종 보고용. 마지막에만
+      adapter: aihub
+      args: {split: test, label_root: "${paths.data_root}/aihub/VL", audio_root: "${paths.data_root}/aihub/VS",
+             split_seed: 0, valid_fraction: 0.1, test_fraction: 0.1, merge_er: true}
+      periodic: false
     - name: librispeech_dev_clean
       adapter: librispeech
       args: {split: dev-clean, root: "${paths.data_root}/LibriSpeech"}
@@ -92,4 +104,4 @@ train:
   keep_last: 3
   eval_batch_size: 16
   eval_max_batch_seconds: 200
-  best_metric_set: aihub_validation   # 한국인 학습자 발화 기준으로 best 선택
+  best_metric_set: aihub_valid   # 한국인 학습자 발화 기준으로 best 선택

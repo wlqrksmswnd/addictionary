@@ -58,10 +58,11 @@ data:
       adapter: librispeech
       args: {split: test-clean, root: "${paths.data_root}/LibriSpeech"}
       periodic: false              # 마지막에만
-    - name: aihub_validation       # 한국인 학습자 발화. 파서 구현 전에는 건너뜀
+    - name: aihub_valid            # 한국인 학습자 발화 (VS 를 화자 단위로 나눈 검증 몫). 폴더가 없으면 건너뜀
       adapter: aihub
       optional: true
-      args: {split: Validation, root: "${paths.data_root}/aihub"}
+      args: {split: valid, label_root: "${paths.data_root}/aihub/VL", audio_root: "${paths.data_root}/aihub/VS",
+             split_seed: 0, valid_fraction: 0.1, test_fraction: 0.1, merge_er: true}
       periodic: true
       periodic_max_samples: 600
 
