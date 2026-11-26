@@ -30,13 +30,13 @@ _FIELD_ERRORS: dict[str, tuple[ErrorCode, str]] = {
 _HTTP_CODES: dict[int, ErrorCode] = {404: "not_found", 405: "method_not_allowed"}
 
 
-def _json(status_code: int, code: ErrorCode, message: str) -> JSONResponse:
+def _json(status_code: int, code: ErrorCode, message: str, headers: dict[str, str] | None = None) -> JSONResponse:
     body = ErrorResponse(code=code, message=message).model_dump()
-    return UTF8JSONResponse(status_code=status_code, content=body)
+    return UTF8JSONResponse(status_code=status_code, content=body, headers=headers)
 
 
 async def _api_error(_: Request, exc: ApiError) -> JSONResponse:
-    return _json(exc.status_code, exc.code, exc.message)
+    return _json(exc.status_code, exc.code, exc.message, exc.headers)
 
 
 async def _validation_error(_: Request, exc: RequestValidationError) -> JSONResponse:

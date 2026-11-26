@@ -214,6 +214,30 @@ class Settings(BaseSettings):
     MAX_SENTENCE_WORDS: int = Field(20, ge=1)
 
     # ------------------------------------------------------------------
+    # 로그인 / 인증 (app/services/auth.py). 비밀값은 .env 로만 받는다
+    # ------------------------------------------------------------------
+    # 구글 OAuth 클라이언트 ID 목록 (env 에서는 JSON 배열). 앱 플랫폼마다(Android/iOS/Web) 다르다.
+    # 토큰의 aud(대상 앱)가 이 중 하나여야 로그인된다. 비어 있으면 구글 로그인은 503 auth_not_configured
+    GOOGLE_CLIENT_IDS: list[str] = []
+    # 자체 JWT 서명 키 (HS256). 32자 이상 무작위 문자열. 비어 있으면 로그인·인증 API 는 503 auth_not_configured
+    JWT_SECRET: SecretStr | None = None
+    # 자체 JWT 유효 시간(분)
+    JWT_EXPIRE_MINUTES: int = Field(60 * 24 * 7, ge=1)  # TODO(USER) 임시값 (7일, 갱신 토큰 없음)
+    GOOGLE_JWKS_URL: str = "https://www.googleapis.com/oauth2/v3/certs"
+    GOOGLE_TOKENINFO_URL: str = "https://oauth2.googleapis.com/tokeninfo"
+    GOOGLE_TIMEOUT_SEC: float = 5.0
+    # 구글 공개키(JWKS) 캐시 시간(초). 키가 바뀌면(모르는 kid) 캐시와 상관없이 다시 받는다
+    GOOGLE_JWKS_CACHE_SEC: int = 3600
+
+    # 사용자별 API 기본값
+    HISTORY_DEFAULT_LIMIT: int = Field(20, ge=1)
+    HISTORY_MAX_LIMIT: int = Field(100, ge=1)
+    # 자주 틀리는 소리: 최근 이 개수의 평가 기록에서 집계
+    WEAK_PHONEME_WINDOW: int = Field(100, ge=1)  # TODO(USER) 임시값
+    # 이 횟수 미만으로 나온 음소는 순위에서 뺀다 (한두 번 틀린 것으로 '약점'이 되지 않게)
+    WEAK_PHONEME_MIN_COUNT: int = Field(3, ge=1)  # TODO(USER) 임시값
+
+    # ------------------------------------------------------------------
     # 점수 보정 (app/models/calibrator_formula.py) / 평가 파이프라인 (app/services/pipeline.py)
     # ------------------------------------------------------------------
     # formula = 수식 보정기 (score_source='formula'), model = 학습된 보정 모델 (아직 없음 → 503)

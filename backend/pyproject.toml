@@ -26,6 +26,7 @@ dependencies = [
     "librosa>=0.10",  # pyin F0 추출
     "fastdtw>=0.3.4",  # 억양 곡선 비교 (C 확장 빌드 실패 시 순수 Python 으로 동작)
     "httpx>=0.27",  # 사전 API / Google TTS 호출
+    "PyJWT[crypto]>=2.8",  # 자체 JWT 발급, 구글 id_token 서명 검증
 ]
 
 [project.optional-dependencies]
