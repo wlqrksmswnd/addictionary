@@ -52,13 +52,18 @@ RootStack
 - 교정법 카드: 입모양/혀 위치 설명 텍스트(+이미지 선택), 예시 단어
 - 해당 구간만 내 녹음 / 예시 음성 재생 (강제 정렬 시간 구간 사용)
 
-### 2.5 내 문장 (MyList / AddItem)
-- 목록: 단어·문장 탭 구분, 최근 점수 배지, 스와이프 삭제
-- 추가 화면:
-  - 입력창 + 글자/단어 수 카운터 (20단어 초과 시 비활성)
-  - 단어 입력 시 Free Dictionary 조회 결과 미리보기 (뜻, 발음기호, 음성 재생)
-  - 음성 없으면 "TTS로 생성됨" 표시
-  - 저장 → 바로 연습 버튼
+### 2.5 학습 (카테고리 + 내 문장) — 2026-11-26 혼합안으로 변경
+- **학습 탭**: 미리 만든 카테고리를 기본 학습 경로로, 직접 추가(내 문장)는 그대로 유지
+  - 맨 위 "내 문장" 카드(개수) + 추가 버튼
+  - **소리별 6개**(TH, R/L, F/P, V/B, 장단모음, 끝 자음 — 단어 4 + 문장 6), 약한 소리 카테고리를 앞으로 + "약한 소리" 표시
+  - **상황별 5개**(자기소개, 카페·식당, 공항·여행, 면접·회사, 일상 대화 — 문장 8)
+  - 카드마다 진행률(연습한 항목 수 / 전체)
+- **카테고리 상세**: 진행률, "이어서 연습"(안 한 다음 항목), 소리별이면 "게임으로 연습" + 교정법 한 줄, 항목 목록(완료 체크, 듣기, 상황별 문장은 많이 나오는 소리 2개 태그)
+- 결과 화면: 카테고리에서 연습했으면 "다음 문장" 버튼
+- 카테고리 데이터는 지금 앱 안 임시 파일(`src/data/categories.ts`), **나중에 백엔드가 관리**(`GET /categories`) — 6-1 참고
+- **내 문장(MyList / AddItem)** — 학습 탭에서 들어가는 화면
+  - 목록: 단어·문장 탭 구분, 최근 점수 배지, 삭제
+  - 추가 화면: 입력창 + 글자/단어 수 카운터 (20단어 초과 시 비활성), 단어 입력 시 Free Dictionary 조회 결과 미리보기 (발음기호, 음성 재생), 저장 → 바로 연습 버튼
 
 ### 2.6 발음 맞추기 게임
 - GameHome: 모드 선택(듣기/말하기), 소리 쌍 선택(R/L, F/P, V/B, TH, 장단모음, 어말 자음) — 취약 소리 우선 정렬
@@ -143,6 +148,7 @@ type AssessResult = {
 | 음소·발음기호 | 앱에 넣은 CMU 사전 `src/data/cmudict.json`(3.8MB) | `src/api/pronunciation.ts` · `pronounce()` | `/dictionary` 응답의 `arpabet`(서버 `g2p_en`) | 사전에 없는 단어도 처리. **cmudict.json·`cmu-pronouncing-dictionary`·`build:cmudict` 삭제 → 앱 용량 감소.** 음소→발음기호 변환(`tokensFromArpabet`)은 프론트에 유지 |
 | TTS (문장·단어 읽기) | Google Cloud TTS를 **앱에 넣은 API 키**로 직접 호출, 실패 시 기기 TTS | `src/api/tts.ts` · `synthesizeGoogle()` | `POST /tts` → mp3 주소 | 키가 앱에서 빠짐(`EXPO_PUBLIC_GOOGLE_TTS_API_KEY` 삭제). 서버에서 음성 파일 캐시. 원래 기획대로 오픈소스 TTS(Piper/Kokoro)로 바꿔도 앱은 그대로. URL 재생이라 iOS도 동작 |
 | 내 단어·문장 | 기기 저장(AsyncStorage) | `src/api/items.ts` · `listItems/addItem/deleteItem` | `GET/POST/DELETE /items` | 사용자 구분은 기기 UUID. 예시 데이터(SEED)는 서버 쪽으로 |
+| 학습 카테고리 | 앱 안 임시 데이터 `src/data/categories.ts` (소리별 6 + 상황별 5, 100항목) | `src/api/categories.ts` · `listCategories()`, `getCategory()` | `GET /categories`, `GET /categories/{id}` | **카테고리·문장 추가/수정을 백엔드(DB)에서 관리**, 앱 업데이트 없이 반영. 항목 id는 임시 데이터 id를 서버 시드에 그대로 사용(기기 기록과 연결). 오프라인 대비 마지막 목록 캐시 추가 |
 | 홈 요약·학습 기록 | 기기 저장 기록으로 계산 (`src/api/history.ts`), 추천 문장은 앱 데이터 | `src/api/home.ts` · `getHomeSummary()`, `history.ts` | `GET /recommend` + `POST/GET /history` | 기기 기록을 서버로 옮길지 결정 필요 |
 | 발음 검사 채점 | **예시 결과(mock)** — 녹음은 실제, 점수는 가짜 | `src/api/assess.ts` · `assessPronunciation()` | `POST /assess` (audio + text) | 결과·시트의 "예시 결과" 표시 제거, 점수를 기록에 반영 |
 
@@ -158,6 +164,17 @@ type DictionaryResponse = {
 
 // POST /tts  { text: string; rate: number }
 type TtsResponse = { audioUrl: string };  // 같은 text+rate는 서버 캐시 재사용
+
+// GET /categories  → Category[]   (GET /categories/{id} → Category)
+type Category = {
+  id: string;                         // 'th', 'cafe' …
+  kind: 'sound' | 'situation';
+  title: string;
+  description: string;
+  sound?: 'R_L' | 'F_P' | 'V_B' | 'TH' | 'LONG_SHORT' | 'FINAL_CONSONANT'; // 소리별만
+  icon?: 'user' | 'cup' | 'plane' | 'briefcase' | 'chat';                // 상황별만
+  items: { id: string; type: 'word' | 'sentence'; text: string }[];      // id 고정 (기록과 연결)
+};
 ```
 
 ## 6-2. 로그인/회원가입 — Google OAuth (백엔드가 처리, 2026-11-25)

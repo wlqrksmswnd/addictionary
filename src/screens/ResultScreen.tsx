@@ -1,10 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { getCategory, nextItem } from '../api/categories';
+import { listHistory, practicedItemIds } from '../api/history';
 import { Button3D } from '../components/ui/Button3D';
 import { Card } from '../components/ui/Card';
 import { EmptyState } from '../components/ui/EmptyState';
+import { GradientSurface } from '../components/ui/GradientSurface';
 import { Icon } from '../components/ui/Icon';
 import { ListenControls } from '../components/ui/ListenControls';
 import { MyVoiceButton } from '../components/ui/MyVoiceButton';
@@ -13,7 +16,7 @@ import { TipCard } from '../components/ui/TipCard';
 import { SOUND_LABELS } from '../constants/sounds';
 import { colors, enFont, font, radius, scoreColors, spacing, weight } from '../constants/theme';
 import type { RootStackParamList } from '../navigation/types';
-import type { PhonemeScore, SoundPairId, WordScore } from '../types/api';
+import type { CategoryItem, PhonemeScore, SoundPairId, WordScore } from '../types/api';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Result'>;
 
@@ -21,9 +24,25 @@ const caption = (score: number) => (score >= 80 ? '훌륭해요' : score >= 50 ?
 
 /** 2.3 발음 검사 결과 (+ 2.4 음소 상세 시트). 지금은 예시 결과 */
 export function ResultScreen({ navigation, route }: Props) {
-  const { text, audioUri, result } = route.params;
+  const { text, audioUri, result, categoryId, sentenceId } = route.params;
   const insets = useSafeAreaInsets();
   const [openWord, setOpenWord] = useState<WordScore | null>(null);
+  const [next, setNext] = useState<CategoryItem | null>(null);
+
+  // 카테고리에서 연습했으면 다음에 연습할 항목 (방금 연습한 것은 기록에 이미 저장됨)
+  useEffect(() => {
+    if (!categoryId) return;
+    let alive = true;
+    Promise.all([getCategory(categoryId), listHistory()]).then(([category, entries]) => {
+      if (alive && category) setNext(nextItem(category, practicedItemIds(entries), sentenceId));
+    });
+    return () => {
+      alive = false;
+    };
+  }, [categoryId, sentenceId]);
+
+  // 같은 발음 검사 화면을 다음 문장으로 바꿔서 돌아감 (화면이 쌓이지 않게)
+  const goNext = (item: CategoryItem) => navigation.popTo('Practice', { text: item.text, sentenceId: item.id, categoryId });
 
   if (result.status === 'retry') {
     return (
@@ -60,13 +79,13 @@ export function ResultScreen({ navigation, route }: Props) {
           </View>
         ) : null}
 
-        <View style={styles.gauge}>
+        <GradientSurface variant="soft" raised={false} style={styles.gauge}>
           <ScoreGauge
             score={result.score}
             isReference={result.isReference}
             caption={result.score !== null ? caption(result.score) : undefined}
           />
-        </View>
+        </GradientSurface>
 
         <Text style={styles.section}>단어별 결과</Text>
         <Card style={styles.words}>
@@ -110,6 +129,16 @@ export function ResultScreen({ navigation, route }: Props) {
                 </Card>
               ))}
             </View>
+            {focus ? (
+              <Button3D
+                style={styles.gameButton}
+                variant="accent"
+                title="게임으로 연습"
+                subtitle={`${SOUND_LABELS[focus]} 듣고 고르기`}
+                icon={<Icon name="headphones" size={20} color={colors.textOnColor} />}
+                onPress={() => navigation.navigate('GameListen', { sound: focus })}
+              />
+            ) : null}
           </>
         ) : null}
 
@@ -121,16 +150,8 @@ export function ResultScreen({ navigation, route }: Props) {
       </ScrollView>
 
       <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.lg }]}>
-        {focus ? (
-          <Button3D
-            style={styles.flex1}
-            variant="sky"
-            title="게임으로 연습"
-            subtitle={SOUND_LABELS[focus]}
-            onPress={() => navigation.navigate('GameListen', { sound: focus })}
-          />
-        ) : null}
-        <Button3D style={styles.flex1} title="다시 녹음" onPress={() => navigation.goBack()} />
+        <Button3D style={styles.flex1} variant={next ? 'secondary' : 'primary'} title="다시 녹음" onPress={() => navigation.goBack()} />
+        {next ? <Button3D style={styles.flex1} title="다음 문장" onPress={() => goNext(next)} /> : null}
       </View>
 
       <PhonemeSheet word={openWord} isMock={result.isMock} onClose={() => setOpenWord(null)} />
@@ -221,6 +242,7 @@ const styles = StyleSheet.create({
   wordText: { fontSize: font.title, fontFamily: enFont.heavy, color: colors.textSub },
   wordHint: { fontSize: font.caption, color: colors.textSub },
   mistakes: { gap: spacing.sm },
+  gameButton: { marginTop: spacing.md },
   mistake: { gap: spacing.xs, paddingVertical: spacing.md },
   mistakeHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   mistakeWord: { fontSize: font.title, fontFamily: enFont.black, color: colors.text },

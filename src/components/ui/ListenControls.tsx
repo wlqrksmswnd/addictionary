@@ -73,7 +73,7 @@ export function ListenControls({ text, audioUrl, showSlow = true, showSource = f
     <View style={styles.row}>
       <View style={styles.item}>
         <RoundButton size={size} active={normalActive} onColor={onColor} onPress={playNormal} label={`${text} 듣기, ${source}`}>
-          <Icon name="speaker" size={size * 0.5} color={normalActive ? colors.textOnColor : colors.skyDark} />
+          <Icon name="speaker" size={size * 0.5} color={normalActive ? colors.textOnColor : colors.accentDark} />
         </RoundButton>
         {showSource ? <Text style={[styles.caption, onColor && styles.captionOnColor]}>{source}</Text> : null}
       </View>
@@ -112,8 +112,8 @@ function RoundButton({
   label: string;
   children: ReactNode;
 }) {
-  const face = active ? colors.sky : onColor ? colors.surface : colors.skySoft;
-  const edge = active ? colors.skyDark : onColor ? colors.primaryEdgeOnWhite : colors.skyEdgeSoft;
+  const face = active ? colors.accentDark : onColor ? colors.surface : colors.accentSoft;
+  const edge = active ? colors.accentDeep : onColor ? colors.primaryEdgeOnWhite : colors.accentEdgeSoft;
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={6}>
       {({ pressed }) => (
@@ -142,7 +142,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
   item: { alignItems: 'center', gap: spacing.xs },
   btn: { alignItems: 'center', justifyContent: 'center' },
-  slowText: { fontWeight: weight.heavy, color: colors.skyDark },
+  slowText: { fontWeight: weight.heavy, color: colors.accentDark },
   caption: { fontSize: font.caption - 1, fontWeight: weight.bold, color: colors.textSub },
   captionOnColor: { color: colors.textOnColor, opacity: 0.85 },
 });

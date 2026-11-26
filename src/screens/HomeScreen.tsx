@@ -11,6 +11,7 @@ import { Button3D } from '../components/ui/Button3D';
 import { Card } from '../components/ui/Card';
 import { EmptyState } from '../components/ui/EmptyState';
 import { FadeIn } from '../components/ui/FadeIn';
+import { GradientSurface } from '../components/ui/GradientSurface';
 import { Icon } from '../components/ui/Icon';
 import { ListenControls } from '../components/ui/ListenControls';
 import { ProgressBar } from '../components/ui/ProgressBar';
@@ -55,7 +56,8 @@ export function HomeScreen() {
     load();
   };
 
-  const goPractice = (text: string, sentenceId: string) => navigation.navigate('Practice', { text, sentenceId });
+  const goPractice = (text: string, sentenceId: string, categoryId?: string) =>
+    navigation.navigate('Practice', { text, sentenceId, categoryId });
   // popTo: 이미 있는 탭 화면에서 탭만 바꿈 (React Navigation 7의 navigate는 같은 화면을 새로 쌓을 수 있음)
   const goGame = (pair?: SoundPairId) => navigation.popTo('MainTabs', { screen: 'Game', params: { pair } });
   const goLibrary = () => navigation.popTo('MainTabs', { screen: 'Library' });
@@ -78,9 +80,9 @@ export function HomeScreen() {
               accessibilityLabel={`${data.streakDays}일 연속 연습`}
             />
             <StatPill
-              icon={<Icon name="target" size={22} color={colors.sky} />}
+              icon={<Icon name="target" size={22} color={colors.accent} />}
               value={`${data.dailyGoal.done}/${data.dailyGoal.target}`}
-              color={colors.skyDark}
+              color={colors.accentDark}
               accessibilityLabel={`오늘 목표 ${data.dailyGoal.target}회 중 ${data.dailyGoal.done}회 완료`}
             />
             <Pressable
@@ -125,7 +127,7 @@ export function HomeScreen() {
 
 type ContentProps = {
   data: HomeSummary;
-  onPractice: (text: string, sentenceId: string) => void;
+  onPractice: (text: string, sentenceId: string, categoryId?: string) => void;
   onGame: (pair?: SoundPairId) => void;
   onLibrary: () => void;
 };
@@ -139,11 +141,17 @@ function HomeContent({ data, onPractice, onGame, onLibrary }: ContentProps) {
       <Text style={styles.greeting}>
         {goalLeft > 0 ? `오늘 목표까지 연습 ${goalLeft}번 남았어요!` : '오늘 목표 달성! 한 번 더 해볼까요?'}
       </Text>
+      <View style={styles.goalRow}>
+        <ProgressBar style={styles.flex1} value={dailyGoal.target ? dailyGoal.done / dailyGoal.target : 0} color={colors.yellow} height={10} />
+        <Text style={styles.goalText}>
+          {Math.min(dailyGoal.done, dailyGoal.target)}/{dailyGoal.target}
+        </Text>
+      </View>
 
       {/* 오늘의 추천 문장 — 히어로 카드 */}
       {recommended && (
         <FadeIn index={0}>
-        <View style={styles.hero}>
+        <GradientSurface>
           <View style={styles.heroTag}>
             <Icon name="sparkle" size={14} color={colors.yellow} />
             <Text style={styles.heroTagText}>오늘의 추천 · {recommended.reason}</Text>
@@ -157,10 +165,10 @@ function HomeContent({ data, onPractice, onGame, onLibrary }: ContentProps) {
             variant="white"
             size="lg"
             icon={<Icon name="mic" size={20} color={colors.primaryText} />}
-            onPress={() => onPractice(recommended.text, recommended.id)}
+            onPress={() => onPractice(recommended.text, recommended.id, recommended.categoryId)}
             accessibilityLabel={`추천 문장 연습 시작: ${recommended.text}`}
           />
-        </View>
+        </GradientSurface>
         </FadeIn>
       )}
 
@@ -205,14 +213,14 @@ function HomeContent({ data, onPractice, onGame, onLibrary }: ContentProps) {
           style={styles.flex1}
           size="lg"
           title="문장 연습"
-          subtitle="내 문장으로"
+          subtitle="카테고리·내 문장"
           icon={<Icon name="mic" size={22} color={colors.textOnColor} />}
           onPress={onLibrary}
         />
         <Button3D
           style={styles.flex1}
           size="lg"
-          variant="sky"
+          variant="accent"
           title="게임 하기"
           subtitle="ship / sheep"
           icon={<Icon name="headphones" size={22} color={colors.textOnColor} />}
@@ -277,7 +285,7 @@ function RecentScoreHeader({ scores }: { scores: number[] }) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
+  screen: { flex: 1, backgroundColor: colors.backgroundTint },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -292,25 +300,20 @@ const styles = StyleSheet.create({
   stats: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   gear: { marginLeft: spacing.xs, padding: spacing.xs },
   content: { paddingHorizontal: spacing.lg, paddingTop: spacing.lg, paddingBottom: spacing.xxl },
-  greeting: { fontSize: font.title, fontWeight: weight.heavy, color: colors.text, marginBottom: spacing.md },
+  greeting: { fontSize: font.title, fontWeight: weight.heavy, color: colors.text, marginBottom: spacing.sm },
+  goalRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.lg },
+  goalText: { fontSize: font.small, fontWeight: weight.heavy, color: colors.text, minWidth: 32, textAlign: 'right' },
   center: { alignItems: 'center', justifyContent: 'center', paddingVertical: spacing.xl, gap: spacing.sm },
   muted: { fontSize: font.body, color: colors.textSub, textAlign: 'center' },
   emptyInCard: { paddingVertical: spacing.sm },
   flex1: { flex: 1 },
 
-  hero: {
-    backgroundColor: colors.primary,
-    borderRadius: radius.card + 4,
-    borderBottomWidth: DEPTH + 2,
-    borderBottomColor: colors.primaryDark,
-    padding: spacing.xl,
-  },
   heroTag: {
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
     gap: spacing.xs,
-    backgroundColor: colors.primaryDark,
+    backgroundColor: colors.accentDeep,
     borderRadius: radius.pill,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs + 1,

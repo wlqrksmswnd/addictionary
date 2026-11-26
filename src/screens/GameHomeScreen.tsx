@@ -4,6 +4,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import { listHistory, onHistoryChange, soundStats, type SoundStat } from '../api/history';
 import { Card } from '../components/ui/Card';
+import { GradientSurface } from '../components/ui/GradientSurface';
 import { Icon } from '../components/ui/Icon';
 import { ModeTile } from '../components/ui/ModeTile';
 import { ProgressBar } from '../components/ui/ProgressBar';
@@ -33,6 +34,7 @@ export function GameHomeScreen({ route }: BottomTabScreenProps<MainTabParamList,
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+      <GradientSurface variant="soft" style={styles.intro}>
       <Text style={styles.title}>귀로 먼저 구별해 봐요</Text>
       <Text style={styles.sub}>한 소리만 다른 두 단어 중 들린 것을 골라요. 한 판에 {QUESTIONS_PER_GAME}문제.</Text>
 
@@ -40,7 +42,7 @@ export function GameHomeScreen({ route }: BottomTabScreenProps<MainTabParamList,
         <ModeTile
           style={styles.flex1}
           icon="headphones"
-          tone="sky"
+          tone="accent"
           title="듣고 고르기"
           subtitle={highlight ? `${SOUND_LABELS[highlight]} 바로 시작` : '섞어서 시작'}
           badge="추천"
@@ -48,6 +50,7 @@ export function GameHomeScreen({ route }: BottomTabScreenProps<MainTabParamList,
         />
         <ModeTile style={styles.flex1} icon="mic" title="말하고 맞히기" subtitle="AI 채점 준비 중" locked />
       </View>
+      </GradientSurface>
 
       <Text style={styles.section}>소리 골라서 연습</Text>
       <View style={styles.list}>
@@ -104,29 +107,30 @@ export function GameHomeScreen({ route }: BottomTabScreenProps<MainTabParamList,
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
+  screen: { flex: 1, backgroundColor: colors.backgroundTint },
   content: { padding: spacing.lg, paddingBottom: spacing.xxl },
   flex1: { flex: 1 },
   title: { fontSize: font.h2, fontWeight: weight.heavy, color: colors.text },
   sub: { marginTop: spacing.xs, fontSize: font.small, color: colors.textSub },
+  intro: { padding: spacing.lg },
   modes: { flexDirection: 'row', gap: spacing.md, marginTop: spacing.lg },
   section: { marginTop: spacing.xl, marginBottom: spacing.md, fontSize: font.title, fontWeight: weight.heavy, color: colors.text },
   list: { gap: spacing.md },
   setCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md },
-  highlight: { borderColor: colors.sky, borderBottomColor: colors.skyDark },
+  highlight: { borderColor: colors.accent, borderBottomColor: colors.accentDark },
   setBadge: {
     width: 56,
     height: 56,
     borderRadius: radius.chip,
     borderWidth: 2,
-    borderColor: colors.border,
-    backgroundColor: colors.surfaceAlt,
+    borderColor: colors.accentEdgeSoft,
+    backgroundColor: colors.accentSoft,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 4,
   },
   mixBadge: { backgroundColor: colors.primarySoft, borderColor: colors.primaryEdgeOnWhite },
-  setBadgeText: { fontSize: font.body, fontWeight: weight.heavy, color: colors.textSub },
+  setBadgeText: { fontSize: font.body, fontWeight: weight.heavy, color: colors.accentDark },
   setBody: { gap: spacing.xs },
   setRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
   setTitle: { fontSize: font.body + 1, fontWeight: weight.heavy, color: colors.text },

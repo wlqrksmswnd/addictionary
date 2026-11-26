@@ -1,3 +1,4 @@
+import { SOUND_ORDER } from '../constants/sounds';
 import type { SoundPairId } from '../types/api';
 
 /**
@@ -90,4 +91,20 @@ export function ipaString(tokens: PhonemeToken[]) {
 /** 토큰에 들어 있는 목표 소리 (중복 제거) */
 export function soundsIn(tokens: PhonemeToken[]): SoundPairId[] {
   return [...new Set(tokens.map((t) => t.sound).filter((s): s is SoundPairId => !!s))];
+}
+
+/**
+ * 문장에서 많이 나오는 목표 소리 (단어 수 기준, 많은 순). 끝 자음은 거의 모든 문장에 있어서 뺀다.
+ * 사전에 없는 단어는 건너뜀.
+ */
+export function mainSoundsInText(text: string, limit = 2): SoundPairId[] {
+  const counts = new Map<SoundPairId, number>();
+  for (const raw of text.split(/\s+/)) {
+    const tokens = pronounce(raw.replace(/[^A-Za-z'-]/g, ''));
+    if (!tokens) continue;
+    for (const s of soundsIn(tokens)) if (s !== 'FINAL_CONSONANT') counts.set(s, (counts.get(s) ?? 0) + 1);
+  }
+  return SOUND_ORDER.filter((s) => counts.has(s))
+    .sort((a, b) => counts.get(b)! - counts.get(a)!)
+    .slice(0, limit);
 }

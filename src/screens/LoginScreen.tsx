@@ -5,6 +5,7 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { LoginCancelledError } from '../api/auth';
 import { hasBackend } from '../api/client';
 import { useAuth } from '../auth/AuthProvider';
+import { GradientSurface } from '../components/ui/GradientSurface';
 import { Icon, type IconName } from '../components/ui/Icon';
 import { colors, DEPTH, enFont, font, radius, spacing, weight } from '../constants/theme';
 
@@ -43,11 +44,11 @@ export function LoginScreen() {
   return (
     <View style={[styles.screen, { paddingTop: insets.top, paddingBottom: insets.bottom + spacing.lg }]}>
       <ScrollView contentContainerStyle={styles.content} bounces={false}>
-        <View style={styles.hero}>
+        <GradientSurface variant="soft" style={styles.hero}>
           <HeroArt />
           <Text style={styles.brand}>addictionary</Text>
           <Text style={styles.tagline}>내 문장으로 하는{'\n'}한국인 맞춤 발음 연습</Text>
-        </View>
+        </GradientSurface>
 
         <View style={styles.features}>
           {FEATURES.map((f) => (
@@ -141,10 +142,10 @@ function HeroArt() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
+  screen: { flex: 1, backgroundColor: colors.backgroundTint },
   content: { flexGrow: 1, paddingHorizontal: spacing.xl, paddingTop: spacing.xxl },
   flex1: { flex: 1 },
-  hero: { alignItems: 'center', gap: spacing.md },
+  hero: { alignItems: 'center', gap: spacing.md, paddingVertical: spacing.xxl },
   brand: { marginTop: spacing.sm, fontSize: font.h1 + 4, fontFamily: enFont.black, color: colors.primary, letterSpacing: -0.5 },
   tagline: { fontSize: font.title, fontWeight: weight.heavy, color: colors.text, textAlign: 'center', lineHeight: 26 },
 
@@ -154,7 +155,9 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: radius.chip,
-    backgroundColor: colors.primarySoft,
+    backgroundColor: colors.surface,
+    borderWidth: 2,
+    borderColor: colors.accentEdgeSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },

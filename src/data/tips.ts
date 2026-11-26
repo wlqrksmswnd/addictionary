@@ -70,7 +70,7 @@ export const TIPS: Record<SoundPairId, Tip> = {
       'ɪ: "이"와 "에" 사이 소리를 힘 빼고 짧게 내요.',
       'uː(pool)는 입술을 동그랗게 길게, ʊ(pull)는 힘 빼고 짧게.',
     ],
-    examples: ['sheep', 'ship', 'leave', 'live', 'pool'],
+    examples: ['sheep', 'ship', 'feet', 'fit', 'pool'],
   },
   FINAL_CONSONANT: {
     sound: 'FINAL_CONSONANT',

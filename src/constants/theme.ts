@@ -5,6 +5,8 @@
  */
 export const colors = {
   background: '#FFFFFF',
+  /** 탭 화면 바탕 — 아주 옅은 보라 (흰 카드가 떠 보이게). 문제 화면·시트는 background(흰색) */
+  backgroundTint: '#F8F5FF',
   surface: '#FFFFFF',
   surfaceAlt: '#F5F6FA',
 
@@ -17,27 +19,45 @@ export const colors = {
   /** 흰 버튼(브랜드색 배경 위)의 아래 테두리 */
   primaryEdgeOnWhite: '#DCD0FA',
 
-  // 보조: 노랑 = 연속 학습·보상, 하늘 = 듣기·게임
+  // 서브 컬러 (2026-11-26): 보라 3단계 — 듣기·게임·강조 (기존 하늘색 대체)
+  // lilac·violet은 흰 배경 대비가 낮아(1.9 / 2.9) 글자에 쓰지 않음. 글자는 deepViolet(6.0)
+  lilac: '#C9B2FC',
+  violet: '#A682F9',
+  deepViolet: '#7038F0',
+  /** 아이콘·선택 테두리·막대 (글자 금지) */
+  accent: '#A682F9',
+  /** 흰 배경 위 글자, 보조 버튼 면(흰 글자 6.0:1) */
+  accentDark: '#7038F0',
+  /** 진보라 버튼의 아래 테두리 */
+  accentDeep: '#5A24D6',
+  /** 옅은 배경 (진보라 글자 5.3:1) */
+  accentSoft: '#F4EFFF',
+  /** 옅은 배경 버튼의 아래 테두리·연한 테두리 */
+  accentEdgeSoft: '#C9B2FC',
+
+  // 보조: 노랑 = 연속 학습·보상
   yellow: '#FFC233',
   yellowDark: '#E0A200',
   yellowSoft: '#FFF6DC',
-  sky: '#3FB6F2',
-  skyDark: '#1E95D0',
-  skySoft: '#E5F5FD',
-  skyEdgeSoft: '#BFE6FA',
 
   text: '#26293B',
-  textSub: '#777B90',
+  /** 흰 바탕 5.3:1, backgroundTint 위 5.0:1 */
+  textSub: '#666A80',
   textOnColor: '#FFFFFF',
-  /** 색 배경 위 반투명 흰색 (태그 배경 등) */
+  /** 색 배경 위 반투명 흰색 (진행 막대 빈 부분 등 — 글자 배경으로는 쓰지 않음) */
   onColorSoft: 'rgba(255,255,255,0.18)',
+  /** 그라데이션 위 글자 칸 배경 (흰 글자 4.6:1 이상) */
+  onColorDim: 'rgba(90,36,214,0.45)',
   /** 진행 막대 윗부분 하이라이트 */
   shine: 'rgba(255,255,255,0.3)',
   /** 시트 뒤 어두운 막 */
   scrim: 'rgba(38,41,59,0.35)',
   flameInner: '#FFF1C2',
-  border: '#E3E5EE',
-  borderDark: '#CDD0DD',
+  // 테두리도 보라 기운이 도는 회색 (2026-11-26) — 화면 전체 톤을 맞춤
+  border: '#E7E1F6',
+  borderDark: '#D3CBEA',
+  /** 진행 막대 빈 부분 */
+  track: '#ECE5FD',
   disabled: '#E5E5E5',
   disabledDark: '#C8C8C8',
   disabledText: '#A5A5A5',
@@ -56,6 +76,16 @@ export const colors = {
   poorSoft: '#FFE9EA',
   poorText: '#D03238',
 };
+
+/**
+ * 그라데이션. hero는 흰 글자가 어디서나 4.2:1 이상 되도록 primary → 진보라만 쓰고,
+ * 연보라·중간 보라는 GradientSurface의 장식 원으로 얹는다.
+ */
+export const gradients = {
+  hero: ['#8B5CF6', '#7038F0'],
+  soft: ['#FBF8FF', '#F1E9FF', '#E6DAFE'],
+  lilac: ['#C9B2FC', '#A682F9', '#7038F0'],
+} as const;
 
 export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 };
 

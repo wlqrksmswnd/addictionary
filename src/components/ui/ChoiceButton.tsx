@@ -17,7 +17,7 @@ type Props = {
 
 const STYLES: Record<ChoiceState, { face: string; border: string; edge: string; text: string }> = {
   idle: { face: colors.surface, border: colors.border, edge: colors.borderDark, text: colors.text },
-  selected: { face: colors.skySoft, border: colors.sky, edge: colors.skyDark, text: colors.skyDark },
+  selected: { face: colors.accentSoft, border: colors.accent, edge: colors.accentDark, text: colors.accentDark },
   correct: { face: colors.goodSoft, border: colors.good, edge: colors.goodDark, text: colors.goodText },
   wrong: { face: colors.poorSoft, border: colors.poor, edge: colors.poorDark, text: colors.poorText },
   dimmed: { face: colors.surface, border: colors.border, edge: colors.border, text: colors.disabledText },

@@ -26,6 +26,7 @@ const STEPS = ['녹음 올리는 중', '소리 나누는 중', '채점하는 중
 export function PracticeScreen({ navigation, route }: Props) {
   const text = route.params?.text;
   const sentenceId = route.params?.sentenceId;
+  const categoryId = route.params?.categoryId;
   const [analyzing, setAnalyzing] = useState(false);
   const [step, setStep] = useState(0);
   const [last, setLast] = useState<{ uri: string | null; durationMs: number } | null>(null);
@@ -37,14 +38,20 @@ export function PracticeScreen({ navigation, route }: Props) {
     setStep(0);
     const result = await assessPronunciation({ text, audioUri: rec.uri, durationMs: rec.durationMs });
     if (result.status === 'ok') {
-      await addPracticeAttempt({ text, itemId: sentenceId, score: result.score, isMock: result.isMock });
+      await addPracticeAttempt({ text, itemId: sentenceId, categoryId, score: result.score, isMock: result.isMock });
     }
     setAnalyzing(false);
     recorder.reset();
-    navigation.navigate('Result', { text, sentenceId, audioUri: rec.uri, result });
+    navigation.navigate('Result', { text, sentenceId, categoryId, audioUri: rec.uri, result });
   };
 
   const recorder = useRecorder({ maxMs: MAX_MS, onAutoStop: analyze });
+
+  // 결과 화면의 "다음 문장"으로 문장이 바뀌면 이전 녹음은 비움
+  useEffect(() => {
+    setLast(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [text]);
 
   // 분석 단계 표시 (예시 결과 동안 0.9초마다 다음 단계)
   useEffect(() => {
@@ -59,8 +66,8 @@ export function PracticeScreen({ navigation, route }: Props) {
         <EmptyState
           icon="book"
           title="연습할 문장을 골라주세요"
-          body="내 문장에서 단어나 문장을 눌러 시작해요."
-          action={{ title: '내 문장으로', onPress: () => navigation.popTo('MainTabs', { screen: 'Library' }) }}
+          body="학습 탭에서 카테고리나 내 문장을 골라 시작해요."
+          action={{ title: '학습으로', onPress: () => navigation.popTo('MainTabs', { screen: 'Library' }) }}
         />
       </ScrollView>
     );
@@ -102,6 +109,7 @@ export function PracticeScreen({ navigation, route }: Props) {
       </View>
 
       <FlipCard
+        key={text}
         minHeight={170}
         accessibilityLabel="문장 카드, 누르면 단어별 발음기호"
         front={
@@ -123,7 +131,7 @@ export function PracticeScreen({ navigation, route }: Props) {
       />
 
       <View style={styles.listen}>
-        <ListenControls text={text} showSource size={48} />
+        <ListenControls key={text} text={text} showSource size={48} />
       </View>
 
       <View style={styles.record}>

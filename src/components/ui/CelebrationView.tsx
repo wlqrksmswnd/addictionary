@@ -41,7 +41,7 @@ export function CelebrationView({ title, subtitle, stats }: Props) {
           <Icon name="sparkle" size={22} color={colors.primary} />
         </View>
         <View style={[styles.sparkle, styles.sparkleR]}>
-          <Icon name="sparkle" size={16} color={colors.sky} />
+          <Icon name="sparkle" size={16} color={colors.accent} />
         </View>
       </Animated.View>
       <Text style={styles.title}>{title}</Text>

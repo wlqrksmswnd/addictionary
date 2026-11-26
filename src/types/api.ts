@@ -7,6 +7,8 @@ export type RecommendedSentence = {
   focusSound: SoundPairId;
   /** 추천 이유 (예: "TH 소리 연습") */
   reason: string;
+  /** 이 문장이 속한 학습 카테고리 (진행률 반영용) */
+  categoryId?: string;
 };
 
 export type WeakSound = {
@@ -90,4 +92,31 @@ export type AssessResult = {
   /** AI 모델 연결 전 예시 결과 */
   isMock: boolean;
   words: WordScore[];
+};
+
+/**
+ * 학습 카테고리 (소리별·상황별). 지금은 앱 안 임시 데이터(src/data/categories.ts),
+ * 백엔드 완성 후 GET /categories 응답 형식 — 백엔드와 합의 필요.
+ */
+export type CategoryKind = 'sound' | 'situation';
+
+export type CategoryIcon = 'user' | 'cup' | 'plane' | 'briefcase' | 'chat';
+
+export type CategoryItem = {
+  /** 고정 id — 학습 기록(PracticeAttempt.itemId)과 연결되므로 바꾸지 않음 */
+  id: string;
+  type: StudyItemType;
+  text: string;
+};
+
+export type Category = {
+  id: string;
+  kind: CategoryKind;
+  title: string;
+  description: string;
+  /** 소리별 카테고리만: 대상 소리 */
+  sound?: SoundPairId;
+  /** 상황별 카테고리만: 아이콘 */
+  icon?: CategoryIcon;
+  items: CategoryItem[];
 };

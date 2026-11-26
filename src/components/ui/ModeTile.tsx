@@ -3,11 +3,11 @@ import { colors, DEPTH, font, radius, spacing, weight } from '../../constants/th
 import { tapHaptic } from '../../utils/haptics';
 import { Icon, type IconName } from './Icon';
 
-export type ModeTone = 'primary' | 'sky' | 'yellow' | 'good';
+export type ModeTone = 'primary' | 'accent' | 'yellow' | 'good';
 
 const TONES: Record<ModeTone, { face: string; edge: string; soft: string; text: string }> = {
   primary: { face: colors.primary, edge: colors.primaryDark, soft: colors.primarySoft, text: colors.primaryText },
-  sky: { face: colors.sky, edge: colors.skyDark, soft: colors.skySoft, text: colors.skyDark },
+  accent: { face: colors.accentDark, edge: colors.accentDeep, soft: colors.accentSoft, text: colors.accentDark },
   yellow: { face: colors.yellow, edge: colors.yellowDark, soft: colors.yellowSoft, text: colors.fairText },
   good: { face: colors.good, edge: colors.goodDark, soft: colors.goodSoft, text: colors.goodText },
 };

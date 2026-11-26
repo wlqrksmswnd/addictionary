@@ -59,7 +59,7 @@ export const MINIMAL_PAIRS: Record<SoundPairId, MinimalPair[]> = {
   ],
   LONG_SHORT: [
     ['sheep', 'ship'],
-    ['leave', 'live'],
+    ['bean', 'bin'],
     ['feet', 'fit'],
     ['seat', 'sit'],
     ['heat', 'hit'],

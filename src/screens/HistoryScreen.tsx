@@ -14,6 +14,7 @@ import {
 import { ScoreSparkline } from '../components/ScoreSparkline';
 import { Card } from '../components/ui/Card';
 import { EmptyState } from '../components/ui/EmptyState';
+import { GradientSurface } from '../components/ui/GradientSurface';
 import { Icon, type IconName } from '../components/ui/Icon';
 import { ProgressBar } from '../components/ui/ProgressBar';
 import { SOUND_LABELS } from '../constants/sounds';
@@ -47,7 +48,7 @@ export function HistoryScreen() {
           tone="yellow"
           title="아직 기록이 없어요"
           body={'게임을 하거나 발음 검사를 하면\n정답률과 약한 소리가 여기에 쌓여요.'}
-          action={{ title: '게임 하러 가기', variant: 'sky', onPress: () => navigation.popTo('MainTabs', { screen: 'Game' }) }}
+          action={{ title: '게임 하러 가기', variant: 'accent', onPress: () => navigation.popTo('MainTabs', { screen: 'Game' }) }}
         />
       </ScrollView>
     );
@@ -64,11 +65,11 @@ export function HistoryScreen() {
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <View style={styles.summary}>
-        <Summary icon="flame" color={colors.yellowDark} soft={colors.yellowSoft} label="연속" value={`${streakDays(entries)}일`} />
-        <Summary icon="clock" color={colors.primaryText} soft={colors.primarySoft} label="연습한 날" value={`${days}일`} />
-        <Summary icon="target" color={colors.goodText} soft={colors.goodSoft} label="듣기 정답률" value={accuracy === null ? '-' : `${accuracy}%`} />
-      </View>
+      <GradientSurface style={styles.summary}>
+        <Summary icon="flame" iconColor={colors.yellow} label="연속" value={`${streakDays(entries)}일`} />
+        <Summary icon="clock" iconColor={colors.lilac} label="연습한 날" value={`${days}일`} />
+        <Summary icon="target" iconColor={colors.textOnColor} label="듣기 정답률" value={accuracy === null ? '-' : `${accuracy}%`} />
+      </GradientSurface>
 
       <Text style={styles.section}>날짜별 듣기 정답률</Text>
       <Card>
@@ -104,8 +105,8 @@ export function HistoryScreen() {
       <View style={styles.activity}>
         {entries.slice(0, 15).map((e) => (
           <Card key={e.id} style={styles.activityCard}>
-            <View style={[styles.activityIcon, { backgroundColor: e.kind === 'game' ? colors.skySoft : colors.primarySoft }]}>
-              <Icon name={e.kind === 'game' ? 'headphones' : 'mic'} size={20} color={e.kind === 'game' ? colors.skyDark : colors.primaryText} />
+            <View style={[styles.activityIcon, { backgroundColor: e.kind === 'game' ? colors.accentSoft : colors.primarySoft }]}>
+              <Icon name={e.kind === 'game' ? 'headphones' : 'mic'} size={20} color={e.kind === 'game' ? colors.accentDark : colors.primaryText} />
             </View>
             <View style={styles.flex1}>
               <Text style={styles.activityTitle} numberOfLines={1}>
@@ -131,11 +132,12 @@ export function HistoryScreen() {
   );
 }
 
-function Summary({ icon, color, soft, label, value }: { icon: IconName; color: string; soft: string; label: string; value: string }) {
+/** 그라데이션 위 요약 숫자 (흰 글자, 반투명 흰 칸) */
+function Summary({ icon, iconColor, label, value }: { icon: IconName; iconColor: string; label: string; value: string }) {
   return (
-    <View style={[styles.summaryItem, { backgroundColor: soft }]}>
-      <Icon name={icon} size={20} color={color} />
-      <Text style={[styles.summaryValue, { color }]}>{value}</Text>
+    <View style={styles.summaryItem}>
+      <Icon name={icon} size={20} color={iconColor} />
+      <Text style={styles.summaryValue}>{value}</Text>
       <Text style={styles.summaryLabel}>{label}</Text>
     </View>
   );
@@ -153,15 +155,15 @@ function formatWhen(iso: string) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
+  screen: { flex: 1, backgroundColor: colors.backgroundTint },
   content: { padding: spacing.lg, paddingBottom: spacing.xxl },
   center: { alignItems: 'center', justifyContent: 'center' },
   flex1: { flex: 1 },
   muted: { fontSize: font.body, color: colors.textSub, textAlign: 'center', paddingVertical: spacing.md },
-  summary: { flexDirection: 'row', gap: spacing.sm },
-  summaryItem: { flex: 1, alignItems: 'center', gap: 2, paddingVertical: spacing.md, borderRadius: radius.card },
-  summaryValue: { fontSize: font.h2, fontFamily: enFont.black },
-  summaryLabel: { fontSize: font.caption, fontWeight: weight.bold, color: colors.textSub },
+  summary: { flexDirection: 'row', gap: spacing.sm, padding: spacing.md },
+  summaryItem: { flex: 1, alignItems: 'center', gap: 2, paddingVertical: spacing.md, borderRadius: radius.card, backgroundColor: colors.onColorDim },
+  summaryValue: { fontSize: font.h2, fontFamily: enFont.black, color: colors.textOnColor },
+  summaryLabel: { fontSize: font.caption, fontWeight: weight.heavy, color: colors.textOnColor },
   section: { marginTop: spacing.xl, marginBottom: spacing.md, fontSize: font.title, fontWeight: weight.heavy, color: colors.text },
   soundList: { gap: spacing.md },
   soundRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },

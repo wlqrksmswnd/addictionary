@@ -293,7 +293,7 @@ function Stepper({
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
+  screen: { flex: 1, backgroundColor: colors.backgroundTint },
   content: { padding: spacing.lg, paddingBottom: spacing.xxl * 2 },
   flex1: { flex: 1 },
   pressed: { opacity: 0.6 },

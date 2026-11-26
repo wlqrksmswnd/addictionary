@@ -4,11 +4,11 @@ import { colors, font, spacing, weight } from '../../constants/theme';
 import { Button3D, type Button3DVariant } from './Button3D';
 import { Icon, type IconName } from './Icon';
 
-export type EmptyTone = 'primary' | 'sky' | 'yellow' | 'poor';
+export type EmptyTone = 'primary' | 'accent' | 'yellow' | 'poor';
 
 const TONES: Record<EmptyTone, { fg: string; bg: string; ring: string }> = {
   primary: { fg: colors.primary, bg: colors.primarySoft, ring: colors.primaryEdgeOnWhite },
-  sky: { fg: colors.sky, bg: colors.skySoft, ring: colors.skyEdgeSoft },
+  accent: { fg: colors.accentDark, bg: colors.accentSoft, ring: colors.accentEdgeSoft },
   yellow: { fg: colors.yellowDark, bg: colors.yellowSoft, ring: colors.yellow },
   poor: { fg: colors.poor, bg: colors.poorSoft, ring: colors.poor },
 };

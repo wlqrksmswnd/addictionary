@@ -133,7 +133,7 @@ export function GameListenScreen({ navigation, route }: Props) {
             stats={[
               { icon: 'target', label: '정답률', value: accuracy, unit: '%', color: colors.good, soft: colors.goodSoft },
               { icon: 'bolt', label: '최고 콤보', value: bestCombo, color: colors.yellowDark, soft: colors.yellowSoft },
-              { icon: 'check', label: '맞힌 문제', value: correct, unit: `/${answers.length}`, color: colors.sky, soft: colors.skySoft },
+              { icon: 'check', label: '맞힌 문제', value: correct, unit: `/${answers.length}`, color: colors.accent, soft: colors.accentSoft },
             ]}
           />
         </View>
@@ -214,7 +214,7 @@ export function GameListenScreen({ navigation, route }: Props) {
 const styles = StyleSheet.create({
   flex1: { flex: 1 },
   row: { flexDirection: 'row', gap: spacing.md },
-  tag: { fontSize: font.small, fontWeight: weight.heavy, color: colors.skyDark },
+  tag: { fontSize: font.small, fontWeight: weight.heavy, color: colors.accentDark },
   prompt: { marginTop: spacing.xs, fontSize: font.h2, fontWeight: weight.heavy, color: colors.text },
   listen: { alignItems: 'center', marginVertical: spacing.xxl },
   celebrate: { flex: 1, justifyContent: 'center' },

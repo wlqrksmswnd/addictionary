@@ -8,6 +8,7 @@ import { ChoiceButton, type ChoiceState } from '../components/ui/ChoiceButton';
 import { EmptyState } from '../components/ui/EmptyState';
 import { FeedbackSheet } from '../components/ui/FeedbackSheet';
 import { FlipCard } from '../components/ui/FlipCard';
+import { GradientSurface } from '../components/ui/GradientSurface';
 import { Icon } from '../components/ui/Icon';
 import { LessonLayout } from '../components/ui/LessonLayout';
 import { ListenControls } from '../components/ui/ListenControls';
@@ -17,7 +18,7 @@ import { PhonemeText } from '../components/ui/PhonemeText';
 import { RecordButton, type RecordState } from '../components/ui/RecordButton';
 import { ScoreGauge } from '../components/ui/ScoreGauge';
 import { StatPill } from '../components/ui/StatPill';
-import { colors, enFont, font, spacing, weight } from '../constants/theme';
+import { colors, enFont, font, radius, spacing, weight } from '../constants/theme';
 
 /**
  * 개발용 공통 컴포넌트 미리보기 (설정 화면 맨 아래, __DEV__에서만 링크).
@@ -52,8 +53,32 @@ export function DesignPreviewScreen() {
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+      <Section title="서브 컬러 (보라 3단계) · GradientSurface">
+        <View style={styles.swatches}>
+          {[
+            ['lilac', colors.lilac],
+            ['violet', colors.violet],
+            ['deepViolet', colors.deepViolet],
+            ['primary', colors.primary],
+            ['accentSoft', colors.accentSoft],
+            ['tint', colors.backgroundTint],
+          ].map(([name, c]) => (
+            <View key={name} style={styles.swatch}>
+              <View style={[styles.swatchColor, { backgroundColor: c }]} />
+              <Text style={styles.swatchName}>{name}</Text>
+            </View>
+          ))}
+        </View>
+        <GradientSurface>
+          <Text style={styles.gradientTitle}>hero — 흰 글자</Text>
+        </GradientSurface>
+        <GradientSurface variant="soft">
+          <Text style={styles.gradientSoft}>soft — 진한 글자</Text>
+        </GradientSurface>
+      </Section>
+
       <Section title="레슨 화면 (LessonLayout + ChoiceButton + FeedbackSheet + CelebrationView)">
-        <Button3D title="게임 흐름 데모 열기" variant="sky" icon={<Icon name="headphones" size={20} color={colors.textOnColor} />} onPress={() => navigation.navigate('LessonDemo')} />
+        <Button3D title="게임 흐름 데모 열기" variant="accent" icon={<Icon name="headphones" size={20} color={colors.textOnColor} />} onPress={() => navigation.navigate('LessonDemo')} />
       </Section>
 
       <Section title="발음 검사 결과 (예시 결과, 녹음 없이)">
@@ -65,7 +90,8 @@ export function DesignPreviewScreen() {
             onPress={async () => {
               const text = 'I think three of them are thirsty.';
               const result = await assessPronunciation({ text, audioUri: null, durationMs: 3200 });
-              navigation.navigate('Result', { text, audioUri: null, result });
+              // TH 카테고리 첫 문장으로 열어서 "다음 문장" 버튼까지 확인
+              navigation.navigate('Result', { text, sentenceId: 'th-s1', categoryId: 'th', audioUri: null, result });
             }}
           />
           <Button3D
@@ -83,7 +109,7 @@ export function DesignPreviewScreen() {
 
       <Section title="ModeTile">
         <View style={styles.row}>
-          <ModeTile style={styles.flex1} icon="headphones" tone="sky" title="듣고 고르기" subtitle="ship / sheep" badge="추천" onPress={() => {}} />
+          <ModeTile style={styles.flex1} icon="headphones" tone="accent" title="듣고 고르기" subtitle="ship / sheep" badge="추천" onPress={() => {}} />
           <ModeTile style={styles.flex1} icon="mic" title="말하기" subtitle="AI가 들어봐요" locked />
         </View>
       </Section>
@@ -190,7 +216,7 @@ export function LessonDemoScreen() {
             stats={[
               { icon: 'target', label: '정답률', value: Math.round((correctCount / QUESTIONS.length) * 100), unit: '%', color: colors.good, soft: colors.goodSoft },
               { icon: 'bolt', label: '최고 콤보', value: bestCombo, color: colors.yellowDark, soft: colors.yellowSoft },
-              { icon: 'clock', label: '문제', value: QUESTIONS.length, unit: '개', color: colors.sky, soft: colors.skySoft },
+              { icon: 'clock', label: '문제', value: QUESTIONS.length, unit: '개', color: colors.accent, soft: colors.accentSoft },
             ]}
           />
         </View>
@@ -246,4 +272,10 @@ const styles = StyleSheet.create({
   prompt: { fontSize: font.h2, fontWeight: weight.heavy, color: colors.text },
   listen: { alignItems: 'center', marginVertical: spacing.xxl },
   celebrate: { flex: 1, justifyContent: 'center' },
+  swatches: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  swatch: { alignItems: 'center', gap: 2, width: 64 },
+  swatchColor: { width: 48, height: 48, borderRadius: radius.chip, borderWidth: 2, borderColor: colors.border },
+  swatchName: { fontSize: font.tiny, color: colors.textSub },
+  gradientTitle: { fontSize: font.title, fontWeight: weight.heavy, color: colors.textOnColor },
+  gradientSoft: { fontSize: font.title, fontWeight: weight.heavy, color: colors.text },
 });

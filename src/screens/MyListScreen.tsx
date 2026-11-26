@@ -167,7 +167,7 @@ function ListEmpty({ filter, onAdd }: { filter: Filter; onAdd: () => void }) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
+  screen: { flex: 1, backgroundColor: colors.backgroundTint },
   center: { alignItems: 'center', justifyContent: 'center' },
 
   filters: { flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.sm },
@@ -189,7 +189,7 @@ const styles = StyleSheet.create({
   cardMain: { flex: 1, gap: spacing.xs },
   typeRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   typeTag: { fontSize: font.caption, fontWeight: weight.heavy, paddingHorizontal: spacing.sm, paddingVertical: 2, borderRadius: radius.pill, overflow: 'hidden' },
-  typeWord: { color: colors.skyDark, backgroundColor: colors.skySoft },
+  typeWord: { color: colors.accentDark, backgroundColor: colors.accentSoft },
   typeSentence: { color: colors.primaryText, backgroundColor: colors.primarySoft },
   score: { fontSize: font.caption, fontWeight: weight.heavy, paddingHorizontal: spacing.sm, paddingVertical: 2, borderRadius: radius.pill, overflow: 'hidden' },
   unscored: { fontSize: font.caption, fontWeight: weight.bold, color: colors.textSub },

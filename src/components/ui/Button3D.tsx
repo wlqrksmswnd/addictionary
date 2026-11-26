@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View, type Insets, type StyleProp, type Vi
 import { colors, DEPTH, font, radius, spacing, weight } from '../../constants/theme';
 import { tapHaptic } from '../../utils/haptics';
 
-export type Button3DVariant = 'primary' | 'secondary' | 'white' | 'sky' | 'good' | 'poor';
+export type Button3DVariant = 'primary' | 'secondary' | 'white' | 'accent' | 'good' | 'poor';
 
 type Props = {
   title: string;
@@ -23,7 +23,8 @@ const PALETTE: Record<Button3DVariant, { face: string; edge: string; text: strin
   primary: { face: colors.primary, edge: colors.primaryDark, text: colors.textOnColor },
   secondary: { face: colors.surface, edge: colors.borderDark, text: colors.primaryText, border: colors.border },
   white: { face: colors.surface, edge: colors.primaryEdgeOnWhite, text: colors.primaryText },
-  sky: { face: colors.sky, edge: colors.skyDark, text: colors.textOnColor },
+  // 보조 버튼: 진보라 면(흰 글자 6.0:1) — 주 버튼(primary)보다 진한 보라로 구분
+  accent: { face: colors.accentDark, edge: colors.accentDeep, text: colors.textOnColor },
   good: { face: colors.good, edge: colors.goodDark, text: colors.textOnColor },
   poor: { face: colors.poor, edge: colors.poorDark, text: colors.textOnColor },
 };

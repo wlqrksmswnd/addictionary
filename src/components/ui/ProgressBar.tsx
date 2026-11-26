@@ -12,7 +12,7 @@ type Props = {
 };
 
 /** 둥글고 굵은 진행 막대. 값이 바뀌면 부드럽게 채워짐 */
-export function ProgressBar({ value, color = colors.primary, trackColor = colors.border, height = 12, style }: Props) {
+export function ProgressBar({ value, color = colors.primary, trackColor = colors.track, height = 12, style }: Props) {
   const clamped = Math.min(Math.max(value, 0), 1);
   const anim = useRef(new Animated.Value(0)).current;
 

@@ -8,7 +8,9 @@ import { colors, font, radius, weight } from '../constants/theme';
 import { useAuth } from '../auth/AuthProvider';
 import { AddItemScreen } from '../screens/AddItemScreen';
 import { DesignPreviewScreen, LessonDemoScreen } from '../screens/DesignPreviewScreen';
+import { CategoryScreen } from '../screens/CategoryScreen';
 import { HomeScreen } from '../screens/HomeScreen';
+import { LibraryScreen } from '../screens/LibraryScreen';
 import { LoginScreen } from '../screens/LoginScreen';
 import { MyListScreen } from '../screens/MyListScreen';
 import { GameHomeScreen } from '../screens/GameHomeScreen';
@@ -33,7 +35,7 @@ const Tab = createBottomTabNavigator<MainTabParamList>();
 
 const TAB_LABELS: Record<keyof MainTabParamList, string> = {
   Home: '홈',
-  Library: '내 문장',
+  Library: '학습',
   Game: '게임',
   History: '기록',
 };
@@ -57,7 +59,7 @@ function MainTabs() {
       })}
     >
       <Tab.Screen name="Home" component={HomeScreen} options={{ headerShown: false }} />
-      <Tab.Screen name="Library" component={MyListScreen} />
+      <Tab.Screen name="Library" component={LibraryScreen} options={{ title: '학습', tabBarLabel: '학습' }} />
       <Tab.Screen name="Game" component={GameHomeScreen} options={{ title: '발음 맞추기 게임', tabBarLabel: '게임' }} />
       <Tab.Screen name="History" component={HistoryScreen} options={{ title: '학습 기록', tabBarLabel: '기록' }} />
     </Tab.Navigator>
@@ -85,6 +87,8 @@ export function RootNavigator() {
           <>
             <Stack.Screen name="MainTabs" component={MainTabs} options={{ headerShown: false }} />
             <Stack.Screen name="Practice" component={PracticeScreen} options={{ title: '발음 검사' }} />
+            <Stack.Screen name="Category" component={CategoryScreen} options={{ title: '카테고리' }} />
+            <Stack.Screen name="MyList" component={MyListScreen} options={{ title: '내 문장' }} />
             <Stack.Screen name="Result" component={ResultScreen} options={{ title: '발음 검사 결과' }} />
             <Stack.Screen name="GameListen" component={GameListenScreen} options={{ headerShown: false, title: '듣고 고르기' }} />
             <Stack.Screen
@@ -110,7 +114,7 @@ const styles = StyleSheet.create({
   tabBar: { borderTopWidth: 2, borderTopColor: colors.border, backgroundColor: colors.background, paddingTop: 6 },
   tabLabel: { fontSize: font.tiny, fontWeight: weight.heavy, marginTop: 2 },
   tabIcon: { width: 48, height: 30, alignItems: 'center', justifyContent: 'center', borderRadius: radius.chip },
-  tabIconActive: { backgroundColor: colors.primarySoft },
+  tabIconActive: { backgroundColor: colors.track },
   headerBg: { flex: 1, backgroundColor: colors.background, borderBottomWidth: 2, borderBottomColor: colors.border },
   splash: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background },
 });

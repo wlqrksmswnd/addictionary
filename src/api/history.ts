@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SOUND_LABELS, SOUND_ORDER } from '../constants/sounds';
 import { MINIMAL_PAIRS } from '../data/minimalPairs';
-import type { ScorePoint, SoundPairId, WeakSound } from '../types/api';
+import type { Category, ScorePoint, SoundPairId, WeakSound } from '../types/api';
 
 /**
  * 학습 기록 (기기 안 저장). 게임 결과와 발음 검사 시도를 쌓아서 홈·기록 화면이 계산한다.
@@ -29,6 +29,8 @@ export type PracticeAttempt = {
   at: string;
   text: string;
   itemId?: string;
+  /** 학습 카테고리에서 연습했으면 그 카테고리 id */
+  categoryId?: string;
   /** 발음 점수. mock(예시 결과)이면 통계에서 제외 */
   score: number | null;
   isMock: boolean;
@@ -160,4 +162,20 @@ export function dailyAccuracy(entries: HistoryEntry[], days = 7): ScorePoint[] {
     .sort(([a], [b]) => a.localeCompare(b))
     .slice(-days)
     .map(([date, d]) => ({ date, score: Math.round((d.correct / d.total) * 100) }));
+}
+
+/** 연습한 적 있는 항목 id (예시 결과여도 "연습함"으로 셈 — 점수 통계에는 안 들어감) */
+export function practicedItemIds(entries: HistoryEntry[]): Set<string> {
+  const ids = new Set<string>();
+  for (const e of entries) if (e.kind === 'practice' && e.itemId) ids.add(e.itemId);
+  return ids;
+}
+
+export type CategoryProgress = { done: number; total: number; ratio: number };
+
+/** 카테고리 진행률: 항목 중 연습한 개수 */
+export function categoryProgress(category: Category, practiced: Set<string>): CategoryProgress {
+  const total = category.items.length;
+  const done = category.items.filter((i) => practiced.has(i.id)).length;
+  return { done, total, ratio: total ? done / total : 0 };
 }

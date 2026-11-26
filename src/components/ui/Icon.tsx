@@ -19,7 +19,12 @@ export type IconName =
   | 'trophy'
   | 'chart'
   | 'clock'
-  | 'bolt';
+  | 'bolt'
+  | 'user'
+  | 'cup'
+  | 'plane'
+  | 'briefcase'
+  | 'chat';
 
 type Props = { name: IconName; size?: number; color: string; accent?: string };
 
@@ -98,6 +103,30 @@ export function Icon({ name, size = 24, color, accent }: Props) {
       )}
       {name === 'bolt' && <Path d="M13.5 2.5L5 13.5h6l-1 8 8.5-11h-6z" fill={color} stroke={color} strokeWidth={1.2} strokeLinejoin="round" />}
       {name === 'sparkle' &&<Path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" fill={color} />}
+      {name === 'user' && (
+        <>
+          <Circle cx={12} cy={8.5} r={3.8} {...stroke} />
+          <Path d="M4.5 20a7.5 7.5 0 0 1 15 0" {...stroke} />
+        </>
+      )}
+      {name === 'cup' && (
+        <>
+          <Path d="M5 9h11v5.5a4.5 4.5 0 0 1-4.5 4.5h-2A4.5 4.5 0 0 1 5 14.5z" {...stroke} />
+          <Path d="M16 10.5h1.5a2.5 2.5 0 0 1 0 5H16M8.5 3.5v2.5M12 3.5v2.5" {...stroke} />
+        </>
+      )}
+      {name === 'plane' && (
+        <Path d="M21 15.5l-8-4.5V5a1.5 1.5 0 0 0-3 0v6l-7 4.5v2l7-2.5v3.5L8 20v1.5l3.5-1 3.5 1V20l-2-1.5V15l8 2.5z" fill={color} />
+      )}
+      {name === 'briefcase' && (
+        <>
+          <Path d="M4 8h16a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z" {...stroke} />
+          <Path d="M9 8V5.5h6V8M3 13h18" {...stroke} />
+        </>
+      )}
+      {name === 'chat' && (
+        <Path d="M5 4.5h14a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-4.5 3.5v-3.5H5A1.5 1.5 0 0 1 3.5 15V6A1.5 1.5 0 0 1 5 4.5z" {...stroke} />
+      )}
     </Svg>
   );
 }
