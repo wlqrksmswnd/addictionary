@@ -17,10 +17,10 @@ import numpy as np
 import pytest
 import soundfile as sf
 import torch
+from aihub_fake import make_dataset
 
 from phoneme_training import checkpoint as ckpt_mod
 from phoneme_training import train as train_mod
-from phoneme_training.data.aihub import AihubItem, register_label_parser
 from phoneme_training.data.base import Sample
 from phoneme_training.data.mixing import (Mixture, SplitLeakError, TrainSource, build_train_sources,
                                           length_grouped_batches)
@@ -55,31 +55,18 @@ def _fake_librispeech(root: Path, split: str, n: int, seed: int) -> None:
         (d / f"{spk}-1.trans.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
-@register_label_parser("smoke_json")
-def _parse_smoke(json_path: Path, split_dir: Path) -> list[AihubItem]:
-    d = json.loads(json_path.read_text(encoding="utf-8"))
-    return [AihubItem(audio_path=d["audio"], text=d["text"], utt_id=json_path.stem)]
-
-
-def _fake_aihub(root: Path, split: str, n: int) -> None:
-    rng = random.Random(7)
-    d = root / "aihub" / split
-    d.mkdir(parents=True)
-    for i in range(n):
-        _tone(d / f"utt{i}.wav", rng.uniform(1.1, 2.0), rng)
-        text = " ".join(rng.choice(WORDS) for _ in range(3))
-        (d / f"utt{i}.json").write_text(json.dumps({"audio": f"utt{i}.wav", "text": text}), encoding="utf-8")
-
-
 @pytest.fixture(scope="module")
 def data_root(tmp_path_factory) -> Path:
     root = tmp_path_factory.mktemp("data")
     _fake_librispeech(root, "train-clean-100", 6, 1)
     _fake_librispeech(root, "dev-clean", 2, 2)
-    _fake_aihub(root, "Training", 4)
-    _fake_aihub(root, "Validation", 2)
+    make_dataset(root / "aihub", n_speakers=10, per_speaker=2)
     (root / "lexicon.json").write_text(json.dumps(LEXICON), encoding="utf-8")
     return root
+
+
+def _aihub_args(data_root: Path) -> dict:
+    return {"label_root": str(data_root / "aihub" / "VL"), "audio_root": str(data_root / "aihub" / "VS")}
 
 
 def _cfg(data_root: Path, out: Path, max_steps: int) -> dict:
@@ -93,16 +80,14 @@ def _cfg(data_root: Path, out: Path, max_steps: int) -> dict:
         "data": {
             "train": {"min_duration": 1.0, "max_duration": 16.0, "epoch_size": 12, "sources": [
                 {"adapter": "librispeech", "ratio": 3, "args": {"split": "train-clean-100", "root": ls}},
-                {"adapter": "aihub", "ratio": 1, "args": {"split": "Training", "root": str(data_root / "aihub"),
-                                                          "label_parser": "smoke_json"}},
+                {"adapter": "aihub", "ratio": 1, "args": {"split": "train", **_aihub_args(data_root)}},
             ]},
             "eval": [
                 {"name": "librispeech_dev_clean", "adapter": "librispeech",
                  "args": {"split": "dev-clean", "root": ls}, "periodic_max_samples": 3},
-                {"name": "aihub_validation", "adapter": "aihub", "optional": True,
-                 "args": {"split": "Validation", "root": str(data_root / "aihub"), "label_parser": "smoke_json"}},
-                {"name": "aihub_default_parser", "adapter": "aihub", "optional": True,  # 미구현 파서 → 건너뜀
-                 "args": {"split": "Validation", "root": str(data_root / "aihub")}},
+                {"name": "aihub_valid", "adapter": "aihub", "args": {"split": "valid", **_aihub_args(data_root)}},
+                {"name": "aihub_missing", "adapter": "aihub", "optional": True,  # 폴더 없음 → 건너뜀
+                 "args": {"split": "test", "label_root": str(data_root / "nope"), "audio_root": str(data_root)}},
             ],
         },
         "train": {"seed": 1, "device": "cpu", "fp16": True, "batch_size": 2, "grad_accum": 2,
@@ -146,15 +131,10 @@ def test_validation_split_never_trains(data_root):
     common = {"phonemizer": Phonemizer(Vocab.from_contract().arpabet, use_cmudict=False,
                                        extra_lexicon=data_root / "lexicon.json").sentence}
     with pytest.raises(SplitLeakError):
-        build_train_sources([{"adapter": "aihub", "args": {"split": "Validation",
-                                                           "root": str(data_root / "aihub"),
-                                                           "label_parser": "smoke_json"}}], common)
+        build_train_sources([{"adapter": "aihub", "args": {"split": "valid", **_aihub_args(data_root)}}], common)
     with pytest.raises(SplitLeakError):
         build_train_sources([{"adapter": "librispeech", "args": {"split": "dev-clean",
                                                                  "root": str(data_root / "LibriSpeech")}}], common)
-    with pytest.raises(NotImplementedError):  # 기본 aihub 파서는 아직 미구현
-        build_train_sources([{"adapter": "aihub", "args": {"split": "Training",
-                                                           "root": str(data_root / "aihub")}}], common)
 
 
 def test_per_metrics():
@@ -176,8 +156,8 @@ def test_train_resume_export(data_root, tmp_path, monkeypatch):
     assert (run_a / "final" / "model.pt").is_file() and (run_a / "best" / "model.pt").is_file()
     rep = json.loads((run_a / "reports" / "final_librispeech_dev_clean.json").read_text(encoding="utf-8"))
     assert 0 <= rep["per"] and "top_confusions" in rep and "per_phoneme" in rep
-    assert (run_a / "reports" / "final_aihub_validation.json").is_file()
-    assert not list((run_a / "reports").glob("*aihub_default_parser*"))  # optional + 미구현 → 건너뜀
+    assert (run_a / "reports" / "final_aihub_valid.json").is_file()
+    assert not list((run_a / "reports").glob("*aihub_missing*"))  # optional + 폴더 없음 → 건너뜀
 
     # B: 3스텝 저장 직후 '세션 끊김' → resume auto 로 6스텝까지
     real_save = ckpt_mod.save_training_state
