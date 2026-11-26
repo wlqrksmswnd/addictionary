@@ -70,7 +70,7 @@ def test_same_provider_user_logs_in_to_same_account(client, login):
 # 완료 기준: 토큰이 없거나 잘못되면 401
 # ---------------------------------------------------------------------------
 PROTECTED = [("get", "/me/sentences"), ("post", "/me/sentences"), ("delete", "/me/sentences/1"),
-             ("get", "/me/history"), ("get", "/me/weak-phonemes")]
+             ("get", "/me/history"), ("get", "/me/weak-phonemes"), ("delete", "/me")]
 
 
 def _call(client, method, path, headers=None):
@@ -192,6 +192,69 @@ def test_sentence_validation(client, login, text, code):
 
 # ---------------------------------------------------------------------------
 # /evaluate 연동: 로그인했을 때만 기록 → /me/history, /me/weak-phonemes
+# ---------------------------------------------------------------------------
+# 회원 탈퇴 DELETE /me
+# ---------------------------------------------------------------------------
+def _add_evaluation(user_id: int, sentence_id: int | None = None) -> None:
+    from app.db.models import Evaluation
+    from app.db.session import get_sessionmaker
+
+    with get_sessionmaker()() as s:
+        s.add(Evaluation(user_id=user_id, sentence_id=sentence_id, text="I think so.", status="ok", score=80.0,
+                         phoneme_results=[], model_backend="mock"))
+        s.commit()
+
+
+def _counts(user_id: int) -> tuple[int, int, int]:
+    from app.db.models import Evaluation, Sentence, User
+    from app.db.session import get_sessionmaker
+
+    with get_sessionmaker()() as s:
+        return (s.query(User).filter_by(id=user_id).count(), s.query(Sentence).filter_by(user_id=user_id).count(),
+                s.query(Evaluation).filter_by(user_id=user_id).count())
+
+
+def _user_id(client, headers) -> int:
+    token = headers["Authorization"].split()[1]
+    return int(jwt.decode(token, SECRET, algorithms=["HS256"], audience=JWT_AUDIENCE, issuer=JWT_ISSUER)["sub"])
+
+
+def test_delete_me_removes_account_and_data_only_for_that_user(client, login):
+    alice, bob = login("alice"), login("bob")
+    alice_id, bob_id = _user_id(client, alice), _user_id(client, bob)
+    sid = client.post("/me/sentences", json={"text": "Thank you very much."}, headers=alice).json()["id"]
+    client.post("/me/sentences", json={"text": "I really like it."}, headers=alice)
+    client.post("/me/sentences", json={"text": "See you later."}, headers=bob)
+    _add_evaluation(alice_id, sid)
+    _add_evaluation(alice_id)
+    _add_evaluation(bob_id)
+    assert _counts(alice_id) == (1, 2, 2)
+
+    res = client.delete("/me", headers=alice)
+    assert res.status_code == 204 and res.content == b""
+    assert _counts(alice_id) == (0, 0, 0)  # 계정·문장·평가 기록 모두 삭제
+    assert _counts(bob_id) == (1, 1, 1)  # 다른 사용자는 그대로
+    assert len(client.get("/me/history", headers=bob).json()["items"]) == 1
+
+
+def test_token_after_delete_me_is_401_and_relogin_creates_new_account(client, login):
+    alice = login("alice")
+    old_id = _user_id(client, alice)
+    client.post("/me/sentences", json={"text": "Thank you very much."}, headers=alice)
+    assert client.delete("/me", headers=alice).status_code == 204
+
+    res = _error(client.get("/me/sentences", headers=alice), 401, "unauthorized")  # 지운 계정의 토큰
+    assert res.headers["www-authenticate"] == "Bearer"
+    _error(client.delete("/me", headers=alice), 401, "unauthorized")  # 두 번 탈퇴 불가
+
+    again = client.post("/auth/login", json={"provider": "google", "id_token": "good-alice"}).json()
+    assert again["is_new_user"] is True and again["user"]["id"] != old_id  # 탈퇴한 ID 는 재사용하지 않음
+    _error(client.get("/me/sentences", headers=alice), 401, "unauthorized")  # 다시 가입해도 예전 토큰은 안 통함
+    headers = {"Authorization": f"Bearer {again['access_token']}"}
+    assert client.get("/me/sentences", headers=headers).json() == {"sentences": []}  # 이전 기록 없음
+    assert client.get("/me/history", headers=headers).json()["items"] == []
+
+
 # ---------------------------------------------------------------------------
 @pytest.fixture
 def recording(tmp_path) -> bytes:

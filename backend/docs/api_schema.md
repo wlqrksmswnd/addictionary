@@ -1,4 +1,4 @@
-# API 스키마 — `/evaluate`, `/words`, `/tts`, `/auth`, `/me` (초안 v0.11)
+# API 스키마 — `/evaluate`, `/words`, `/tts`, `/auth`, `/me` (초안 v0.12)
 
 > 앱 팀 전달용 문서. 백엔드의 모든 `/evaluate` 응답은 이 스키마를 따른다.
 > 스키마가 바뀌면 이 문서, 예시 JSON(`docs/examples/`), 서버 코드(`app/schemas/evaluate.py`)를 함께 수정한다.
@@ -355,6 +355,14 @@ curl -X POST http://localhost:8000/auth/login -H "Content-Type: application/json
 
 **204** (본문 없음). 없거나 내 문장이 아니면 404 `not_found`. 이 문장으로 한 평가 기록은 지워지지 않는다.
 
+### `DELETE /me` — 회원 탈퇴
+
+**204** (본문 없음). 계정과 그 사용자의 **내 문장·평가 기록을 모두 지운다. 되돌릴 수 없다.**
+- 앱은 탈퇴 전에 확인 창을 띄우고, 204 를 받으면 기기에 저장한 `access_token` 을 지운다.
+- 지운 뒤 같은 토큰으로 요청하면 401 `unauthorized` ("사용자를 찾을 수 없습니다. 다시 로그인해 주세요.").
+- 같은 구글 계정으로 다시 로그인하면 **새 계정**으로 가입된다(`is_new_user: true`, 이전 기록 없음).
+- 구글 쪽 연결(앱의 구글 로그인 권한)은 서버가 끊지 않는다. 필요하면 앱에서 구글 로그아웃·권한 해제를 함께 호출한다.
+
 ### `GET /me/history?limit=N` — 내 평가 기록
 
 로그인한 상태로 `/evaluate`를 호출한 기록만 있다. 최신순, `limit` 기본 20 · 최대 100.
@@ -424,3 +432,4 @@ curl -X POST http://localhost:8000/auth/login -H "Content-Type: application/json
 | v0.9 | 2026-11-26 | `/evaluate`가 고정 가짜 응답 대신 실제 파이프라인으로 응답(`model_backend="mock"`). 요청에 `reference_audio`(선택) 추가. `sentence.score` 계산식 명시. 에러 코드 `service_unavailable` 추가. 응답 필드 형식 변경 없음 |
 | v0.10 | 2026-11-26 | 형식 변경 없음, **값의 의미 변경**: `sentence.score`에 삽입 감점 반영(삽입이 있으면 100 불가) |
 | v0.11 | 2026-11-26 | 구글 로그인 `POST /auth/login`(11절), 로그인 필수 `/me/sentences`·`/me/history`·`/me/weak-phonemes`(12절) 추가. `/evaluate`에 선택 `Authorization` 헤더(로그인 시에만 기록 저장, 잘못된 토큰은 401). 에러 코드 `unauthorized`, `login_failed`, `auth_not_configured` 추가 |
+| v0.12 | 2026-11-26 | 회원 탈퇴 `DELETE /me`(12절) 추가 — 계정·내 문장·평가 기록 삭제. 다른 응답 형식 변경 없음 |

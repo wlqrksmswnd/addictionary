@@ -24,7 +24,12 @@ class TimestampMixin:
 
 class User(TimestampMixin, Base):
     __tablename__ = "users"
-    __table_args__ = (UniqueConstraint("provider", "provider_subject", name="uq_users_provider_subject"),)
+    # 토큰(JWT)에는 사용자 ID 만 들어 있으므로, 탈퇴한 사용자의 ID 가 새 사용자에게 재사용되면 예전 토큰이
+    # 새 계정으로 통한다. MySQL(InnoDB 8.0+)은 AUTO_INCREMENT 값을 재사용하지 않고,
+    # SQLite(테스트)도 같게 하려고 AUTOINCREMENT 를 켠다.
+    # sqlite_autoincrement 는 SQLite 에만 적용되는 옵션이라 MySQL 스키마·마이그레이션에는 영향이 없다.
+    __table_args__ = (UniqueConstraint("provider", "provider_subject", name="uq_users_provider_subject"),
+                      {"sqlite_autoincrement": True})
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     nickname: Mapped[str] = mapped_column(String(50), nullable=False)

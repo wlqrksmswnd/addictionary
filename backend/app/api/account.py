@@ -55,6 +55,15 @@ def auth_login(body: LoginRequest, db: DB,
                          user=UserOut(id=user.id, nickname=user.nickname, email=user.email, provider=user.provider))
 
 
+@router.delete("/me", status_code=status.HTTP_204_NO_CONTENT, responses=_err(401), tags=["me"],
+               summary="회원 탈퇴 (계정·문장·평가 기록 삭제)")
+def delete_me(user: CurrentUser, db: DB) -> Response:
+    user_id = user.id
+    account.delete_user(user, db)
+    logger.info("회원 탈퇴: user_id=%s", user_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
 @router.get("/me/sentences", response_model=SentenceList, responses=_err(401), tags=["me"], summary="내가 추가한 문장")
 def my_sentences(user: CurrentUser, db: DB) -> SentenceList:
     return SentenceList(sentences=[SentenceOut(id=x.id, text=x.text, created_at=x.created_at)

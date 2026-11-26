@@ -10,7 +10,7 @@ from __future__ import annotations
 from typing import Final
 
 # API 버전 = docs/api_schema.md 의 스키마 버전. 스키마를 바꾸면 함께 올린다 (/health, /docs 에 표시)
-API_VERSION: Final[str] = "0.11.0"
+API_VERSION: Final[str] = "0.12.0"
 
 # ---------------------------------------------------------------------------
 # 음소 집합: ARPAbet 39개(강세 숫자 제외) + blank

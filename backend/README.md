@@ -23,7 +23,7 @@ copy .env.example .env; docker compose up --build -d          # Windows PowerShe
 
 - API 서버(8000)와 MySQL(3307)이 뜨고, 시작할 때 DB 마이그레이션이 자동으로 적용된다.
 - 처음 빌드는 PyTorch·FFmpeg 등을 받느라 **수 분** 걸린다.
-- 확인: `curl localhost:8000/health` → `{"status":"ok","version":"0.11.0","model_backend":"mock",...}` · 브라우저 `http://localhost:8000/docs`
+- 확인: `curl localhost:8000/health` → `{"status":"ok","version":"0.12.0","model_backend":"mock",...}` · 브라우저 `http://localhost:8000/docs`
 
 **시연 스크립트** (정상 발음 / TH→S 오류 / 다른 문장, 3가지를 호출해 요약):
 
@@ -125,6 +125,7 @@ curl -H "Authorization: Bearer $TOKEN" localhost:8000/me/weak-phonemes
 curl -H "Authorization: Bearer $TOKEN" -X POST localhost:8000/me/sentences \
      -H "Content-Type: application/json" -d '{"text": "Thank you very much."}'
 curl -H "Authorization: Bearer $TOKEN" localhost:8000/me/sentences
+curl -H "Authorization: Bearer $TOKEN" -X DELETE localhost:8000/me   # 회원 탈퇴 (문장·기록 모두 삭제, 되돌릴 수 없음)
 ```
 
 응답 형식과 에러 코드는 [`docs/api_schema.md`](docs/api_schema.md). 브라우저에서 바로 호출해 보려면 `http://localhost:8000/docs`.

@@ -93,7 +93,7 @@ flowchart TD
 flowchart LR
     APP["앱"] -- "구글 로그인 토큰" --> LOGIN["POST /auth/login<br/>구글 토큰 검증 → 자체 JWT"]
     APP -- "Bearer JWT" --> EVAL["POST /evaluate<br/>로그인 시 기록 저장"]
-    APP -- "Bearer JWT" --> ME["/me/history · /me/weak-phonemes<br/>/me/sentences"]
+    APP -- "Bearer JWT" --> ME["/me/history · /me/weak-phonemes<br/>/me/sentences · DELETE /me"]
     APP --> WORDS["GET /words/{단어}<br/>사전 API + DB 캐시"]
     APP --> TTS["POST /tts<br/>Google TTS + 파일 캐시"]
     WORDS -- "사전에 음성 없음" --> TTS

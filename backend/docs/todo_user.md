@@ -128,7 +128,7 @@
 |---|---|---|---|---|
 | 토큰 유효 시간 `JWT_EXPIRE_MINUTES` | **임시값** 7일, 갱신 토큰 없음 | `config.py` | 시간, 갱신 토큰 구현 여부 | 보안·편의 정책 |
 | 실제 구글 로그인 확인 | **미확인** (가짜 검증기·테스트 서명 토큰만) | — | — | 클라이언트 ID 발급 후 앱에서 받은 실제 id_token 으로 `POST /auth/login` |
-| 회원 탈퇴 API | **없음** | — | `DELETE /me` 필요 여부 | 개인정보 처리 방침 |
+| 회원 탈퇴 `DELETE /me` | **구현됨**: 계정·문장·평가 기록 즉시 삭제 (복구 기간 없음) | `app/services/account.py` | 바로 지울지, 일정 기간 보관 후 지울지 | 개인정보 처리 방침 |
 | `/evaluate` 와 내 문장(`sentence_id`) 연결 | **없음** | `app/services/pipeline.py` | 문장별 기록·진척도가 필요한지 | 앱 기획 |
 | 자주 틀리는 소리 집계 `WEAK_PHONEME_WINDOW` / `WEAK_PHONEME_MIN_COUNT` | **임시값** 최근 100개 / 3회 | `config.py` | 기준값 | 실제 사용 데이터 (오류 판정 자체가 임시라 결과도 임시) |
 
