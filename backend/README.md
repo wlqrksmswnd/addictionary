@@ -4,14 +4,15 @@
 작업 규칙과 고정 규약은 [`CLAUDE.md`](CLAUDE.md), 응답 형식은 [`docs/api_schema.md`](docs/api_schema.md) 참고.
 결정이 필요한 값·임시값 목록은 [`docs/todo_user.md`](docs/todo_user.md).
 
-> 상태: 단계 8. 실제 모델 어댑터(custom: 팀 체크포인트, public: 공개 모델로 동작 확인) 추가.
+> 상태: 단계 9. 구글 로그인(자체 JWT)과 사용자별 문장·기록·약점 음소 API 추가.
+> 단계 8: 실제 모델 어댑터(custom: 팀 체크포인트, public: 공개 모델로 동작 확인) 추가.
 > 단계 7: `POST /evaluate`가 실제 파이프라인(전처리 → G2P → 음소 모델 → 정렬 → GOP → 오류 판별 → 억양 → 점수 보정 → DB 저장)으로 동작한다. 음소 모델은 아직 **mock**(`MODEL_BACKEND=mock`).
 
 ## 구조
 
 ```
 app/
-  api/        라우터 (/health, /evaluate, /words, /tts, /audio/tts), errors.py(에러 → {code, message})
+  api/        라우터 (/health, /evaluate, /words, /tts, /audio/tts, /auth, /me), deps.py(인증), errors.py
   core/       constants.py(고정 규약), config.py(환경 설정), errors.py(ApiError)
   models/     base.py(인터페이스), mock.py, custom.py(팀 체크포인트), public.py(공개 모델), validation.py(규약 검사),
               calibrator_formula.py, factory.py
@@ -20,7 +21,8 @@ app/
               alignment.py(CTC 강제 정렬), gop.py, validity.py(재녹음 판정), errors.py(오류 유형·교정 문구),
               scoring.py(words[] 조립), pitch.py(F0·반음 곡선), intonation.py(DTW 억양 비교),
               dictionary.py(사전 API·DB 캐시), tts.py(TtsEngine·Google TTS·파일 캐시), http.py(재시도·키 가리기),
-              reference_audio.py(TTS 억양 기준), pipeline.py(/evaluate 전체 흐름), storage.py(업로드 비동기 저장·요청별 임시 디렉터리)
+              reference_audio.py(TTS 억양 기준), pipeline.py(/evaluate 전체 흐름), storage.py(업로드 비동기 저장·요청별 임시 디렉터리),
+              auth.py(구글 검증·JWT), account.py(내 문장·기록·약점)
   db/         SQLAlchemy 모델(users, sentences, evaluations), 세션
 migrations/   Alembic 마이그레이션
 configs/      thresholds.yaml (판정 기준값, 미정 값은 null)
@@ -174,6 +176,25 @@ Mock으로 결과 보기: `python -m scripts.demo_alignment` (정상 / TH→S / 
 curl -F "audio=@rec.wav" -F "text=I think so." localhost:8000/evaluate
 curl -F "audio=@rec.wav" -F "text=I think so." -F "reference_audio=@native.wav" localhost:8000/evaluate
 ```
+
+## 로그인 / 사용자별 기록
+
+| API | 설명 |
+|---|---|
+| `POST /auth/login` | 구글 토큰(`id_token` 권장, 또는 `access_token`) → 서버 검증 → 사용자 생성/조회 → 자체 JWT |
+| `GET/POST /me/sentences`, `DELETE /me/sentences/{id}` | 내가 추가한 문장 |
+| `GET /me/history?limit=N` | 내 평가 기록 (최신순) |
+| `GET /me/weak-phonemes?limit=N` | 자주 틀리는 소리 (오류 횟수 → 평균 GOP 순) |
+
+- **설정** (`.env`에만, 저장소에 넣지 않음): `GOOGLE_CLIENT_IDS`(플랫폼별 클라이언트 ID JSON 배열), `JWT_SECRET`(32자 이상, `python -c "import secrets; print(secrets.token_urlsafe(48))"`). 없으면 로그인·`/me`는 503 `auth_not_configured`.
+- **구글 토큰 검증** (`app/services/auth.py` `GoogleVerifier`):
+  - `id_token`: 구글 공개키(JWKS)로 **서명을 서버에서 직접 검증**하고 `iss`(구글), `aud`(우리 클라이언트 ID), `exp`를 확인. 공개키는 캐시하고, 모르는 `kid`면 다시 받되 최소 60초 간격(엉터리 토큰으로 구글을 반복 호출하지 않게).
+  - `access_token`: 구글 tokeninfo 로 조회하고 `aud`/`azp`가 우리 클라이언트 ID 인지 확인 — **다른 앱용으로 발급된 토큰으로 로그인하는 것을 막는다.**
+  - 사용자 식별은 `(provider, 구글 sub)`. 이메일은 바뀔 수 있어 식별에 쓰지 않고, 구글이 확인한(`email_verified`) 경우에만 저장.
+- **자체 JWT**: HS256, `sub`=사용자 ID, `iss`/`aud` 고정, 유효 `JWT_EXPIRE_MINUTES`(7일, 임시). 갱신 토큰 없음(만료되면 다시 로그인).
+- **인증 의존성** (`app/api/deps.py`): `CurrentUser`(필수 → 없거나 잘못되면 401 + `WWW-Authenticate: Bearer`), `OptionalUser`(`/evaluate` — 헤더가 없으면 비로그인, **헤더가 있는데 잘못되면 401**).
+- **`/evaluate` 기록**: 로그인한 경우에만 `evaluations`에 저장(`user_id`, `retry_reason` 포함). 비로그인은 평가만 하고 저장하지 않는다.
+- **테스트**: 제공자 검증기를 `ProviderVerifier` 인터페이스로 감싸 가짜 검증기(`tests/conftest.py` `FakeVerifier`, `login` 픽스처)로 바꿔 끼운다. 실제 `GoogleVerifier`도 테스트용 RSA 키로 서명한 구글 형식 토큰과 모킹한 JWKS·tokeninfo 로 검증한다(`tests/test_auth.py`).
 
 ## 개발: mock 모델 전용 입력 (앱 팀 문서에는 없음)
 

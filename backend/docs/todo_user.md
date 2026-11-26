@@ -6,7 +6,7 @@
 - **임시값**: 동작하도록 넣어 둔 값. 근거 없이 정한 출발점이므로 반드시 다시 정해야 한다.
 - **미정**: 값이 비어 있거나(`null`/`None`) 기능이 아직 없다.
 
-최종 갱신: 2026-11-26 (8단계 완료 시점)
+최종 갱신: 2026-11-26 (9단계 완료 시점)
 
 > ### ⚠ 8단계에서 공개 모델(실제 CTC 모델)로 확인한 결과 — **임계값 재검토 필요**
 >
@@ -154,7 +154,13 @@
 |---|---|---|---|
 | 단어 하이라이트 기준 `error_prob` | **미정** | `configs/thresholds.yaml` | 앱 팀 협의 (단, `error_prob` 자체가 아직 임시 계산 — 2절 참고) |
 | 운영 CORS 허용 origin `CORS_ORIGINS` | **임시값** `["*"]` (개발용) | `app/core/config.py` | 배포 도메인 |
-| 로그인 방식, `users` 인증 식별자 컬럼 | **미정** | `app/db/models.py` | 로그인 방식(이메일/소셜/기기 ID) 결정. 결정 후 `/evaluate` 평가 기록 저장 연결 |
+| 구글 클라이언트 ID `GOOGLE_CLIENT_IDS` | **미정** (비어 있음 → 로그인 503) | `.env` | Google Cloud 콘솔에서 앱 플랫폼별(Android: 패키지명+SHA-1, iOS: 번들 ID, Web) OAuth 클라이언트 ID 발급 → 모두 넣기. 앱 팀이 토큰을 받을 때 쓰는 ID 와 같아야 한다 |
+| 자체 토큰 서명 키 `JWT_SECRET` | **미정** (비어 있음 → 로그인 503) | `.env` | `python -c "import secrets; print(secrets.token_urlsafe(48))"` 로 만들어 `.env` 와 운영 서버에만 넣기. 바꾸면 기존 로그인이 모두 풀린다 |
+| 토큰 유효 시간 `JWT_EXPIRE_MINUTES` | **임시값** 7일, 갱신 토큰 없음 | `app/core/config.py` | 보안과 편의 사이 결정. 짧게 하려면 갱신 토큰(refresh token) 구현이 필요 |
+| 실제 구글 로그인 확인 | **미확인** (테스트는 가짜 검증기 + 테스트 서명 토큰) | — | 클라이언트 ID 발급 후 앱(또는 Google OAuth Playground)에서 받은 실제 id_token 으로 `POST /auth/login` 확인 |
+| 회원 탈퇴(계정·기록 삭제) API | **없음** | — | 앱 정책상 필요하면 `DELETE /me` 추가 (개인정보 처리 방침과 함께) |
+| `/evaluate` 와 내 문장(`sentences.id`) 연결 | **없음** (평가 기록은 문장 텍스트만 저장) | `app/services/pipeline.py` | 문장별 기록·진척도가 필요하면 `/evaluate` 에 `sentence_id` 를 받아 `evaluations.sentence_id` 에 저장 |
+| 자주 틀리는 소리 집계 범위 `WEAK_PHONEME_WINDOW` / 최소 횟수 `WEAK_PHONEME_MIN_COUNT` | **임시값** 최근 100개 / 3회 | `app/core/config.py` | 실제 사용 데이터로 조정. 지금 오류 판정 기준이 Mock 기준이라(맨 위 경고) 결과도 그만큼 임시 |
 
 ## 8. 데이터
 
