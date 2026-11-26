@@ -1,0 +1,33 @@
+{
+  "_comment": "AI Hub 교육용 한국인의 영어 음성 데이터: IPA 토큰 -> ARPAbet 39 (강세 없음). phoneme_training/data/ipa.py 가 읽는다. 순서: ignore_chars 제거 -> blank_token 제거 -> merge_pairs(이중모음) -> er_merge(옵션) -> lone_vowels -> map. map 에 없는 기호는 '매핑 안 됨'으로 집계되고 그 문장은 제외된다.",
+  "blank_token": "***",
+  "ignore_chars": ["ˈ", "ˌ", "ː", "ˑ", "̃", "̩", "̯", "ʰ"],
+  "junk_symbols": ["c", "y", "'", "-", "x", "q", "é"],
+  "merge_pairs": {
+    "a ɪ": "AY",
+    "a ʊ": "AW",
+    "e ɪ": "EY",
+    "o ʊ": "OW",
+    "ɔ ɪ": "OY"
+  },
+  "er_merge": {
+    "_comment": "schwa 계열 + r 이 음절 끝(다음이 모음이 아님)일 때 ER 로 합친다. 다음 토큰이 모음이면 'the rain' 의 ə r eɪ 처럼 r 이 다음 음절 첫소리이므로 합치지 않는다.",
+    "first": ["ə", "ɜ"],
+    "r": ["r", "ɹ"]
+  },
+  "lone_vowels": {
+    "_comment": "이중모음으로 합쳐지지 않고 홀로 남은 a/e/o. 데이터가 /eɪ/·/oʊ/ 를 두 기호로 쓰므로 홀로 쓰인 것은 단모음으로 본다.",
+    "a": "AA",
+    "e": "EH",
+    "o": "OW"
+  },
+  "map": {
+    "ɑ": "AA", "ɒ": "AA", "æ": "AE", "ʌ": "AH", "ə": "AH", "ɐ": "AH", "ɔ": "AO",
+    "ɛ": "EH", "ɜ": "ER", "ɝ": "ER", "ɚ": "ER", "ɪ": "IH", "i": "IY", "ʊ": "UH", "u": "UW",
+    "aɪ": "AY", "aʊ": "AW", "eɪ": "EY", "oʊ": "OW", "ɔɪ": "OY",
+    "b": "B", "tʃ": "CH", "ʧ": "CH", "d": "D", "ð": "DH", "f": "F", "ɡ": "G", "g": "G", "h": "HH",
+    "dʒ": "JH", "ʤ": "JH", "k": "K", "l": "L", "ɫ": "L", "m": "M", "n": "N", "ŋ": "NG", "p": "P",
+    "r": "R", "ɹ": "R", "s": "S", "ʃ": "SH", "t": "T", "ɾ": "T", "θ": "TH", "v": "V", "w": "W",
+    "j": "Y", "z": "Z", "ʒ": "ZH"
+  }
+}
