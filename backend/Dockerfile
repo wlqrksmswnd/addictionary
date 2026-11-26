@@ -24,6 +24,7 @@ COPY migrations ./migrations
 COPY docs ./docs
 COPY data ./data
 COPY configs ./configs
+COPY scripts ./scripts
 
 EXPOSE 8000
 # 마이그레이션 적용 후 서버 시작
