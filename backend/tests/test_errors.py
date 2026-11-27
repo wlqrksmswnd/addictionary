@@ -94,7 +94,7 @@ def test_vowel_substitution_does_not_create_insertion():
 def test_candidate_outside_list_is_not_judged():
     res = evaluate("I think so.", subs={"TH": "Z"})  # Z 는 TH 의 혼동 후보가 아님
     th = flat(res)[1]
-    assert th.score == 0.0  # 점수는 낮지만
+    assert th.score < get_settings().LOW_SCORE_TIP_THRESHOLD  # 점수는 낮지만
     assert th.error_type is None and th.heard == "TH"  # 유형은 판정하지 않는다 (탈락으로도 오판하지 않음)
     assert th.tip == CORRECTIONS["low_score"]["general"]  # 대신 일반 안내 문구
 

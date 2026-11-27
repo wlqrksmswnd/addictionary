@@ -105,7 +105,7 @@ def test_mock_substitution_reaches_response(client, recording):
     th = body.words[1].phonemes[0]
     assert (th.expected, th.heard, th.error_type) == ("TH", "S", "substitution") and th.tip
     perfect = ok_body(post(client, recording, "I think so.")).sentence.score
-    assert body.sentence.score < perfect - 20  # 최솟값 가중치로 한 음소 실수도 크게 반영
+    assert body.sentence.score < perfect - 10  # 한 음소 실수도 문장 점수에 반영 (평균 + 최솟값 가중치)
 
 
 def test_tts_reference_intonation(client, recording, mock_http, monkeypatch):

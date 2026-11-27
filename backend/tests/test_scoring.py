@@ -14,7 +14,9 @@ from app.services.scoring import evaluate_phonemes
 from app.services.validity import min_align_confidence
 
 SENTENCES = ["I think so.", "Walk down the street.", "Thank you very much."]
-HIGH, LOW = 90.0, 20.0
+# 틀린 음소는 '낮은 점수 안내 기준'(LOW_SCORE_TIP_THRESHOLD 50) 미만이어야 한다. Mock 의 틀린 음소 GOP 는 약 -5.86 →
+# 기본 GOP_SCORE_FLOOR -10 에서 약 41점 (FLOOR -5 였을 때는 0점)
+HIGH, LOW = 90.0, 50.0
 
 
 def mel_for(g2p, frames_per_phoneme=8):
@@ -124,8 +126,8 @@ def test_word_score_min(monkeypatch):
     g2p = sentence_to_phonemes("think")
     lp = MockPhonemeModel(g2p.phonemes, substitutions={0: "S"}).predict(mel_for(g2p))
     word = evaluate_phonemes(lp, g2p).words[0]
-    assert word.score == min(p.score for p in word.phonemes) == 0.0
-    assert word.error_prob == 1.0
+    assert word.score == min(p.score for p in word.phonemes) < LOW
+    assert word.error_prob == pytest.approx(round(1 - word.score / 100, 3))
 
 
 def test_fits_response_schema():

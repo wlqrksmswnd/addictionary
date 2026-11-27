@@ -56,9 +56,9 @@
 
 | 항목 | 현재 | 위치 | 필요한 판단 | 결정에 필요한 정보 |
 |---|---|---|---|---|
-| GOP 0~100 환산 `GOP_SCORE_FLOOR` / `GOP_SCORE_CEIL` | **임시값** -5.0(0점) / 0.0(100점) | `config.py` | 기준값 | 실제 모델의 정상·오류 발음 GOP 분포. 맞게 읽으면 거의 모두 0 이었음(리포트 3절) |
+| GOP 0~100 환산 `GOP_SCORE_FLOOR` / `GOP_SCORE_CEIL` | **임시값** -10.0(0점) / 0.0(100점) (2026-11-28 조합 B, 이전 -5.0) | `config.py` | 기준값 | 실제 모델의 정상·오류 발음 GOP 분포. 맞게 읽으면 거의 모두 0 이었음(리포트 3절) |
 | 단어 점수 집계 `WORD_SCORE_AGG` | **임시값** mean | `config.py` | mean / min | 사람이 매긴 단어 점수와 비교 |
-| 문장 점수 가중치 `SENTENCE_SCORE_W_MEAN` / `SENTENCE_SCORE_W_MIN` | **임시값** 0.7 / 0.3 | `config.py` | 가중치 | 사람이 매긴 문장 점수와 비교 (최솟값 비중이 크면 한 음소 실수에 민감) |
+| 문장 점수 가중치 `SENTENCE_SCORE_W_MEAN` / `SENTENCE_SCORE_W_MIN` | **임시값** 0.9 / 0.1 (2026-11-28 조합 B, 이전 0.7 / 0.3) | `config.py` | 가중치 | 사람이 매긴 문장 점수와 비교 (최솟값 비중이 크면 한 음소 실수에 민감) |
 | 문장 점수의 억양 비중 `INTONATION_WEIGHT` (native 기준일 때만) | **임시값** 0.2 | `config.py` | 비중 | 기획 + 사용자 평가 |
 | 삽입 감점 `INSERTION_PENALTY` (삽입 1개당) | **임시값** 10점 (1~100) | `config.py` | 감점 크기 | 사람 평가와 비교 |
 | 문장 점수의 삽입 감점 방식 | **임시** 단어별 감점의 평균(감점×삽입 수÷단어 수), 삽입이 있으면 최대 99.9 | `app/models/calibrator_formula.py` | 방식 | 긴 문장일수록 감점이 작아지는 것이 괜찮은지 |
@@ -70,7 +70,7 @@
 
 | 항목 | 현재 | 위치 | 필요한 판단 | 결정에 필요한 정보 |
 |---|---|---|---|---|
-| 치환 기준 `SUBSTITUTION_MIN_PROB_DIFF` | **임시값** 0.2 | `config.py`, `app/services/errors.py` | 기준값 | 혼동 음소쌍(TH/S, R/L 등) 오류 녹음과 정상 녹음의 확률 차이 분포 |
+| 치환 기준 `SUBSTITUTION_MIN_PROB_DIFF` | **임시값** 0.4 (2026-11-28 조합 B, 이전 0.2) | `config.py`, `app/services/errors.py` | 기준값 | 혼동 음소쌍(TH/S, R/L 등) 오류 녹음과 정상 녹음의 확률 차이 분포 |
 | 탈락 기준 `DELETION_MAX_SEC` / `DELETION_MAX_PROB` | **임시값** 0.04초 / 0.3. 2026-11-28: 확률을 **blank 제외 음소 확률**로 판정하도록 변경 (맞게 낸 소리 오판 해소) | `config.py`, `app/services/errors.py` | 기준값. 실제 모델은 정렬 구간이 거의 모두 0.02~0.04초라 길이 조건은 사실상 항상 통과 → 확률 조건만 의미가 있음 | 탈락한 음소 녹음의 blank 제외 확률 분포 (design_notes '실제 모델 확인 결과') |
 | 탈락 범위 `DELETION_SCOPE` | **임시값** consonant | `config.py` | 단어 끝 자음만으로 좁힐지 | 단어 중간 탈락 오판 빈도 |
 | 삽입 기준 `INSERTION_MIN_PROB` / `INSERTION_MIN_SEC` | **임시값** 0.5 / 0.06초. **실제 모델에서는 사실상 동작하지 않음** — 학습 모델은 소리마다 1프레임(0.02초)만 내서 모음이 3프레임(0.06초) 이상 이어지는 일이 거의 없다 | `config.py`, `app/services/errors.py` | 판정 방식을 바꿀지 (예: 1프레임 스파이크 + blank 제외 확률, 또는 자유 디코딩(greedy) 결과와 정답 음소열 비교) | '으' 삽입 녹음 (예: "desk" → "데스크") 몇 개 |
