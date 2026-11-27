@@ -1,8 +1,11 @@
 """AI Hub '교육용 한국인의 영어 음성 데이터' 어댑터.
 
 라벨 JSON (utf-8-sig)
-- itemScript.contents[0]: sentence, transAnsw(표준 발음 IPA), phonemeText(실제 발음 IPA), tagging(C/I/D/S/O)
-  세 시퀀스는 공백 구분 토큰이고 길이가 같다. 빈칸은 '***'.
+- itemScript.contents: 문장 목록 (한 파일에 여러 문장이 들어 있을 수 있다). 문장마다 sentence,
+  transAnsw(표준 발음 IPA), phonemeText(실제 발음 IPA), tagging(C/I/D/S/O). 세 시퀀스는 공백 구분 토큰이고
+  문장 안에서 길이가 같다. 빈칸은 '***'.
+  음성은 파일의 문장 전체를 읽은 것이므로 **contents 의 모든 문장을 순서대로 공백으로 이어 붙여** 한 발화로 쓴다
+  (첫 문장만 쓰면 나머지 문장이 '삽입'으로 잡혀 PER 이 크게 오른다).
 - itemScript.rating: articulationScore, prosodyScore / recorder.recorderId: 화자 / fileNm + ".wav": 음성
 
 학습 정답 = phonemeText 에서 '***' 를 뺀 열을 IPA→ARPAbet 39 로 바꾼 것 (data/ipa.py, configs/ipa_to_arpabet.json).
@@ -13,7 +16,11 @@ transAnsw(표준 발음)와 tagging 은 정답에 쓰지 않고 Sample.meta 에 
 <cache_dir>/aihub_speaker_split.json 에 저장되고, 이후에는 이 파일을 그대로 쓴다.
 train 만 학습 소스가 될 수 있고 valid/test 는 is_eval_split=True (mixing.py 가 학습 유입을 거부).
 
-제외 규칙 (첫 번째로 걸린 이유 하나로 집계 → 변환 리포트 JSON)
+제외 규칙 (첫 번째로 걸린 이유 하나로 집계 → 변환 리포트 JSON). 문장 하나라도 걸리면 파일 전체를 제외한다.
+- null_field: 어느 문장이든 필드가 비었거나 contents 가 없음
+- length_mismatch: 어느 문장이든 transAnsw/phonemeText/tagging 토큰 수가 다름 (이어 붙이기 전에 문장별로 검사 —
+  이어 붙인 뒤 길이가 우연히 맞는 경우를 막는다)
+- 그 뒤 검사는 이어 붙인 결과에 적용
 bad_json · null_field · length_mismatch · tag_O · bad_tag · junk_standard(표준 쪽 쓰레기 기호) ·
 unmapped_standard · unmapped_actual · empty_actual · audio_missing
 
@@ -106,6 +113,10 @@ def _get(d: Any, *keys: Any) -> Any:
     return d
 
 
+def _empty(v: Any) -> bool:
+    return v is None or (isinstance(v, str) and not v.strip())
+
+
 def parse_label(path: Path, conv: IpaConverter, stats: ConversionStats) -> Record | None:
     """라벨 JSON 하나 → Record, 제외면 None (stats 에 이유 기록)."""
     stats.labels += 1
@@ -115,16 +126,22 @@ def parse_label(path: Path, conv: IpaConverter, stats: ConversionStats) -> Recor
     except (json.JSONDecodeError, UnicodeDecodeError):
         stats.exclude("bad_json", where)
         return None
-    c = _get(d, "itemScript", "contents", 0)
-    fields = {k: _get(c, k) for k in ("sentence", "transAnsw", "phonemeText", "tagging")}
+    contents = _get(d, "itemScript", "contents")
     speaker, file_nm = _get(d, "recorder", "recorderId"), _get(d, "fileNm")
-    if any(v is None or (isinstance(v, str) and not v.strip()) for v in (*fields.values(), speaker, file_nm)):
+    keys = ("sentence", "transAnsw", "phonemeText", "tagging")
+    sentences = [{k: _get(c, k) for k in keys} for c in contents] if isinstance(contents, list) else []
+    if not sentences or any(_empty(v) for f in sentences for v in f.values()) or _empty(speaker) or _empty(file_nm):
         stats.exclude("null_field", where)
         return None
-    std, act, tag = (str(fields[k]).split() for k in ("transAnsw", "phonemeText", "tagging"))
-    if not (len(std) == len(act) == len(tag)):
-        stats.exclude("length_mismatch", where)
-        return None
+    # 문장별로 토큰 수 검사 (이어 붙인 뒤 길이가 우연히 맞는 경우를 막는다)
+    for f in sentences:
+        n_std, n_act, n_tag = (len(str(f[k]).split()) for k in ("transAnsw", "phonemeText", "tagging"))
+        if not (n_std == n_act == n_tag):
+            stats.exclude("length_mismatch", where)
+            return None
+    # 모든 문장을 순서대로 공백으로 이어 붙인다 (음성은 문장 전체를 읽은 것)
+    joined = {k: " ".join(str(f[k]).strip() for f in sentences) for k in keys}
+    std, act, tag = (joined[k].split() for k in ("transAnsw", "phonemeText", "tagging"))
     if "O" in tag:
         stats.exclude("tag_O", where)
         return None
@@ -158,7 +175,7 @@ def parse_label(path: Path, conv: IpaConverter, stats: ConversionStats) -> Recor
     stats.er_candidates_actual += cand
     stats.er_sentences_actual += cand > 0
     rating = _get(d, "itemScript", "rating") or {}
-    return Record(str(file_nm), str(speaker), str(fields["sentence"]), std, act, tag, actual.phonemes,
+    return Record(str(file_nm), str(speaker), joined["sentence"], std, act, tag, actual.phonemes,
                   canon.phonemes, {k: rating.get(k) for k in ("articulationScore", "prosodyScore")}, str(path))
 
 

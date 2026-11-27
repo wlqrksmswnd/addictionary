@@ -1,4 +1,4 @@
-"""가짜 AI Hub 라벨/음성 생성 (실제 형식: utf-8-sig JSON, itemScript.contents[0], recorder.recorderId, fileNm)."""
+"""가짜 AI Hub 라벨/음성 생성 (실제 형식: utf-8-sig JSON, itemScript.contents[] (문장 여러 개 가능), recorder.recorderId, fileNm)."""
 
 from __future__ import annotations
 
@@ -19,6 +19,14 @@ def label(file_nm: str, speaker: str | None, sentence: str | None, std: str | No
             "rating": {"articulationScore": art, "prosodyScore": pro},
         },
     }
+
+
+def multi_label(file_nm: str, speaker: str | None, sentences: list[tuple], art: float = 3.5, pro: float = 3.0) -> dict:
+    """contents 에 문장이 여러 개인 라벨. sentences = [(sentence, transAnsw, phonemeText, tagging), ...]"""
+    d = label(file_nm, speaker, None, None, None, None, art, pro)
+    d["itemScript"]["contents"] = [{"sentence": s, "transAnsw": std, "phonemeText": act, "tagging": tag}
+                                   for s, std, act, tag in sentences]
+    return d
 
 
 def write_label(root: Path, d: dict, name: str | None = None) -> Path:

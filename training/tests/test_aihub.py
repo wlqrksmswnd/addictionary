@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 
 import pytest
-from aihub_fake import label, make_dataset, write_label, write_wav
+from aihub_fake import label, make_dataset, multi_label, write_label, write_wav
 
 from phoneme_training.data.aihub import (AihubAdapter, ConversionStats, parse_label, scan, split_speakers)
 from phoneme_training.data.ipa import IpaConverter
@@ -88,6 +88,66 @@ def test_parse_and_exclusions(tmp_path, conv):
     assert good.phonemes == ["AY", "S", "IH", "NG", "K"]
     assert good.canonical == ["AY", "TH", "IH", "NG", "K"]
     assert good.tagging == ["C", "C", "S", "C", "C", "C"] and good.rating["articulationScore"] == 3.5
+
+
+# ---------------------------------------------------------------------------
+# contents 에 문장이 여러 개인 라벨: 모든 문장을 이어 붙이고, 하나라도 걸리면 파일 전체 제외
+# ---------------------------------------------------------------------------
+THINK = ("I think", "a ɪ θ ɪ ŋ k", "a ɪ s ɪ ŋ k", "C C S C C C")
+SAY_NO = ("say no", "s e ɪ n o ʊ", "s e *** n o ***", "C C D C C D")
+TEACHER = ("the teacher", "ð ə t i tʃ ə r", "d ə t i tʃ ə r", "S C C C C C C")
+
+
+def _parse_one(tmp_path, conv, d: dict):
+    stats = ConversionStats()
+    rec = parse_label(write_label(tmp_path / "labels", d), conv, stats)
+    return rec, stats
+
+
+def test_multi_sentence_contents_are_joined_in_order(tmp_path, conv):
+    rec, stats = _parse_one(tmp_path, conv, multi_label("m2", "R1", [THINK, SAY_NO, TEACHER]))
+    assert rec is not None and not stats.excluded
+    parts = [THINK, SAY_NO, TEACHER]
+    # (a) 음소가 문장 순서대로 이어 붙는다 (첫 문장만 쓰던 버그: contents[0] 만 정답)
+    assert rec.phonemes == [p for _, _, act, _ in parts for p in conv.convert(act.split()).phonemes]
+    assert rec.canonical == [p for _, std, _, _ in parts for p in conv.convert(std.split()).phonemes]
+    assert rec.phonemes[:5] == ["AY", "S", "IH", "NG", "K"] and rec.phonemes[-4:] == ["T", "IY", "CH", "ER"]
+    assert rec.sentence == "I think say no the teacher"
+    assert rec.tagging == " ".join(t for *_, t in parts).split()
+    assert len(rec.standard) == len(rec.actual) == len(rec.tagging) == 6 + 6 + 7
+
+
+def test_multi_sentence_one_tag_o_excludes_whole_file(tmp_path, conv):
+    # (b) 두 번째 문장에만 O 태그
+    rec, stats = _parse_one(tmp_path, conv, multi_label(
+        "m_tagO", "R1", [THINK, ("hi", "h a ɪ", "h a ɪ", "C O C")]))
+    assert rec is None and dict(stats.excluded) == {"tag_O": 1}
+
+
+def test_multi_sentence_length_checked_per_sentence(tmp_path, conv):
+    # (c) 문장별 토큰 수가 다르면 제외. 이어 붙이면 6/6/6 으로 우연히 맞는 경우도 걸러야 한다
+    bad1 = ("hi", "h a ɪ", "h a", "C C C")           # 3 / 2 / 3
+    bad2 = ("hi", "h a ɪ", "h a ɪ ə", "C C C")       # 3 / 4 / 3  → 합치면 6 / 6 / 6
+    rec, stats = _parse_one(tmp_path, conv, multi_label("m_len", "R1", [bad1, bad2]))
+    assert rec is None and dict(stats.excluded) == {"length_mismatch": 1}
+    rec, stats = _parse_one(tmp_path, conv, multi_label("m_len2", "R1", [THINK, bad1]))
+    assert rec is None and dict(stats.excluded) == {"length_mismatch": 1}
+
+
+@pytest.mark.parametrize("contents", [
+    [THINK, ("say no", "s e ɪ n o ʊ", None, "C C D C C D")],  # 한 문장만 필드 없음
+    [THINK, ("say no", "s e ɪ n o ʊ", "s e *** n o ***", "  ")],  # 빈 문자열
+    [],  # 문장 없음
+])
+def test_multi_sentence_null_field_excludes_whole_file(tmp_path, conv, contents):
+    rec, stats = _parse_one(tmp_path, conv, multi_label("m_null", "R1", contents))
+    assert rec is None and dict(stats.excluded) == {"null_field": 1}
+
+
+def test_multi_sentence_later_junk_excludes_whole_file(tmp_path, conv):
+    rec, stats = _parse_one(tmp_path, conv, multi_label(
+        "m_junk", "R1", [THINK, ("hi", "h a ɪ c", "h a ɪ k", "C C C S")]))
+    assert rec is None and dict(stats.excluded) == {"junk_standard": 1}
 
 
 def test_speaker_split_ratio_and_determinism():
