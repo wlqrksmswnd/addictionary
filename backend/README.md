@@ -95,6 +95,26 @@ python -m scripts.demo             # 다른 터미널에서 시연
   `/evaluate` 는 503 이며 원인(예: `체크포인트 파일이 없습니다: …`)은 서버 로그에 남는다.
 - 학습 팀 내보내기(`phoneme_model.pt` + `export_info.json` + `vocab.json`)는 **폴더째** 두고 `MODEL_CHECKPOINT_PATH` 로
   `phoneme_model.pt` 를 가리킨다. `export_info.json` 의 입력 종류(waveform)·음소 순서·`mel_center` 를 읽어 검사한다.
+
+**학습 모델 파일 두는 곳** — 모델 파일은 **`backend/checkpoints/` 에 두고 git 에는 올리지 않는다** (`.gitignore`·`.dockerignore`
+에서 제외, 파일은 팀 공유 드라이브 등으로 전달).
+
+```
+backend/checkpoints/
+├─ phoneme_model.pt      모델 본체 (TorchScript)
+├─ vocab.json            음소 순서 (규약과 다르면 로드 실패)
+├─ export_info.json      입력 종류(waveform)·mel_center 등
+└─ verify_report.json    학습 쪽 규약 검사 결과
+```
+
+`.env`:
+```
+MODEL_BACKEND=custom
+MODEL_CHECKPOINT_PATH=checkpoints/phoneme_model.pt
+```
+- 로컬(uvicorn): 위 설정만으로 `backend/checkpoints/` 를 읽는다.
+- Docker: `docker-compose.yml` 이 `./checkpoints` 를 컨테이너의 `/app/checkpoints` 에 읽기 전용으로 연결한다 (이미지에는 넣지
+  않음). 설정을 바꾼 뒤 `docker compose up -d --force-recreate api`, `/health` 의 `model_status` 가 `"ready"` 면 성공.
 - 모델 점검 리포트: `python -m scripts.check_model --backend public` → `configs/thresholds_report.md`.
 - 상세: [`docs/design_notes.md`](docs/design_notes.md) '모델 어댑터 상세'.
 

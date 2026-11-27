@@ -30,6 +30,9 @@ services:
       - "${API_PORT:-8000}:8000"
     volumes:
       - tts-cache:/app/data/tts_cache  # 생성한 TTS 음성 캐시 (재시작해도 다시 생성하지 않음)
+      # 학습 모델 (phoneme_model.pt, vocab.json, export_info.json …). 이미지에 넣지 않고(.dockerignore) 읽기 전용으로 연결.
+      # .env 에 MODEL_BACKEND=custom, MODEL_CHECKPOINT_PATH=checkpoints/phoneme_model.pt
+      - ./checkpoints:/app/checkpoints:ro
     depends_on:
       mysql:
         condition: service_healthy
