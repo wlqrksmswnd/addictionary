@@ -77,12 +77,17 @@ def features(waveform: torch.Tensor) -> torch.Tensor:      # waveform: [N] float
 | 판별 | 체크포인트 옆 `export_info.json` 의 `"input_type": "waveform"` (권장), 없으면 `"input"` 설명의 첫 단어 `waveform…`. 또는 `.env` 의 `CUSTOM_MODEL_INPUT=waveform` |
 
 `export_info.json` 에 아래 값이 있으면 백엔드가 로드할 때 함께 검사한다 (다르면 로드 실패 + 이유를 로그에):
-- `classes`: 3절 음소 순서와 같아야 한다
+- `classes`: 3절 음소 순서와 같아야 한다 (체크포인트 옆 **`vocab.json`**(음소 40개 리스트)도 같은 순서인지 검사)
 - `mel_center`: 백엔드 `MEL_CENTER` 와 같아야 한다 (출력 프레임 수 공식이 바뀌므로)
 - `sample_rate`: 16000
 
 전달 방법: export 폴더(`phoneme_model.pt`, `export_info.json`, `vocab.json`, `verify_report.json`)를 **통째로** 두고
 `MODEL_CHECKPOINT_PATH` 로 `phoneme_model.pt` 를 가리킨다.
+음소 순서가 다르면 서버 시작 시 모델을 미리 로드하는 단계에서 바로 실패한다 (서버는 떠서 `/health` 의
+`model_status` 가 `"error"`, 원인은 서버 로그, `/evaluate` 는 503). 순서가 틀린 모델로 엉뚱하게 채점하지 않기 위해서다.
+
+실제 모델 예 (2026-11-27, wav2vec2-base + CTC, stage2_aihub best): 백엔드 torch 2.11 에서 로드 0.6초 + 자체 시험
+1.4초, CPU 추론 2초 음성 약 0.35초. 내보낸 쪽 torch 는 2.15 였지만 TorchScript 로드에 문제 없었다.
 
 ---
 
@@ -184,4 +189,4 @@ MODEL_BACKEND=custom MODEL_CHECKPOINT_PATH=... python -m scripts.check_model
 | 버전 | 날짜 | 내용 |
 |---|---|---|
 | v1 | 2026-11-26 | 초안 |
-| v2 | 2026-11-27 | 원본 파형 입력(2-1절) 추가: `export_info.json` 으로 입력 종류 판별, classes·mel_center·sample_rate 검사. 멜 규약·음소 표는 그대로 |
+| v2 | 2026-11-27 | 원본 파형 입력(2-1절) 추가: `export_info.json` 으로 입력 종류 판별, classes·mel_center·sample_rate 검사, `vocab.json` 음소 순서 검사. 멜 규약·음소 표는 그대로 |

@@ -4,7 +4,8 @@
 - export_info.json 과 백엔드 설정 일치 검사 (classes, mel_center, sample_rate)
 - 출력 규약 (T // 2 프레임, 40 클래스, log_softmax) 위반은 로드 시점에 명확한 에러
 - 파이프라인(/evaluate)이 파형 모델로 정렬·점수까지 끝까지 도는지
-- 학습 팀 CPU 스모크 테스트가 만든 실제 내보내기 산출물로 같은 확인 (TRAINING_EXPORT_DIR 이 있을 때만)
+- vocab.json 음소 순서가 규약과 다르면 로드 실패 (서버 시작 시 미리 로드 단계에서 드러남)
+- 실제 학습 모델(backend/checkpoints/phoneme_model.pt, 또는 TRAINING_EXPORT_DIR)로 같은 확인 — 파일이 있을 때만
 
 학습이 안 된 모델이라 점수 값의 의미는 검증 대상이 아니다.
 """
@@ -125,6 +126,47 @@ def test_mel_model_is_unchanged(tmp_path, monkeypatch):
 # ---------------------------------------------------------------------------
 # export_info.json 과 백엔드 설정 일치
 # ---------------------------------------------------------------------------
+def test_vocab_json_order_checked(tmp_path, monkeypatch):
+    path = save_waveform_export(tmp_path)
+    _use(monkeypatch, path)
+    assert CustomPhonemeModel().vocab_checked is True  # 규약과 같은 vocab.json → 통과
+    swapped = list(PHONEMES)
+    swapped[32], swapped[29] = swapped[29], swapped[32]  # TH ↔ S
+    (tmp_path / "vocab.json").write_text(json.dumps(swapped), encoding="utf-8")
+    with pytest.raises(ModelLoadError, match=r"vocab\.json 의 음소 순서.*인덱스 29: 'TH' ≠ 규약 'S'"):
+        CustomPhonemeModel()
+
+
+@pytest.mark.parametrize("content", ['["<blank>", "AA"]', '{"0": "<blank>"}', "{not json"])
+def test_vocab_json_wrong_size_or_format(tmp_path, monkeypatch, content):
+    path = save_waveform_export(tmp_path)
+    (tmp_path / "vocab.json").write_text(content, encoding="utf-8")
+    _use(monkeypatch, path)
+    with pytest.raises(ModelLoadError, match=r"vocab\.json"):
+        CustomPhonemeModel()
+
+
+def test_missing_vocab_json_is_allowed(tmp_path, monkeypatch):
+    path = save_waveform_export(tmp_path)
+    (tmp_path / "vocab.json").unlink()
+    _use(monkeypatch, path)
+    assert CustomPhonemeModel().vocab_checked is False
+
+
+def test_server_start_fails_model_load_on_vocab_mismatch(tmp_path, monkeypatch, caplog):
+    """음소 순서가 다르면 첫 요청이 아니라 서버 시작(미리 로드) 때 실패가 드러난다. 서버는 떠서 원인을 알려 준다."""
+    import logging
+
+    path = save_waveform_export(tmp_path)
+    (tmp_path / "vocab.json").write_text(json.dumps(list(reversed(PHONEMES))), encoding="utf-8")
+    _use(monkeypatch, path)
+    caplog.set_level(logging.ERROR)
+    with _client() as c:
+        assert any("음소 순서" in r.getMessage() for r in caplog.records)  # 요청 전에 이미 로그에
+        health = c.get("/health").json()
+    assert health["model_status"] == "error"
+
+
 def test_classes_mismatch(tmp_path, monkeypatch):
     swapped = list(PHONEMES)
     swapped[1], swapped[2] = swapped[2], swapped[1]
@@ -240,22 +282,23 @@ def test_evaluate_runs_with_waveform_checkpoint(tmp_path, monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# 학습 팀 CPU 스모크 테스트 산출물 (실제 export.py 결과물: tiny wav2vec2 TorchScript)
-# 만들기: training 브랜치에서 스모크 학습 → export → verify 후 그 export 폴더를 TRAINING_EXPORT_DIR 로 지정.
-# 산출물(모델 파일)은 저장소에 커밋하지 않으므로 없으면 건너뛴다.
+# 실제 학습 팀 내보내기 (export.py 결과물: phoneme_model.pt + export_info.json + vocab.json)
+# 기본: backend/checkpoints/ (학습한 모델을 넣어 두는 곳). TRAINING_EXPORT_DIR 로 다른 폴더(예: 스모크 산출물) 지정.
+# 모델 파일은 저장소에 커밋하지 않으므로 없으면 건너뛴다.
 # ---------------------------------------------------------------------------
-TRAINING_EXPORT_DIR = os.environ.get("TRAINING_EXPORT_DIR")
+EXPORT_DIR = Path(os.environ.get("TRAINING_EXPORT_DIR") or Path(__file__).resolve().parents[1] / "checkpoints")
 needs_training_export = pytest.mark.skipif(
-    not (TRAINING_EXPORT_DIR and (Path(TRAINING_EXPORT_DIR) / "phoneme_model.pt").is_file()),
-    reason="TRAINING_EXPORT_DIR (학습 팀 export 폴더: phoneme_model.pt + export_info.json) 가 없음")
+    not (EXPORT_DIR / "phoneme_model.pt").is_file(),
+    reason=f"실제 모델 없음: {EXPORT_DIR / 'phoneme_model.pt'} (TRAINING_EXPORT_DIR 로 지정 가능)")
 
 
 @needs_training_export
-def test_training_smoke_export_loads_and_meets_contract(monkeypatch):
-    folder = Path(TRAINING_EXPORT_DIR)
+def test_real_export_loads_and_meets_contract(monkeypatch):
+    folder = EXPORT_DIR
     _use(monkeypatch, folder / "phoneme_model.pt")
     model = CustomPhonemeModel()
     assert model.input_type == "waveform"
+    assert model.vocab_checked == (folder / "vocab.json").is_file()
     report = folder / "verify_report.json"
     if report.is_file():
         assert json.loads(report.read_text(encoding="utf-8"))["ok"] is True
@@ -267,6 +310,6 @@ def test_training_smoke_export_loads_and_meets_contract(monkeypatch):
 
 @needs_training_export
 @pytest.mark.skipif(not HAS_FFMPEG, reason="ffmpeg/ffprobe not installed")
-def test_training_smoke_export_runs_pipeline(tmp_path, monkeypatch):
-    _use(monkeypatch, Path(TRAINING_EXPORT_DIR) / "phoneme_model.pt", MIN_ALIGN_CONFIDENCE="-1000000")
+def test_real_export_runs_pipeline(tmp_path, monkeypatch):
+    _use(monkeypatch, EXPORT_DIR / "phoneme_model.pt", MIN_ALIGN_CONFIDENCE="-1000000")
     _evaluate_end_to_end(tmp_path)

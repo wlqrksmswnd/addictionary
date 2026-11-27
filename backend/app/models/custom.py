@@ -11,7 +11,8 @@
              백엔드는 정규화하지 않고 VAD 로 자른 파형을 그대로 넣는다 (평균 0·분산 1 정규화는 모델 안에서 한다).
 - auto     : 체크포인트 옆 export_info.json 의 "input_type"(mel|waveform) → 없으면 "input" 설명 문자열의 첫 단어로
              판별. export_info.json 이 없으면 mel.
-export_info.json 이 있으면 classes(음소 순서)·mel_center(출력 프레임 수 공식)·sample_rate 가 백엔드와 같은지도 검사한다.
+export_info.json 이 있으면 classes(음소 순서)·mel_center(출력 프레임 수 공식)·sample_rate 가 백엔드와 같은지,
+vocab.json 이 있으면 음소 순서가 규약과 같은지 검사한다 (다르면 로드 실패 → 서버 시작 시 미리 로드 단계에서 드러남).
 
 로드할 때 더미 입력으로 한 번 돌려 출력 규약(shape, 클래스 수, T // 2 프레임, 로그확률)을 미리 검사한다
 → 요청이 오기 전에 실패. CPU/GPU 는 MODEL_DEVICE(auto 면 자동), eval 모드, 추론은 torch.inference_mode.
@@ -140,15 +141,39 @@ def resolve_input_type(setting: str, info: dict[str, Any] | None, info_path: Pat
     return from_info
 
 
+def _check_phoneme_order(classes: Any, source: str) -> None:
+    """음소 순서(0 = blank, 1~39 = ARPAbet)가 규약(app.core.constants.PHONEMES)과 같은지. 다르면 ModelLoadError."""
+    if not isinstance(classes, list) or not all(isinstance(c, str) for c in classes):
+        raise ModelLoadError(f"{source} 의 음소 목록은 문자열 리스트여야 합니다.")
+    if tuple(classes) != PHONEMES:
+        first_diff = next((i for i, (a, b) in enumerate(zip(classes, PHONEMES, strict=False)) if a != b),
+                          min(len(classes), len(PHONEMES)))
+        got = classes[first_diff] if first_diff < len(classes) else "(없음)"
+        want = PHONEMES[first_diff] if first_diff < len(PHONEMES) else "(없음)"
+        raise ModelLoadError(
+            f"{source} 의 음소 순서가 백엔드 규약과 다릅니다 (개수 {len(classes)}/{len(PHONEMES)}, "
+            f"인덱스 {first_diff}: {got!r} ≠ 규약 {want!r}). 이대로 쓰면 음소가 엉뚱하게 채점되므로 로드하지 않습니다. "
+            "docs/model_contract.md 3절 순서로 학습·내보내기 했는지 확인하세요.")
+
+
+def check_vocab_file(checkpoint: Path) -> bool:
+    """체크포인트 옆 vocab.json 이 있으면 음소 순서를 검사한다. 있으면 True."""
+    path = checkpoint.parent / "vocab.json"
+    if not path.is_file():
+        return False
+    try:
+        vocab = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        raise ModelLoadError(f"vocab.json 을 읽을 수 없습니다: {path} ({e})") from e
+    _check_phoneme_order(vocab, path.name)
+    return True
+
+
 def check_export_info(info: dict[str, Any], info_path: Path, s: Settings) -> None:
     """export_info.json 에 적힌 값이 백엔드 규약·설정과 같은지 검사한다 (적혀 있는 항목만)."""
     classes = info.get("classes")
-    if classes is not None and tuple(classes) != PHONEMES:
-        first_diff = next((i for i, (a, b) in enumerate(zip(classes, PHONEMES, strict=False)) if a != b),
-                          min(len(classes), len(PHONEMES)))
-        raise ModelLoadError(
-            f"{info_path.name} 의 음소 순서(classes)가 백엔드와 다릅니다 (개수 {len(classes)}, "
-            f"인덱스 {first_diff}부터 다름). docs/model_contract.md 3절 순서로 학습·내보내기 했는지 확인하세요.")
+    if classes is not None:
+        _check_phoneme_order(classes, f"{info_path.name} (classes)")
     center = info.get("mel_center")
     if center is not None and bool(center) != s.MEL_CENTER:
         raise ModelLoadError(
@@ -180,6 +205,8 @@ class CustomPhonemeModel(PhonemeModel):
         self.input_type: InputType = resolve_input_type(s.CUSTOM_MODEL_INPUT, info, info_path)
         if info is not None:
             check_export_info(info, info_path, s)
+        # 음소 순서가 다르면 서버 시작(모델 미리 로드) 단계에서 바로 실패시킨다 → 첫 요청 전에 로그로 알림
+        self.vocab_checked = check_vocab_file(path)
         self.settings = s
         self.device = pick_device(s.MODEL_DEVICE)
         self.path = path
