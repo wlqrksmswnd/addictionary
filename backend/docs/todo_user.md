@@ -71,9 +71,9 @@
 | 항목 | 현재 | 위치 | 필요한 판단 | 결정에 필요한 정보 |
 |---|---|---|---|---|
 | 치환 기준 `SUBSTITUTION_MIN_PROB_DIFF` | **임시값** 0.2 | `config.py`, `app/services/errors.py` | 기준값 | 혼동 음소쌍(TH/S, R/L 등) 오류 녹음과 정상 녹음의 확률 차이 분포 |
-| 탈락 기준 `DELETION_MAX_SEC` / `DELETION_MAX_PROB` | **임시값** 0.04초 / 0.3 | `config.py` | 기준값 | 탈락한 음소와 짧게 발음된 음소의 정렬 길이·확률 분포 |
+| 탈락 기준 `DELETION_MAX_SEC` / `DELETION_MAX_PROB` | **임시값** 0.04초 / 0.3. 2026-11-28: 확률을 **blank 제외 음소 확률**로 판정하도록 변경 (맞게 낸 소리 오판 해소) | `config.py`, `app/services/errors.py` | 기준값. 실제 모델은 정렬 구간이 거의 모두 0.02~0.04초라 길이 조건은 사실상 항상 통과 → 확률 조건만 의미가 있음 | 탈락한 음소 녹음의 blank 제외 확률 분포 (design_notes '실제 모델 확인 결과') |
 | 탈락 범위 `DELETION_SCOPE` | **임시값** consonant | `config.py` | 단어 끝 자음만으로 좁힐지 | 단어 중간 탈락 오판 빈도 |
-| 삽입 기준 `INSERTION_MIN_PROB` / `INSERTION_MIN_SEC` | **임시값** 0.5 / 0.06초 | `config.py` | 기준값 | '으' 삽입 녹음의 모음 확률. 실제 CTC 모델은 blank 가 강해 낮춰야 할 수 있음 |
+| 삽입 기준 `INSERTION_MIN_PROB` / `INSERTION_MIN_SEC` | **임시값** 0.5 / 0.06초. **실제 모델에서는 사실상 동작하지 않음** — 학습 모델은 소리마다 1프레임(0.02초)만 내서 모음이 3프레임(0.06초) 이상 이어지는 일이 거의 없다 | `config.py`, `app/services/errors.py` | 판정 방식을 바꿀지 (예: 1프레임 스파이크 + blank 제외 확률, 또는 자유 디코딩(greedy) 결과와 정답 음소열 비교) | '으' 삽입 녹음 (예: "desk" → "데스크") 몇 개 |
 | 문장 맨 앞 삽입을 첫 단어에 붙이는 규칙 | 결정함 — 확인 필요 | `app/services/errors.py` | 이 규칙을 유지할지 | 앱 화면 표시 방식 |
 | 혼동 후보 목록 | **초안** (요청 기본 목록 + DH→D/Z, ZH→JH 추가) | `data/confusions.json` | 검토·보강 | 영어 교육 담당자 검토, 실제 오류 통계 |
 | 교정 문구 (치환 17·어말 탈락 4·삽입 3·낮은 점수 일반 안내) | **초안** ('검토 필요' 표시) | `data/corrections.json` | 문구 검수. 문구 없는 혼동 6쌍(S·D·T→TH, P→F, B→V, ZH→JH)은 tip null | 영어 교육 담당자 검수 → `_상태` 를 '검토 완료'로 |

@@ -239,6 +239,56 @@ python -m scripts.check_model --backend public      # → configs/thresholds_rep
 출력 shape, 정렬 신뢰도(맞는 문장 vs 다른 문장), GOP 분포, 음소별 평균 확률, 초/음소를 정리한다. 임계값을 정할 때 참고한다.
 실제 녹음이 생기면 `data/samples/<폴더>/samples.json`(`[{"file": "...", "text": "..."}]`)을 만들고 `--samples <폴더>`로 다시 돌린다.
 
+### 실제 모델 확인 결과 (2026-11-28, 학습 모델 + 사용자 녹음)
+
+학습 모델(`checkpoints/phoneme_model.pt`, wav2vec2-base + CTC, AI Hub test PER 16.8%)로 사용자 녹음 3개와 SAPI 합성 음성을
+돌린 결과. 목표 문장은 모두 "Think about the weather." (녹음은 커밋하지 않음: `samples_local/`).
+
+| 녹음 | 판정 (변경 후) | 총점 | 정렬 신뢰도 | 초/음소 | 모델이 들은 음소열 (greedy) |
+|---|---|---|---|---|---|
+| 맞게 읽음 (`_ok`) | ok | 58.9 | -0.218 | 0.212 | `TH IH NG K IH NG AO L B AW T AH L EH T ER` |
+| TH→S (`_wrong_th`) | ok, **TH 치환→S** (GOP -8.4) | 54.4 | -0.405 | 0.139 | `S IH NG K T AA B AW T DH AH L EH T ER` |
+| 다른 문장 (`_other`, "I like pizza") | **retry (text_mismatch)** | — | -1.027 | 0.152 | `AY L AY K P IY S ER` |
+
+- 목표 음소열: `TH IH NG K AH B AW T DH AH W EH DH ER`. 두 녹음 모두 weather 를 `L EH T ER` 로 들어 W·DH 가 0점
+  (실제 발음 확인 필요).
+- mock 은 녹음을 듣지 않는다: 세 녹음 모두 ok · 100점 · 신뢰도 -0.105.
+- 합성 음성(SAPI 32개): 영어 목소리 맞는 문장 -0.161 ~ -0.001, 다른 문장 -3.28 ~ -1.59 / 한국어 목소리(Heami)가 읽은 영어는
+  맞는 문장 -0.753 ~ -0.273, 다른 문장 -2.31 ~ -0.72 → **일부 겹침**. 이를 근거로 `MIN_ALIGN_CONFIDENCE` 를 -3.0 → **-0.85**
+  (임시값). mock 은 blank 가 없어 분포가 달라 `MOCK_MIN_ALIGN_CONFIDENCE`(-3.0) 를 따로 쓴다.
+
+**임계값별 값** (사용자 녹음 기준)
+
+| 임계값 | 현재 | 맞게 읽음 / TH→S / 다른 문장 | 메모 |
+|---|---|---|---|
+| `MIN_ALIGN_CONFIDENCE` | -0.85 (이전 -3.0) | -0.218 / -0.405 / -1.027 | 이전 값으로는 다른 문장도 통과 |
+| `MIN_SEC_PER_PHONEME` / `MAX_SEC_PER_PHONEME` | 0.03 / 0.5 | 0.212 / 0.139 / 0.152 | 모두 정상 범위 |
+| `GOP_SCORE_FLOOR` / `CEIL` | -5 / 0 | 틀린 음소 GOP -6 ~ -14, 맞는 음소 대부분 0 | 구분됨 |
+| `SUBSTITUTION_MIN_PROB_DIFF` | 0.2 | TH: 정답 0.00 vs S 0.99 | 치환 잡힘 |
+| `DELETION_MAX_SEC` | 0.04초 | 정렬 구간이 모든 음소 0.02~0.04초 | 길이 조건은 사실상 항상 통과 |
+| `DELETION_MAX_PROB` | 0.3 | the 의 DH: 원래 0.16 / blank 제외 0.96 | blank 제외 확률로 바꿔 오판 해소 |
+| `INSERTION_MIN_PROB` / `INSERTION_MIN_SEC` | 0.5 / 0.06초 | 소리마다 1프레임(0.02초) | **삽입은 사실상 잡히지 않음** (todo_user 4절) |
+
+**탈락 판정 변경 전후** (사용자 녹음, 음소별)
+
+| 녹음 | 음소 | 원래 확률 / blank 제외 | 변경 전 | 변경 후 |
+|---|---|---|---|---|
+| 맞게 읽음 | the 의 DH | 0.16 / 0.96 | deletion (오판) | 정상 |
+| 다른 문장* | about 의 T | 0.14 / 0.94 | deletion | 정상 (모델이 들은 소리) |
+| 다른 문장* | B, DH, DH | 0.00 / 0.00~0.01 | deletion | deletion (그대로) |
+
+\* 다른 문장은 이제 재녹음으로 끝나므로, 비교를 위해 정렬 신뢰도 기준만 -3.0 으로 낮춰 돌린 값. 총점은 바뀌지 않음
+(점수는 GOP 로 계산하고 탈락은 유형 표시).
+
+**warm-up 전후** (custom, CPU, 새 프로세스에서 측정)
+
+| | 서버 시작 → 준비 완료 | 첫 요청 | 두 번째 | 세 번째 |
+|---|---|---|---|---|
+| warm-up 끔 (모델 미리 로드도 끔) | — | **6,476ms** | 237ms | 240ms |
+| warm-up 켬 (`/health` 의 `ready: true` 후) | 3.7초 → 9.1초 | **309ms** | 246ms | 240ms |
+
+모델 로드 0.33초 + 자체 시험 0.50초 + 무음 추론 0.05초, G2P·pitch warm-up 약 5.8초. 첫 요청 지연의 대부분은 G2P 로딩이었다.
+
 `MockPhonemeModel` 사용 예:
 ```python
 from app.models.factory import get_phoneme_model
