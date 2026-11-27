@@ -38,6 +38,7 @@
 | torch 버전 `torch==2.11.0` | **임시값** (torchaudio 2.11 이 마지막 릴리스라 고정) | `pyproject.toml`, `Dockerfile` | 이대로 둘지 | 학습 팀의 torch 버전과 체크포인트 로딩 호환 |
 | 공개 모델 `PUBLIC_MODEL_NAME` (동작 확인용) | **임시값** `facebook/wav2vec2-lv-60-espeak-cv-ft` | `config.py`, `data/phoneme_map_public.json` | 확인용으로 계속 쓸지. 바꾸면 매핑 표를 다시 만들어야 함 | 후보 모델의 음소 표기·라이선스·크기 |
 | 모델 장치 `MODEL_DEVICE` | auto | `config.py` | 운영 서버에 GPU 를 둘지 | 서버 사양, 요청량 (CPU 추론 ~0.2초/문장, public 기준) |
+| 사용자 녹음의 weather 인식 | 두 녹음 모두 `L EH T ER` 로 인식 (W·DH 0점, 2026-11-28) | — | 실제 발음 차이인지 모델 오인식인지 | 해당 녹음(`samples_local/per_test/01…`)을 직접 들어 보기, 다른 화자의 weather 녹음 |
 | 학습된 점수 보정 모델 (`CALIBRATOR_BACKEND=model`) | **미정** (미구현 → 503) | `app/models/factory.py` | 만들지, 언제 | 사람이 매긴 점수가 붙은 녹음 데이터. 어댑터는 `score_source='calibration_model'` 로 내면 됨 |
 
 ## 2. 재녹음 판정
@@ -86,7 +87,7 @@
 |---|---|---|---|---|
 | `VAD_AGGRESSIVENESS` | **임시값** 2 | `config.py` | 기준값 | 실제 녹음(폰 마이크, 조용한/시끄러운 환경)의 앞뒤 자르기 결과 |
 | `VAD_MIN_SPEECH_FRAMES` | **임시값** 3 | `config.py` | 기준값 | 잡음 튐 무시 vs 짧은 단어 보존 |
-| `VAD_PADDING_SEC` | **임시값** 0.1초 | `config.py` | 기준값 | 첫·끝 자음이 잘리지 않는지 |
+| `VAD_PADDING_SEC` | **임시값** 0.1초 (2026-11-28 측정 후 유지 결정) | `config.py` | 기준값 | 측정(원어민 10·사용자 녹음 10, PER): 0.1 → 2.8% / 47.1%, 0.2 → 3.0% / 45.7%, 0.3 → 3.1% / 46.4%, 0.5 → 3.1% / 44.3%. 차이가 표본 흔들림 수준이라 유지. 0.1초에서 문장 끝 자음이 잘린 사례 1개(big 의 K, 0.3초 이상에서 살아남) → 앞뒤 자음 문장을 더 녹음해 다시 볼 것 |
 | `ENERGY_VAD_THRESHOLD_DBFS` (webrtcvad 가 없을 때만) | **임시값** -40 dBFS | `config.py` | 기준값 | 실제 녹음의 무음/발화 RMS |
 | 지원 형식 `ALLOWED_AUDIO_FORMATS` | **임시값** wav, m4a, webm, mp3 | `config.py` | iOS caf, Android 3gp 를 받을지 | 앱 녹음 형식 |
 | 업로드 최대 크기 `MAX_UPLOAD_BYTES` | **미정** (제한 없음) | `config.py` | 크기 | 최대 녹음 길이·형식 |
@@ -117,7 +118,7 @@
 | TTS 목소리 `TTS_VOICE_MALE` / `TTS_VOICE_FEMALE` | **미정** (비어 있음 → 성별만 보내 Google 기본 목소리) | `.env`, `config.py` | 목소리 종류·이름 | `python -m scripts.list_voices`, 종류별 무료 한도·단가(`docs/design_notes.md` 'TTS 목소리 선택', 공식 가격표 재확인) |
 | 일일 TTS 호출 상한 `TTS_DAILY_LIMIT` | **임시값** 500회 | `config.py` | 상한 | 고른 목소리 종류의 월 무료 한도 ÷ 30 ÷ 평균 문장 길이 |
 | 기본 목소리 `TTS_DEFAULT_VOICE` | **임시값** female | `config.py` | 기본값 | 기획 |
-| 문장 최대 단어 수 `MAX_SENTENCE_WORDS` | **임시값** 20 (`/tts`, `/me/sentences` 에 적용) | `config.py` | `/evaluate` 에도 적용할지 | TTS 기준 음성이 20단어를 넘으면 억양만 null |
+| 문장 최대 단어 수 `MAX_SENTENCE_WORDS` | **임시값** 20 (`/tts`, `/me/sentences` 에 적용) | `config.py` | `/evaluate` 에도 적용할지 — 2026-11-28 적용하지 않기로 결정 (정렬 int8 버그를 고쳐 긴 문장도 처리됨: 29초·247음소 6.4초, 18초·177음소 1.0초) | TTS 기준 음성이 20단어를 넘으면 억양만 null |
 | 사전 404 캐시 시간 `DICTIONARY_NOT_FOUND_TTL_HOURS` | **임시값** 24시간 | `config.py` | 기준값 | 사전 데이터 갱신 주기 |
 | TTS 음성 캐시 정리 | **없음** (계속 쌓임) | `data/tts_cache/`, Docker `tts-cache` 볼륨 | 보관 기간·최대 용량 | 문장 수 증가 속도 |
 | 사전 데이터 출처 표시 | **미정** | 앱 | 출처·라이선스 표시 | 뜻은 Wiktionary(CC BY-SA 3.0), 음성은 파일마다 다름 |
