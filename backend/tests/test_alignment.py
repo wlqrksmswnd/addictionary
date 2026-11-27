@@ -87,6 +87,34 @@ def test_backends_reach_same_optimum_on_random_input():
         assert_ordered(a.segments, 60)
 
 
+@pytest.mark.parametrize("n_phonemes", [63, 64, 65, 130, 250])
+def test_viterbi_long_sentence_over_int8_states(n_phonemes):
+    """정답 음소 64개 이상(확장 상태 129개 이상)에서도 정렬된다. 되짚기 배열이 int8 이라 예전에는 OverflowError."""
+    torch.manual_seed(n_phonemes)
+    targets = torch.randint(1, NUM_PHONEMES, (n_phonemes,)).tolist()
+    frames = 4 * n_phonemes + 2  # 음소마다 1프레임 스파이크 + 사이 blank (실제 CTC 모델처럼)
+    probs = torch.full((frames, NUM_PHONEMES), 0.1 / (NUM_PHONEMES - 1))
+    probs[:, BLANK_INDEX] = 0.9
+    for i, pid in enumerate(targets):
+        t = 2 + 4 * i
+        probs[t] = 0.1 / (NUM_PHONEMES - 1)
+        probs[t, pid] = 0.9
+    res = forced_align(probs.log(), targets, backend="viterbi")
+    assert len(res.segments) == n_phonemes
+    expected = [(2 + 4 * i, 3 + 4 * i) for i in range(n_phonemes)]
+    assert [(sg.start_frame, sg.end_frame) for sg in res.segments] == expected
+    assert_ordered(res.segments, frames)
+
+
+def test_viterbi_long_sentence_matches_torchaudio():
+    torch.manual_seed(1)
+    lp = torch.randn(400, NUM_PHONEMES).log_softmax(-1)
+    targets = torch.randint(1, NUM_PHONEMES, (120,)).tolist()
+    a = forced_align(lp, targets, backend="viterbi")
+    b = forced_align(lp, targets, backend="torchaudio")
+    assert sum(a.path_log_probs) == pytest.approx(sum(b.path_log_probs), abs=1e-3)
+
+
 def test_exact_ties_prefer_blank_over_neighbour():
     """잘못 발음한 구간(정답 음소 모두 낮음)을 이웃 음소가 가져가지 않는다."""
     phonemes = ["AY", "TH", "IH"]

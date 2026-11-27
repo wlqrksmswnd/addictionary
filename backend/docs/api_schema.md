@@ -90,7 +90,7 @@ HTTP 상태 코드: `200` = 평가 응답(`status`가 `ok` 또는 `retry`), `4xx
 | 필드 | 타입 | 설명 |
 |---|---|---|
 | `text` | string | 평가 대상 문장(요청에서 받은 목표 문장 그대로). |
-| `score` | number (0~100) | 문장 종합 점수. 높을수록 좋다. `formula`일 때: 발음 점수 = 0.7×(음소 점수 평균) + 0.3×(음소 점수 최솟값) − (삽입 1개당 감점 × 삽입 수 ÷ 단어 수) (음소 점수에는 삽입 음소 제외, 가중치·감점은 서버 설정·임시값). **삽입 음소가 하나라도 있으면 100이 되지 않는다.** `intonation.counts_toward_total`이 `true`면 0.8×발음 + 0.2×억양. |
+| `score` | number (0~100) | 문장 종합 점수. 높을수록 좋다. `formula`일 때: 발음 점수 = 0.9×(음소 점수 평균) + 0.1×(음소 점수 최솟값) − (삽입 1개당 감점 × 삽입 수 ÷ 단어 수) (음소 점수에는 삽입 음소 제외, 가중치·감점은 서버 설정·임시값). **삽입 음소가 하나라도 있으면 100이 되지 않는다.** `intonation.counts_toward_total`이 `true`면 0.8×발음 + 0.2×억양. |
 | `score_source` | `"formula"` \| `"calibration_model"` | 점수 산출 방식. `formula`: 보정 모델 없이 수식으로 계산(초기). `calibration_model`: 학습된 보정 모델 사용. 앱 표시에는 영향 없음, 분석·디버깅용. |
 
 `intonation.counts_toward_total`이 `true`면 억양 점수가 `sentence.score`에 반영된 것이고, `false`면 발음 점수만으로 계산된 것이다.

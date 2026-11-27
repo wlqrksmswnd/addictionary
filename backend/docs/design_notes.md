@@ -117,7 +117,7 @@ Mock으로 결과 보기: `python -m scripts.demo_alignment` (정상 / TH→S / 
 | `calibrate` | 점수 보정기(`CALIBRATOR_BACKEND`)로 문장 점수 | 보정 모델 미구현 → 503 |
 | `save` | `evaluations` 테이블에 저장 (`user_id`=null, retry 포함) | **저장 실패해도 응답은 반환** (로그) |
 
-- **점수 보정** (`app/models/calibrator_formula.py`, `score_source="formula"`): 문장 점수는 **음소 점수**에서 집계한다(단어 점수에서가 아님). 발음 = 0.7×평균 + 0.3×최솟값(음소 점수, 삽입 제외) − `INSERTION_PENALTY`×삽입 수÷단어 수(단어별 삽입 감점의 평균 → 모든 음소가 100점이면 단어 점수 평균과 같다). 삽입이 하나라도 있으면 100이 되지 않는다(최대 99.9). native 억양이면 0.8×발음 + 0.2×억양. 가중치는 `SENTENCE_SCORE_W_MEAN`/`W_MIN`/`INTONATION_WEIGHT`(임시값). 학습된 보정 모델을 같은 `ScoreCalibrator` 인터페이스로 만들어 `predict()`가 `score_source="calibration_model"`을 내면 응답에 그대로 나간다.
+- **점수 보정** (`app/models/calibrator_formula.py`, `score_source="formula"`): 문장 점수는 **음소 점수**에서 집계한다(단어 점수에서가 아님). 발음 = 0.9×평균 + 0.1×최솟값(음소 점수, 삽입 제외; 가중치는 설정값, 2026-11-28 조합 B) − `INSERTION_PENALTY`×삽입 수÷단어 수(단어별 삽입 감점의 평균 → 모든 음소가 100점이면 단어 점수 평균과 같다). 삽입이 하나라도 있으면 100이 되지 않는다(최대 99.9). native 억양이면 0.8×발음 + 0.2×억양. 가중치는 `SENTENCE_SCORE_W_MEAN`/`W_MIN`/`INTONATION_WEIGHT`(임시값). 학습된 보정 모델을 같은 `ScoreCalibrator` 인터페이스로 만들어 `predict()`가 `score_source="calibration_model"`을 내면 응답에 그대로 나간다.
 - **단계별 시간**은 로그 한 줄, 전체는 `meta.latency_ms`:
   ```
   INFO app.services.pipeline: evaluate ok | total=231ms upload=2ms preprocess=95ms g2p=3ms features=6ms model=1ms alignment=4ms gop=1ms errors=3ms assemble=1ms intonation=103ms calibrate=0ms save=9ms
@@ -263,8 +263,8 @@ python -m scripts.check_model --backend public      # → configs/thresholds_rep
 |---|---|---|---|
 | `MIN_ALIGN_CONFIDENCE` | -0.85 (이전 -3.0) | -0.218 / -0.405 / -1.027 | 이전 값으로는 다른 문장도 통과 |
 | `MIN_SEC_PER_PHONEME` / `MAX_SEC_PER_PHONEME` | 0.03 / 0.5 | 0.212 / 0.139 / 0.152 | 모두 정상 범위 |
-| `GOP_SCORE_FLOOR` / `CEIL` | -5 / 0 | 틀린 음소 GOP -6 ~ -14, 맞는 음소 대부분 0 | 구분됨 |
-| `SUBSTITUTION_MIN_PROB_DIFF` | 0.2 | TH: 정답 0.00 vs S 0.99 | 치환 잡힘 |
+| `GOP_SCORE_FLOOR` / `CEIL` | -5 / 0 (측정 당시, 이후 -10 / 0 으로 변경) | 틀린 음소 GOP -6 ~ -14, 맞는 음소 대부분 0 | 구분됨 |
+| `SUBSTITUTION_MIN_PROB_DIFF` | 0.2 (측정 당시, 이후 0.4) | TH: 정답 0.00 vs S 0.99 | 치환 잡힘 |
 | `DELETION_MAX_SEC` | 0.04초 | 정렬 구간이 모든 음소 0.02~0.04초 | 길이 조건은 사실상 항상 통과 |
 | `DELETION_MAX_PROB` | 0.3 | the 의 DH: 원래 0.16 / blank 제외 0.96 | blank 제외 확률로 바꿔 오판 해소 |
 | `INSERTION_MIN_PROB` / `INSERTION_MIN_SEC` | 0.5 / 0.06초 | 소리마다 1프레임(0.02초) | **삽입은 사실상 잡히지 않음** (todo_user 4절) |
@@ -288,6 +288,19 @@ python -m scripts.check_model --backend public      # → configs/thresholds_rep
 | warm-up 켬 (`/health` 의 `ready: true` 후) | 3.7초 → 9.1초 | **309ms** | 246ms | 240ms |
 
 모델 로드 0.33초 + 자체 시험 0.50초 + 무음 추론 0.05초, G2P·pitch warm-up 약 5.8초. 첫 요청 지연의 대부분은 G2P 로딩이었다.
+
+**점수 설정 조합 B 반영 (2026-11-28)** — `GOP_SCORE_FLOOR` -5 → -10, `SENTENCE_SCORE_W_MEAN`/`W_MIN` 0.7/0.3 → 0.9/0.1,
+`SUBSTITUTION_MIN_PROB_DIFF` 0.2 → 0.4 (`CEIL` 0, `INSERTION_PENALTY` 10 그대로). 같은 녹음으로 다시 계산한 문장 점수:
+
+| | 이전 | 조합 B |
+|---|---|---|
+| 원어민 10개 | 68.7 ~ 100 (85 이상 6/10) | 89.0 ~ 100 (10/10) |
+| 사용자 녹음 10개 (제대로 읽음) | 43.8 ~ 62.0 | 65.0 ~ 85.6 (65~85 안 9/10) |
+| Think 녹음 → Sink(TH→S) | 58.9 → 54.4 | 83.5 → 72.5 (Think 단어 100 → 79, TH→S 치환 지적) |
+| 다른 문장 | retry | retry |
+| 맞게 읽었는데 오류 표시된 음소 (사용자 녹음) | 15 | 13 (치환 9, 탈락 4) |
+
+녹음이 적어(원어민 1명, 오류 사례 1개) 과하게 맞춘 값일 수 있다 → 화자·문장 종류별로 더 모아 다시 정할 것.
 
 `MockPhonemeModel` 사용 예:
 ```python

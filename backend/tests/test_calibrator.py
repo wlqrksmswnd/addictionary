@@ -14,8 +14,10 @@ def _set(monkeypatch, **env):
 
 def test_weighted_mean_and_min():
     out = FormulaCalibrator().predict({"phoneme_scores": [100, 100, 100, 40]})
-    # 0.7 * 85 + 0.3 * 40
-    assert out["sentence_score"] == pytest.approx(71.5)
+    s = get_settings()
+    w = s.SENTENCE_SCORE_W_MEAN + s.SENTENCE_SCORE_W_MIN
+    expected = (s.SENTENCE_SCORE_W_MEAN * 85 + s.SENTENCE_SCORE_W_MIN * 40) / w  # 기본 0.9 x 85 + 0.1 x 40 = 80.5
+    assert out["sentence_score"] == pytest.approx(round(expected, 1))
     assert out["pronunciation_score"] == out["sentence_score"]
     assert out["score_source"] == "formula"
 

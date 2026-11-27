@@ -124,8 +124,11 @@ class Settings(BaseSettings):
     # 프레임별 최대를 구할 때 blank 를 제외할지 ("최대 '음소' 로그확률")
     GOP_EXCLUDE_BLANK: bool = True
     # 0~100 선형 환산: GOP <= GOP_SCORE_FLOOR → 0점, GOP >= GOP_SCORE_CEIL → 100점
-    # TODO(USER): 임시값. 실제 모델의 정상/오류 발음 GOP 분포를 본 뒤 조정할 것.
-    GOP_SCORE_FLOOR: float = -5.0
+    # TODO(USER): 임시값 — 2026-11-28 실제 모델 + 원어민 10·사용자 녹음 10·TH→S 1개 기준 조합 B
+    #   (docs/design_notes.md '실제 모델 확인 결과').
+    #   실제 모델은 GOP 가 0 아니면 -5 이하로 갈려 -5 에서는 조금 어긋난 소리도 0점이 됐다 (이전 -5.0).
+    #   녹음(화자·문장 종류)을 더 모아 다시 정할 것.
+    GOP_SCORE_FLOOR: float = -10.0
     GOP_SCORE_CEIL: float = 0.0
     # 단어 점수 = 단어 내 음소 점수 집계
     WORD_SCORE_AGG: Literal["mean", "min"] = "mean"
@@ -139,7 +142,7 @@ class Settings(BaseSettings):
     CONFUSIONS_PATH: str = "data/confusions.json"
     CORRECTIONS_PATH: str = "data/corrections.json"
     # 치환: 음소 구간에서 (혼동 후보 평균 확률 - 정답 평균 확률) 이 이 값 이상이면 substitution
-    SUBSTITUTION_MIN_PROB_DIFF: float = 0.2  # TODO(USER) 임시값
+    SUBSTITUTION_MIN_PROB_DIFF: float = 0.4  # TODO(USER) 임시값 (조합 B, 이전 0.2). TH→S 는 차이 0.99 라 그대로 잡힘
     # 탈락: 정렬 구간이 이 길이(초) 이하이고 ...
     DELETION_MAX_SEC: float = 0.04  # TODO(USER) 임시값
     # ... 정답 음소 평균 확률이 이 값 미만이고, 구간이 blank 나 이웃 음소로 설명되면 deletion.
@@ -256,8 +259,9 @@ class Settings(BaseSettings):
     CALIBRATOR_BACKEND: Literal["formula", "model"] = "formula"
     # 발음 점수 = W_MEAN x 음소 점수 평균 + W_MIN x 음소 점수 최솟값 (두 값의 합으로 나눠 정규화)
     # 최솟값을 섞어 '대부분 잘했지만 한 음소를 크게 틀린' 문장이 너무 높게 나오지 않게 한다
-    SENTENCE_SCORE_W_MEAN: float = Field(0.7, ge=0.0)  # TODO(USER) 임시값
-    SENTENCE_SCORE_W_MIN: float = Field(0.3, ge=0.0)  # TODO(USER) 임시값
+    # TODO(USER): 임시값 (조합 B, 이전 0.7 / 0.3). 0.3 이면 0점 음소 하나로 문장이 평균의 70% 로 깎였다
+    SENTENCE_SCORE_W_MEAN: float = Field(0.9, ge=0.0)
+    SENTENCE_SCORE_W_MIN: float = Field(0.1, ge=0.0)
     # 문장 점수에서 억양 점수 비중 (reference=native 로 counts_toward_total=true 일 때만 반영)
     INTONATION_WEIGHT: float = Field(0.2, ge=0.0, le=1.0)  # TODO(USER) 임시값
 

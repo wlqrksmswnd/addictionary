@@ -14,7 +14,9 @@ from app.services.scoring import evaluate_phonemes
 from app.services.validity import min_align_confidence
 
 SENTENCES = ["I think so.", "Walk down the street.", "Thank you very much."]
-HIGH, LOW = 90.0, 20.0
+# 틀린 음소는 '낮은 점수 안내 기준'(LOW_SCORE_TIP_THRESHOLD 50) 미만이어야 한다. Mock 의 틀린 음소 GOP 는 약 -5.86 →
+# 기본 GOP_SCORE_FLOOR -10 에서 약 41점 (FLOOR -5 였을 때는 0점)
+HIGH, LOW = 90.0, 50.0
 
 
 def mel_for(g2p, frames_per_phoneme=8):
@@ -124,8 +126,8 @@ def test_word_score_min(monkeypatch):
     g2p = sentence_to_phonemes("think")
     lp = MockPhonemeModel(g2p.phonemes, substitutions={0: "S"}).predict(mel_for(g2p))
     word = evaluate_phonemes(lp, g2p).words[0]
-    assert word.score == min(p.score for p in word.phonemes) == 0.0
-    assert word.error_prob == 1.0
+    assert word.score == min(p.score for p in word.phonemes) < LOW
+    assert word.error_prob == pytest.approx(round(1 - word.score / 100, 3))
 
 
 def test_fits_response_schema():
@@ -144,3 +146,14 @@ def test_fits_response_schema():
 def test_empty_sentence_rejected():
     with pytest.raises(ValueError):
         evaluate_phonemes(torch.zeros(10, NUM_PHONEMES), sentence_to_phonemes("?!"))
+
+
+def test_long_sentence_over_64_phonemes_is_scored():
+    """정답 음소 64개 이상인 긴 문장도 정렬·점수까지 끝난다 (예전에는 정렬 되짚기 int8 넘침으로 OverflowError)."""
+    text = ("He tells us that at this festive season of the year, with Christmas and roast beef looming before us, "
+            "similes drawn from eating and its results occur most readily to the mind.")
+    g2p = sentence_to_phonemes(text)
+    assert len(g2p.phonemes) >= 64
+    res = evaluate_phonemes(MockPhonemeModel(g2p.phonemes).predict(mel_for(g2p)), g2p)
+    assert res.status == "ok"
+    assert len([p for w in res.words for p in w.phonemes if p.expected]) == len(g2p.phonemes)

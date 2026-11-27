@@ -55,8 +55,10 @@ def test_compute_gops_on_mock(monkeypatch):
     phonemes = ["TH", "IH", "NG", "K"]
     lp = MockPhonemeModel(phonemes, substitutions={0: "S"}).predict(torch.zeros(80, 80))
     gops = compute_gops(lp, forced_align(lp, [PHONEME_TO_INDEX[p] for p in phonemes]))
-    assert gops[0].gop == pytest.approx(math.log((0.1 / 39) / 0.9))
-    assert gops[0].score == 0.0
+    assert gops[0].gop == pytest.approx(math.log((0.1 / 39) / 0.9))  # 약 -5.86
+    s = get_settings()
+    assert gops[0].score == pytest.approx(gop_to_score(gops[0].gop, s.GOP_SCORE_FLOOR, s.GOP_SCORE_CEIL))
+    assert gops[0].score < s.LOW_SCORE_TIP_THRESHOLD  # 기본 FLOOR -10 에서 약 41점
     assert [g.gop for g in gops[1:]] == [0.0, 0.0, 0.0]
     assert [g.score for g in gops[1:]] == [100.0, 100.0, 100.0]
 
