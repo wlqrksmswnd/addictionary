@@ -1,7 +1,7 @@
 import { SOUND_LABELS, SOUND_ORDER } from '../constants/sounds';
 import { pickRecommended } from '../data/recommendations';
 import type { HomeSummary, SoundPairId } from '../types/api';
-import { dailyAccuracy, listHistory, streakDays, todayCount, weakSounds } from './history';
+import { dailyAccuracy, listHistory, streakDays, testedSoundCount, todayCount, weakSounds } from './history';
 import { getSettings } from './settings';
 
 /**
@@ -23,6 +23,7 @@ export async function getHomeSummary(): Promise<HomeSummary> {
       reason: weak[0] ? `약한 소리 ${SOUND_LABELS[focus]} 연습` : `${SOUND_LABELS[focus]} 소리 연습`,
     },
     weakSounds: weak,
+    testedSounds: testedSoundCount(entries),
     recentScores: dailyAccuracy(entries),
     streakDays: streakDays(entries),
     dailyGoal: { done: todayCount(entries), target: getSettings().dailyGoal },

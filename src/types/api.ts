@@ -28,10 +28,13 @@ export type ScorePoint = {
 /** 홈 화면용 요약 — 서버 연동 시 GET /recommend + GET /history 조합 */
 export type HomeSummary = {
   recommended: RecommendedSentence | null;
+  /** 정답률 80% 미만인 소리 (낮은 순, 최대 3개) */
   weakSounds: WeakSound[];
+  /** 3문제 이상 풀어 본 소리 수 — 0이면 아직 약한 소리를 판단할 기록이 없음 */
+  testedSounds: number;
   recentScores: ScorePoint[];
   streakDays: number;
-  /** 오늘 목표: 연습한 문장 수 / 목표 문장 수 */
+  /** 오늘 목표: 오늘 연습 횟수 / 목표 횟수 (게임 한 판·발음 검사 한 번 = 1회) */
   dailyGoal: { done: number; target: number };
 };
 

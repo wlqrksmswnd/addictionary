@@ -22,8 +22,10 @@ const TIMEOUT_MS = 8000;
 
 /** iOS 재생기는 data: 주소를 못 틀어서 기기 TTS 사용 (시연은 Android 기준) */
 export const usesGoogleTts = !!GOOGLE_KEY && Platform.OS !== 'ios';
-/** 화면에 보여줄 음성 출처 */
-export const TTS_SOURCE_LABEL = usesGoogleTts ? 'AI 음성(Google)' : '기계 음성(TTS)';
+/** 화면에 보여줄 음성 출처 (학습자용 짧은 말) */
+export const TTS_SOURCE_LABEL = usesGoogleTts ? 'AI 음성' : '기계 음성';
+/** 설정 화면 데이터 출처용 정식 이름 */
+export const TTS_PROVIDER_NAME = usesGoogleTts ? 'Google Cloud TTS' : '기기 TTS';
 
 type Handlers = { onStart?: () => void; onEnd?: () => void };
 

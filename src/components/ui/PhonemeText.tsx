@@ -14,12 +14,14 @@ type Props = {
   showTags?: boolean;
   /** 태그를 누르면 (예: 게임으로 이동) */
   onPressSound?: (sound: SoundPairId) => void;
+  /** 이 소리만 강조 (게임 피드백: 이번 문제의 차이만 보이게). 없으면 6가지 목표 소리 모두 */
+  only?: SoundPairId;
 };
 
 /**
  * CMU 사전 기반 발음기호. 우선 대상 소리(TH, R/L, F/P, V/B, 장단모음, 끝 자음)는 브랜드색 굵게 + 밑줄.
  */
-export function PhonemeText({ word, fallbackIpa, size = 'sm', showTags = false, onPressSound }: Props) {
+export function PhonemeText({ word, fallbackIpa, size = 'sm', showTags = false, onPressSound, only }: Props) {
   const tokens = useMemo(() => pronounce(word), [word]);
   const big = size === 'lg';
 
@@ -40,7 +42,7 @@ export function PhonemeText({ word, fallbackIpa, size = 'sm', showTags = false, 
       <Text style={[styles.ipa, big && styles.ipaLg]} accessibilityLabel={`발음기호 ${ipaString(tokens)}`}>
         <Text style={styles.slash}>/</Text>
         {tokens.map((t, i) => (
-          <Text key={i} style={t.sound ? styles.target : undefined}>
+          <Text key={i} style={t.sound && (!only || t.sound === only) ? styles.target : undefined}>
             {t.ipa}
           </Text>
         ))}

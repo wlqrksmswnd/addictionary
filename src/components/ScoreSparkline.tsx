@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
-import Svg, { Circle, Line, Path } from 'react-native-svg';
-import { colors, font, scoreColors, spacing } from '../constants/theme';
+import Svg, { Circle, Line, Path, Text as SvgText } from 'react-native-svg';
+import { colors, font, scoreColors, spacing, weight } from '../constants/theme';
 import type { ScorePoint } from '../types/api';
 
 type Props = { points: ScorePoint[]; height?: number };
@@ -28,13 +28,29 @@ export function ScoreSparkline({ points, height = 96 }: Props) {
   const last = coords[coords.length - 1];
   const lastColor = scoreColors(points[points.length - 1]?.score ?? 0).fg;
   const y80 = toY(80);
+  const first = points[0];
+  const lastPoint = points[points.length - 1];
+  const summary = first && lastPoint
+    ? `최근 ${points.length}일 듣기 정답률 그래프, ${formatDate(first.date)} ${first.score}%에서 ${formatDate(lastPoint.date)} ${lastPoint.score}%. 목표는 80%`
+    : '듣기 정답률 그래프';
 
   return (
-    <View>
+    <View accessible accessibilityLabel={summary}>
       <View style={{ height }} onLayout={onLayout}>
         {width > 0 && last && (
           <Svg width={width} height={height}>
-            <Line x1={PAD} x2={width - PAD} y1={y80} y2={y80} stroke={colors.border} strokeDasharray="4 4" />
+            <Line x1={PAD} x2={width - PAD} y1={y80} y2={y80} stroke={colors.borderDark} strokeDasharray="4 4" />
+            {/* 점선 이름 — 선 바로 위 왼쪽 (오른쪽 끝은 최근 점이 80% 근처일 때 겹침) */}
+            <SvgText
+              x={PAD + 14}
+              y={y80 - 5}
+              textAnchor="start"
+              fontSize={font.tiny}
+              fontWeight={weight.heavy}
+              fill={colors.textSub}
+            >
+              목표 80%
+            </SvgText>
             <Path d={d} stroke={colors.primary} strokeWidth={3.5} fill="none" strokeLinejoin="round" strokeLinecap="round" />
             {coords.slice(0, -1).map((c, i) => (
               <Circle key={i} cx={c.x} cy={c.y} r={2.5} fill={colors.primary} />
@@ -46,6 +62,10 @@ export function ScoreSparkline({ points, height = 96 }: Props) {
       </View>
       <View style={styles.axis}>
         <Text style={styles.axisText}>{formatDate(points[0]?.date)}</Text>
+        {/* 점이 5개 이상이면 가운데 날짜도 (선 가운데와 위치가 맞음) */}
+        {points.length >= 5 && points.length % 2 === 1 ? (
+          <Text style={styles.axisText}>{formatDate(points[(points.length - 1) / 2]?.date)}</Text>
+        ) : null}
         <Text style={styles.axisText}>{formatDate(points[points.length - 1]?.date)}</Text>
       </View>
     </View>

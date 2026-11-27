@@ -13,11 +13,13 @@ type Props = {
   audioUrl?: string;
   /** "느리게"(TTS 느린 속도) 버튼 표시 */
   showSlow?: boolean;
-  /** 버튼 아래 "원어민 음성 / 기계 음성(TTS)" 표시 */
+  /** 버튼 아래 "원어민 음성 / 기계 음성" 표시 */
   showSource?: boolean;
   size?: number;
   /** 흰 버튼 (브랜드색 배경 위) */
   onColor?: boolean;
+  /** 처음 나타날 때 한 번 자동 재생 (게임 문제). 원어민 음성은 불러온 뒤 재생 */
+  autoPlay?: boolean;
 };
 
 type Playing = 'normal' | 'slow' | null;
@@ -27,7 +29,7 @@ type Playing = 'normal' | 'slow' | null;
  * - 듣기: 원어민 음성(audioUrl)이 있으면 그것, 없거나 문장이면 기기 TTS
  * - 느리게: 항상 TTS (설정의 slowRate배) — 원어민 음성을 느리게 틀면 음질이 나빠짐
  */
-export function ListenControls({ text, audioUrl, showSlow = true, showSource = false, size = 44, onColor = false }: Props) {
+export function ListenControls({ text, audioUrl, showSlow = true, showSource = false, size = 44, onColor = false, autoPlay = false }: Props) {
   const player = useAudioPlayer(audioUrl ?? null);
   const status = useAudioPlayerStatus(player);
   const [ttsPlaying, setTtsPlaying] = useState<Playing>(null);
@@ -65,6 +67,16 @@ export function ListenControls({ text, audioUrl, showSlow = true, showSource = f
       playTts('normal'); // 원어민 음성 재생 실패 시 TTS로
     }
   };
+
+  // 자동 재생: TTS는 바로, 원어민 음성은 불러오기가 끝난 뒤 한 번만 (웹은 자동 재생이 막히면 조용히 넘어감)
+  const autoPlayed = useRef(false);
+  useEffect(() => {
+    if (!autoPlay || autoPlayed.current) return;
+    if (audioUrl && !status.isLoaded) return;
+    autoPlayed.current = true;
+    playNormal();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoPlay, audioUrl, status.isLoaded]);
 
   const normalActive = status.playing || ttsPlaying === 'normal';
   const source = audioUrl ? '원어민 음성' : TTS_SOURCE_LABEL;

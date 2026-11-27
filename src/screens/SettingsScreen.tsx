@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import Constants from 'expo-constants';
 import { useNavigation } from '@react-navigation/native';
@@ -7,12 +7,19 @@ import { hasBackend } from '../api/client';
 import { clearHistory } from '../api/history';
 import { clearItems } from '../api/items';
 import { DAILY_GOAL_RANGE, resetSettings, SLOW_RATE_OPTIONS, updateSettings, useSettings } from '../api/settings';
-import { TTS_SOURCE_LABEL } from '../api/tts';
+import { speak, stopSpeaking, TTS_PROVIDER_NAME, TTS_SOURCE_LABEL } from '../api/tts';
 import { useAuth } from '../auth/AuthProvider';
 import { Button3D } from '../components/ui/Button3D';
 import { Card } from '../components/ui/Card';
+import { Icon } from '../components/ui/Icon';
+import { Toast } from '../components/ui/Toast';
 import { colors, font, radius, spacing, weight } from '../constants/theme';
 import { confirm } from '../utils/confirm';
+
+/** 개발용 화면(컴포넌트 미리보기)은 .env.local에 EXPO_PUBLIC_SHOW_DEV_TOOLS=1일 때만 — 시연(Expo Go)은 개발 모드라 __DEV__로는 못 숨김 */
+const SHOW_DEV_TOOLS = process.env.EXPO_PUBLIC_SHOW_DEV_TOOLS === '1';
+/** 느리게 듣기 속도 들어보기 예문 */
+const SLOW_PREVIEW_TEXT = 'think, sink';
 
 /** 설정 — 계정, 학습, 데이터, 정보 */
 export function SettingsScreen() {
@@ -20,15 +27,35 @@ export function SettingsScreen() {
   const settings = useSettings();
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [previewing, setPreviewing] = useState(false);
   const navigation = useNavigation();
+  const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // 화면을 떠나면 안내 타이머·들어보기 음성 정리
+  useEffect(
+    () => () => {
+      if (flashTimer.current) clearTimeout(flashTimer.current);
+      stopSpeaking();
+    },
+    [],
+  );
 
   if (auth.status !== 'signedIn') return null;
   const { user } = auth.session;
   const isGuest = user.provider === 'guest';
 
   const flash = (text: string) => {
+    if (flashTimer.current) clearTimeout(flashTimer.current);
     setMessage(text);
-    setTimeout(() => setMessage(null), 2500);
+    flashTimer.current = setTimeout(() => setMessage(null), 2500);
+  };
+
+  const previewSlow = () => {
+    speak(SLOW_PREVIEW_TEXT, settings.slowRate, {
+      onStart: () => setPreviewing(true),
+      onEnd: () => setPreviewing(false),
+    });
+    setPreviewing(true);
   };
 
   const loginFromGuest = async () => {
@@ -37,7 +64,10 @@ export function SettingsScreen() {
       await auth.signInWithGoogle();
       flash('Google 계정으로 로그인했어요.');
     } catch (e) {
-      if (!(e instanceof LoginCancelledError)) flash(e instanceof Error ? e.message : '로그인하지 못했어요.');
+      if (!(e instanceof LoginCancelledError)) {
+        console.warn('Google 로그인 실패', e);
+        flash('로그인하지 못했어요. 잠시 후 다시 시도해 주세요.');
+      }
     } finally {
       setBusy(false);
     }
@@ -63,7 +93,8 @@ export function SettingsScreen() {
     try {
       await auth.deleteAccount();
     } catch (e) {
-      flash(e instanceof Error ? e.message : '탈퇴하지 못했어요.');
+      console.warn('회원 탈퇴 실패', e);
+      flash('탈퇴하지 못했어요. 잠시 후 다시 시도해 주세요.');
     }
   };
 
@@ -105,12 +136,8 @@ export function SettingsScreen() {
       : `Google 계정${user.email ? ` · ${user.email}` : ''}`;
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      {message ? (
-        <View style={styles.toast} accessibilityLiveRegion="polite">
-          <Text style={styles.toastText}>{message}</Text>
-        </View>
-      ) : null}
+    <View style={styles.screen}>
+    <ScrollView style={styles.flex1} contentContainerStyle={styles.content}>
 
       {/* 계정 */}
       <Card style={styles.account}>
@@ -134,17 +161,19 @@ export function SettingsScreen() {
 
       {/* 학습 */}
       <Section title="학습">
-        <Row label="오늘 목표" hint="게임 한 판·발음 검사 한 번 = 1회">
+        <Row label="오늘 목표" hint={'게임 한 판이나\n발음 검사 한 번이 1회'}>
           <Stepper
             value={settings.dailyGoal}
             min={DAILY_GOAL_RANGE.min}
             max={DAILY_GOAL_RANGE.max}
             unit="회"
+            label="오늘 목표"
             onChange={(dailyGoal) => updateSettings({ dailyGoal })}
           />
         </Row>
         <Divider />
-        <Row label="느리게 듣기 속도" hint={`${TTS_SOURCE_LABEL}로 읽어줘요`} vertical>
+        {/* TTS_SOURCE_LABEL('기계 음성'·'AI 음성')은 받침으로 끝나서 '으로' */}
+        <Row label="느리게 듣기 속도" hint={`${TTS_SOURCE_LABEL}으로 천천히 읽어줘요`} vertical>
           <View style={styles.segment}>
             {SLOW_RATE_OPTIONS.map((rate) => {
               const active = settings.slowRate === rate;
@@ -161,6 +190,14 @@ export function SettingsScreen() {
                 </Pressable>
               );
             })}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${settings.slowRate}배 속도로 들어보기`}
+              onPress={previewSlow}
+              style={({ pressed }) => [styles.previewBtn, previewing && styles.previewActive, pressed && styles.pressed]}
+            >
+              <Icon name="speaker" size={20} color={previewing ? colors.textOnColor : colors.accentDark} />
+            </Pressable>
           </View>
         </Row>
         <Divider />
@@ -170,9 +207,13 @@ export function SettingsScreen() {
             onValueChange={(haptics) => updateSettings({ haptics })}
             trackColor={{ true: colors.primary, false: colors.border }}
             thumbColor={colors.surface}
+            // 웹(react-native-web)은 켜졌을 때 손잡이 색을 따로 받음
+            {...({ activeThumbColor: colors.surface } as object)}
             accessibilityLabel="버튼 진동"
           />
         </Row>
+        <Divider />
+        <LinkRow label="학습 설정 처음 값으로" onPress={onResetSettings} />
       </Section>
 
       {/* 데이터 */}
@@ -180,8 +221,6 @@ export function SettingsScreen() {
         <LinkRow label="내 단어·문장 모두 지우기" danger onPress={onClearItems} />
         <Divider />
         <LinkRow label="학습 기록 지우기" danger onPress={onClearHistory} />
-        <Divider />
-        <LinkRow label="설정 초기화" onPress={onResetSettings} />
       </Section>
 
       {/* 정보 */}
@@ -193,7 +232,7 @@ export function SettingsScreen() {
         <Row label="서버 연결">
           <Text style={styles.value}>{hasBackend ? '연결됨' : '연결 전 (데모)'}</Text>
         </Row>
-        {__DEV__ ? (
+        {SHOW_DEV_TOOLS ? (
           <>
             <Divider />
             <LinkRow label="컴포넌트 미리보기 (개발용)" onPress={() => navigation.navigate('DesignPreview')} />
@@ -205,7 +244,7 @@ export function SettingsScreen() {
           <Text style={styles.creditText}>발음기호: CMU 발음 사전</Text>
           <Text style={styles.creditText}>원어민 음성: Wikimedia Commons (CC BY-SA)</Text>
           <Text style={styles.creditText}>사전 정보: Free Dictionary API (Wiktionary)</Text>
-          <Text style={styles.creditText}>읽어주기: {TTS_SOURCE_LABEL}</Text>
+          <Text style={styles.creditText}>읽어주기: {TTS_PROVIDER_NAME}</Text>
         </View>
       </Section>
 
@@ -220,6 +259,8 @@ export function SettingsScreen() {
         ) : null}
       </Section>
     </ScrollView>
+    <Toast message={message} />
+    </View>
   );
 }
 
@@ -247,7 +288,8 @@ function Row({ label, hint, vertical, children }: { label: string; hint?: string
 function LinkRow({ label, danger, onPress }: { label: string; danger?: boolean; onPress: () => void }) {
   return (
     <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
-      <Text style={[styles.rowLabel, danger && styles.danger]}>{label}</Text>
+      <Text style={[styles.flex1, styles.rowLabel, danger && styles.danger]}>{label}</Text>
+      <Icon name="chevronRight" size={18} color={danger ? colors.poorText : colors.borderDark} />
     </Pressable>
   );
 }
@@ -261,18 +303,21 @@ function Stepper({
   min,
   max,
   unit,
+  label,
   onChange,
 }: {
   value: number;
   min: number;
   max: number;
   unit: string;
+  /** 읽어주기용 이름 (예: 오늘 목표) */
+  label: string;
   onChange: (v: number) => void;
 }) {
   const btn = (delta: number, label: string, disabled: boolean) => (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={delta > 0 ? '늘리기' : '줄이기'}
+      accessibilityLabel={`${label} ${delta > 0 ? '늘리기' : '줄이기'}, 지금 ${value}${unit}`}
       disabled={disabled}
       onPress={() => onChange(value + delta)}
       style={({ pressed }) => [styles.stepBtn, disabled && styles.stepDisabled, pressed && styles.pressed]}
@@ -298,14 +343,6 @@ const styles = StyleSheet.create({
   flex1: { flex: 1 },
   pressed: { opacity: 0.6 },
 
-  toast: {
-    backgroundColor: colors.text,
-    borderRadius: radius.button,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.lg,
-    marginBottom: spacing.md,
-  },
-  toastText: { color: colors.textOnColor, fontWeight: weight.bold, textAlign: 'center' },
 
   account: { gap: spacing.lg },
   accountRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
@@ -335,9 +372,9 @@ const styles = StyleSheet.create({
 
   stepper: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   stepBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: colors.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
@@ -347,7 +384,16 @@ const styles = StyleSheet.create({
   stepDisabledText: { color: colors.disabledText },
   stepValue: { minWidth: 52, textAlign: 'center', fontSize: font.body + 1, fontWeight: weight.heavy, color: colors.text },
 
-  segment: { flexDirection: 'row', gap: spacing.sm },
+  segment: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  previewBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.accentSoft,
+  },
+  previewActive: { backgroundColor: colors.accentDark },
   segmentItem: {
     flex: 1,
     alignItems: 'center',

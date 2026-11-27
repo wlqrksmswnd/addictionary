@@ -135,10 +135,18 @@ export function soundStats(entries: HistoryEntry[]): SoundStat[] {
   });
 }
 
-/** 약한 소리 (정답률 낮은 순, 3문제 이상 푼 소리만) */
+/** 이 정답률 미만이면 "약한 소리" (점수 3단계의 good 기준과 같음) */
+export const WEAK_THRESHOLD = 80;
+
+/** 3문제 이상 풀어서 정답률을 믿을 만한 소리 수 */
+export function testedSoundCount(entries: HistoryEntry[]) {
+  return soundStats(entries).filter((s) => s.total >= 3).length;
+}
+
+/** 약한 소리 (정답률 낮은 순, 3문제 이상 푼 소리 중 80% 미만만) */
 export function weakSounds(entries: HistoryEntry[], limit = 3): WeakSound[] {
   return soundStats(entries)
-    .filter((s) => s.total >= 3)
+    .filter((s) => s.total >= 3 && s.accuracy < WEAK_THRESHOLD)
     .sort((a, b) => a.accuracy - b.accuracy)
     .slice(0, limit)
     .map((s) => {

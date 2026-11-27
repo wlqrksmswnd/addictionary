@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import Svg, { Path } from 'react-native-svg';
+import { LogoMark } from '../components/ui/LogoMark';
 import { LoginCancelledError } from '../api/auth';
 import { hasBackend } from '../api/client';
 import { useAuth } from '../auth/AuthProvider';
@@ -45,7 +46,7 @@ export function LoginScreen() {
     <View style={[styles.screen, { paddingTop: insets.top, paddingBottom: insets.bottom + spacing.lg }]}>
       <ScrollView contentContainerStyle={styles.content} bounces={false}>
         <GradientSurface variant="soft" style={styles.hero}>
-          <HeroArt />
+          <LogoMark size={96} raised />
           <Text style={styles.brand}>addictionary</Text>
           <Text style={styles.tagline}>내 문장으로 하는{'\n'}한국인 맞춤 발음 연습</Text>
         </GradientSurface>
@@ -121,23 +122,6 @@ function GoogleButton({ onPress, loading, disabled }: { onPress: () => void; loa
         </View>
       )}
     </Pressable>
-  );
-}
-
-/** 말풍선 + 음파 일러스트 (자체 제작) */
-function HeroArt() {
-  return (
-    <Svg width={132} height={112} viewBox="0 0 132 112">
-      <Rect x={8} y={8} width={96} height={72} rx={22} fill={colors.primary} />
-      <Path d="M30 80 L24 100 L48 80 Z" fill={colors.primary} />
-      <Rect x={8} y={74} width={96} height={6} rx={3} fill={colors.primaryDark} />
-      {[0, 1, 2, 3, 4].map((i) => {
-        const h = [14, 28, 40, 26, 16][i];
-        return <Rect key={i} x={30 + i * 12} y={44 - h / 2} width={7} height={h} rx={3.5} fill={colors.textOnColor} />;
-      })}
-      <Circle cx={112} cy={24} r={14} fill={colors.yellow} />
-      <Path d="M112 15 l2.6 6.4 6.4 2.6 -6.4 2.6 -2.6 6.4 -2.6 -6.4 -6.4 -2.6 6.4 -2.6z" fill={colors.textOnColor} />
-    </Svg>
   );
 }
 

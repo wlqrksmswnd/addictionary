@@ -1,0 +1,151 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-28T00:00:00+09:00",
+  "title": "Design System: addictionary",
+  "extensions": {
+    "colorMeta": {
+      "primary": { "role": "primary", "displayName": "라벤더 바이올렛", "canonical": "#8B5CF6", "tonalRamp": ["#2A1360", "#41208F", "#5A2FC0", "#6D3FD9", "#8B5CF6", "#A98BF8", "#CDBBFB", "#F3EEFF"] },
+      "primary-text": { "role": "primary", "displayName": "라벤더 텍스트", "canonical": "#6D3FD9" },
+      "lilac": { "role": "secondary", "displayName": "라일락 (글자 금지)", "canonical": "#C9B2FC" },
+      "violet": { "role": "secondary", "displayName": "미디엄 바이올렛 (글자 금지)", "canonical": "#A682F9" },
+      "deep-violet": { "role": "secondary", "displayName": "딥 바이올렛", "canonical": "#7038F0", "tonalRamp": ["#22105A", "#3A1A94", "#5A24D6", "#7038F0", "#A682F9", "#C9B2FC", "#E6DAFE", "#F4EFFF"] },
+      "reward-yellow": { "role": "tertiary", "displayName": "보상 노랑", "canonical": "#FFC233", "tonalRamp": ["#4A3300", "#7A5500", "#B07C00", "#E0A200", "#FFC233", "#FFD670", "#FFE9AD", "#FFF6DC"] },
+      "background-tint": { "role": "neutral", "displayName": "라벤더 안개", "canonical": "#F8F5FF" },
+      "text": { "role": "neutral", "displayName": "잉크 네이비", "canonical": "#26293B", "tonalRamp": ["#14161F", "#26293B", "#3D4157", "#666A80", "#8E91A3", "#B5B7C4", "#DCDDE4", "#F5F6FA"] },
+      "border": { "role": "neutral", "displayName": "보라 기운 회색", "canonical": "#E7E1F6" },
+      "good": { "role": "status", "displayName": "좋아요 초록 (80점 이상)", "canonical": "#3CC36B" },
+      "fair": { "role": "status", "displayName": "조금 더 주황 (50~79)", "canonical": "#FF9F1C" },
+      "poor": { "role": "status", "displayName": "다시 해봐요 빨강 (50 미만)", "canonical": "#FF5A5F" }
+    },
+    "typographyMeta": {
+      "display-number": { "displayName": "큰 점수", "purpose": "홈·결과의 큰 점수 숫자. Nunito Black." },
+      "english-prompt": { "displayName": "영어 보기", "purpose": "2지선다 단어, 단어 미리보기. Nunito Black." },
+      "headline": { "displayName": "제목", "purpose": "화면 안 큰 제목, 문제 문구, 배너 제목 (한글, 시스템 글꼴 800)." },
+      "title": { "displayName": "소제목", "purpose": "헤더 제목, 큰 버튼, 카드 제목." },
+      "body": { "displayName": "본문", "purpose": "설명·안내 문장 (700)." },
+      "label": { "displayName": "라벨", "purpose": "칩, 카운터, 캡션." },
+      "tab-label": { "displayName": "탭 라벨", "purpose": "하단 탭 바 라벨." }
+    },
+    "shadows": [
+      { "name": "bottom-edge", "value": "border-bottom: 4px solid <dark tone>", "purpose": "그림자 대신 쓰는 입체 두께. 누르면 0이 되고 위 여백 4px로 내려앉음." },
+      { "name": "card-edge", "value": "border: 2px solid #E7E1F6; border-bottom-width: 4px", "purpose": "입체 카드 테두리 (cardBorder)." },
+      { "name": "scrim", "value": "rgba(38,41,59,0.35)", "purpose": "시트 뒤 어두운 막." }
+    ],
+    "motion": [
+      { "name": "sheet-in", "value": "200ms cubic-bezier(0.33, 1, 0.68, 1)", "purpose": "피드백 시트 올라옴 (Easing.out(cubic)). spring 금지." },
+      { "name": "sheet-out", "value": "180ms linear", "purpose": "피드백 시트 내려감." },
+      { "name": "progress-fill", "value": "600ms", "purpose": "진행 막대 채우기." },
+      { "name": "press", "value": "instant translateY(4px)", "purpose": "입체 버튼·카드 눌림 + 짧은 진동." }
+    ],
+    "breakpoints": [
+      { "name": "mobile", "value": "375px (세로 고정, Android 기준)" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "화면의 주된 행동 하나. 아래 4px 진한 테두리, 누르면 내려앉음.",
+      "html": "<button class=\"ds-btn ds-btn-primary\">연습 시작</button>",
+      "css": ".ds-btn { font-family: system-ui, sans-serif; font-size: 16px; font-weight: 800; letter-spacing: 0.3px; border: none; border-radius: 16px; padding: 14px 24px; cursor: pointer; transition: transform 0.05s; } .ds-btn-primary { background: #8B5CF6; color: #fff; border-bottom: 4px solid #6D3FD9; } .ds-btn-primary:hover { filter: brightness(1.04); } .ds-btn-primary:focus-visible { outline: 3px solid #C9B2FC; outline-offset: 2px; } .ds-btn-primary:active { border-bottom-width: 0; transform: translateY(4px); }"
+    },
+    {
+      "name": "Accent Button",
+      "kind": "button",
+      "refersTo": "button-accent",
+      "description": "두 번째 주요 행동 (예: 게임 하기). 딥 바이올렛 면.",
+      "html": "<button class=\"ds-btn-accent\">게임 하기</button>",
+      "css": ".ds-btn-accent { font-family: system-ui, sans-serif; font-size: 16px; font-weight: 800; border: none; border-radius: 16px; padding: 14px 24px; background: #7038F0; color: #fff; border-bottom: 4px solid #5A24D6; cursor: pointer; } .ds-btn-accent:focus-visible { outline: 3px solid #C9B2FC; outline-offset: 2px; } .ds-btn-accent:active { border-bottom-width: 0; transform: translateY(4px); }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "보조 행동. 흰 면 + 2px 테두리 + 라벤더 글자.",
+      "html": "<button class=\"ds-btn-secondary\">다시 듣기</button>",
+      "css": ".ds-btn-secondary { font-family: system-ui, sans-serif; font-size: 16px; font-weight: 800; border-radius: 16px; padding: 12px 24px; background: #fff; color: #6D3FD9; border: 2px solid #E7E1F6; border-bottom: 4px solid #D3CBEA; cursor: pointer; } .ds-btn-secondary:hover { background: #F5F6FA; } .ds-btn-secondary:focus-visible { outline: 3px solid #C9B2FC; outline-offset: 2px; } .ds-btn-secondary:active { border-bottom-width: 2px; transform: translateY(2px); }"
+    },
+    {
+      "name": "Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "입체 카드 (2px + 아래 4px). 세트 카드: 제목 + 예시 + 진행 막대.",
+      "html": "<div class=\"ds-card\"><div class=\"ds-card-title\">TH 소리</div><div class=\"ds-card-sub\">think · three · bath</div><div class=\"ds-bar\"><div class=\"ds-bar-fill\" style=\"width:60%\"></div></div></div>",
+      "css": ".ds-card { font-family: system-ui, sans-serif; background: #fff; border: 2px solid #E7E1F6; border-bottom-width: 4px; border-radius: 16px; padding: 16px; width: 280px; } .ds-card-title { font-size: 18px; font-weight: 800; color: #26293B; } .ds-card-sub { font-size: 13px; font-weight: 700; color: #666A80; margin: 4px 0 12px; } .ds-bar { height: 12px; border-radius: 999px; background: #ECE5FD; overflow: hidden; } .ds-bar-fill { height: 100%; border-radius: 999px; background: #8B5CF6; }"
+    },
+    {
+      "name": "Choice Button",
+      "kind": "custom",
+      "refersTo": "choice-idle",
+      "description": "최소대립쌍 2지선다 보기. 영어는 Nunito Black, 선택·정답·오답 상태.",
+      "html": "<div style=\"display:flex;gap:12px\"><button class=\"ds-choice\">ship<span>/ʃɪp/</span></button><button class=\"ds-choice ds-choice-correct\">sheep<span>/ʃiːp/</span></button></div>",
+      "css": ".ds-choice { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 130px; min-height: 120px; justify-content: center; font-family: Nunito, system-ui, sans-serif; font-size: 28px; font-weight: 900; color: #26293B; background: #fff; border: 2px solid #E7E1F6; border-bottom: 6px solid #D3CBEA; border-radius: 16px; cursor: pointer; } .ds-choice span { font-family: system-ui, sans-serif; font-size: 15px; font-weight: 700; color: #666A80; } .ds-choice:hover { background: #F4EFFF; border-color: #A682F9; border-bottom-color: #7038F0; color: #7038F0; } .ds-choice:focus-visible { outline: 3px solid #C9B2FC; outline-offset: 2px; } .ds-choice-correct { background: #E6F8EC; border-color: #3CC36B; border-bottom-color: #2EA057; color: #1E8A47; } .ds-choice-correct span { color: #1E8A47; }"
+    },
+    {
+      "name": "Feedback Sheet",
+      "kind": "custom",
+      "refersTo": "feedback-sheet-wrong",
+      "description": "아래에서 올라오는 정답/오답 바. 격려 문구 + 고칠 방법 + 계속 버튼.",
+      "html": "<div class=\"ds-sheet\"><div class=\"ds-sheet-head\"><span class=\"ds-sheet-icon\">✕</span>아쉬워요</div><p>sheep은 /iː/를 길게 끌어요.</p><button class=\"ds-sheet-btn\">계속</button></div>",
+      "css": ".ds-sheet { font-family: system-ui, sans-serif; width: 320px; background: #FFE9EA; color: #D03238; border-radius: 24px 24px 0 0; padding: 24px 16px 16px; } .ds-sheet-head { display: flex; align-items: center; gap: 12px; font-size: 22px; font-weight: 800; } .ds-sheet-icon { width: 36px; height: 36px; border-radius: 18px; background: #FF5A5F; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 18px; } .ds-sheet p { font-size: 15px; font-weight: 700; line-height: 22px; margin: 8px 0 12px; } .ds-sheet-btn { width: 100%; font-size: 18px; font-weight: 800; color: #fff; background: #FF5A5F; border: none; border-bottom: 4px solid #DB3D42; border-radius: 16px; padding: 18px; cursor: pointer; } .ds-sheet-btn:focus-visible { outline: 3px solid #fff; outline-offset: 2px; } .ds-sheet-btn:active { border-bottom-width: 0; transform: translateY(4px); }"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input-text",
+      "description": "단어·문장 추가 입력창. 카드와 같은 테두리, 큰 글자.",
+      "html": "<textarea class=\"ds-input\" placeholder=\"연습할 단어나 문장\">think</textarea>",
+      "css": ".ds-input { font-family: system-ui, sans-serif; width: 300px; min-height: 120px; font-size: 22px; font-weight: 700; line-height: 30px; color: #26293B; background: #F5F6FA; border: 2px solid #E7E1F6; border-bottom-width: 4px; border-radius: 16px; padding: 16px; resize: none; } .ds-input:focus-visible { outline: none; border-color: #A682F9; border-bottom-color: #7038F0; }"
+    },
+    {
+      "name": "Tab Bar",
+      "kind": "nav",
+      "refersTo": "tab-bar",
+      "description": "하단 탭 4개. 선택은 라벤더 텍스트 + 아이콘 뒤 트랙색 칸.",
+      "html": "<nav class=\"ds-tabs\"><a class=\"ds-tab ds-tab-on\"><span class=\"ds-tab-ic\">●</span>홈</a><a class=\"ds-tab\"><span class=\"ds-tab-ic\">●</span>학습</a><a class=\"ds-tab\"><span class=\"ds-tab-ic\">●</span>게임</a><a class=\"ds-tab\"><span class=\"ds-tab-ic\">●</span>기록</a></nav>",
+      "css": ".ds-tabs { font-family: system-ui, sans-serif; display: flex; width: 340px; height: 66px; background: #fff; border-top: 2px solid #E7E1F6; } .ds-tab { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; font-weight: 800; color: #666A80; cursor: pointer; } .ds-tab-ic { width: 48px; height: 30px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 18px; } .ds-tab-on { color: #6D3FD9; } .ds-tab-on .ds-tab-ic { background: #ECE5FD; } .ds-tab:hover { color: #6D3FD9; } .ds-tab:focus-visible { outline: 2px solid #A682F9; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "다정한 발음 코치 (The Gentle Coach)",
+    "overview": "addictionary는 틀린 소리를 지적하는 시험관이 아니라 옆에서 같이 연습해 주는 코치입니다. 화면은 차분하고 친근합니다. 아주 옅은 보라 바탕 위에 흰 카드가 떠 있고, 여백이 넓습니다. 강조는 화면 맨 위 보라 그라데이션 한 곳에 모읍니다. 버튼과 카드는 아래쪽 진한 테두리로 두께를 가지고, 누르면 그만큼 내려앉습니다. 손끝에 확실한 반응이 오는 것이 이 앱의 촉감입니다.\n\n피드백은 코치의 말투를 따릅니다. 정답·오답은 초록·빨강 시트로 분명하게 보여주되, 문구는 \"아쉬워요\"처럼 다정하게 씁니다. 오답 시트에는 바로 다음에 할 일(두 단어 발음기호 비교, 교정법 한 줄)이 함께 나옵니다. 점수 3색(초록·주황·빨강)은 평가에만 쓰고, 브랜드 보라와 섞지 않습니다.\n\n듀오링고(입체 버튼, 문제 화면 레이아웃, 피드백 바, 완료 화면)와 클래스카드(세트 카드 + 진행률, 플래시카드, 모드 타일)의 UI 패턴만 빌려 왔습니다. 두 서비스의 캐릭터·로고·고유색·전용 폰트는 쓰지 않습니다.",
+    "keyCharacteristics": [
+      "그림자 없이 아래 테두리(4px)로 만드는 입체감. 누르면 내려앉음",
+      "연보라 브랜드 + 보라 3단계 서브 컬러로 앱 전체를 보라 톤으로 통일",
+      "탭 화면은 옅은 보라 바탕 + 흰 카드, 문제 화면·시트는 흰 바탕",
+      "한글은 시스템 글꼴 굵게(800), 영어 학습 내용·숫자·로고는 Nunito",
+      "점수·정답 색(초록·주황·빨강)과 보상색(노랑)은 의미가 정해져 있음",
+      "격려하는 해요체 문구, 짧은 진동 피드백"
+    ],
+    "rules": [
+      { "name": "The Text-Safe Violet Rule", "body": "라일락·미디엄 바이올렛은 글자에 쓰지 않습니다. 흰 배경 위 보라 글자는 `primary-text`나 `deep-violet`만 씁니다.", "section": "colors" },
+      { "name": "The Meaning-Locked Color Rule", "body": "초록·주황·빨강은 점수와 정답·오답, 노랑은 보상에만 씁니다. 장식이나 브랜드 강조에 쓰지 않습니다.", "section": "colors" },
+      { "name": "The One Hero Rule", "body": "hero 그라데이션은 한 화면에 한 번, 맨 위 강조 영역에만 씁니다.", "section": "colors" },
+      { "name": "The Nunito-Is-English Rule", "body": "Nunito에는 한글이 없습니다. 한글에 쓰면 굵기가 깨지므로 한글에는 절대 쓰지 않습니다. 굵기마다 family가 따로라 `fontWeight` 대신 `enFont.bold/heavy/black`을 `fontFamily`로 지정합니다.", "section": "typography" },
+      { "name": "The Heavy-Not-Thin Rule", "body": "한글은 700 이상으로 씁니다. 제목·버튼은 800입니다. 400은 아주 긴 보조 문장에만 씁니다.", "section": "typography" },
+      { "name": "The Bottom-Edge Rule", "body": "누를 수 있는 것은 아래 테두리로 두께를 갖고, 누르면 그 두께만큼 내려앉습니다. 누를 수 없는 것에는 두께를 주지 않습니다(정보 카드는 예외적으로 `cardBorder`만).", "section": "elevation" },
+      { "name": "The No-Shadow Rule", "body": "`elevation`·`shadow*`를 쓰지 않습니다.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do 새 화면은 `src/components/ui` 공통 컴포넌트와 `theme` 토큰으로 만드세요. 하드코딩 색은 쓰지 마세요(Google 로고 4색만 예외).",
+      "Do 누를 수 있는 요소에는 `Button3D` / 누를 수 있는 `Card`의 아래 테두리 4px 입체감과 눌림 효과를 주세요.",
+      "Do 탭 화면 바탕은 `background-tint`, 문제 화면·시트는 흰색으로 하세요.",
+      "Do 흰 배경 위 작은 보라 글자는 `primary-text` 또는 `deep-violet`만 쓰세요.",
+      "Do 영어 학습 내용·숫자·로고는 `enFont`(Nunito), 한글은 시스템 글꼴 700~800으로 쓰세요.",
+      "Do 정답·오답·점수는 good / fair / poor 색과 `scoreColors()`로 표시하고, 오답에는 고칠 방법을 함께 보여주세요.",
+      "Do 예시·준비 중인 결과에는 \"예시 결과\" 같은 표시를 화면에 남기세요.",
+      "Do 애니메이션은 짧게 멈추는 timing(약 200ms)으로 하고, 버튼이 움직이는 중에도 눌리게 하세요."
+    ],
+    "donts": [
+      "Don't 그림자(`elevation`, `shadow*`)로 깊이를 만들지 마세요.",
+      "Don't 라일락·미디엄 바이올렛(`lilac`, `violet`/`accent`)을 글자색으로 쓰지 마세요.",
+      "Don't 한글에 Nunito를 쓰거나, Nunito에 `fontWeight`를 함께 주지 마세요.",
+      "Don't 점수 색이나 보상 노랑을 장식·브랜드 강조에 쓰지 마세요.",
+      "Don't 한 화면에 hero 그라데이션을 두 번 이상 쓰지 마세요.",
+      "Don't 듀오링고·클래스카드의 캐릭터, 로고, 고유색(듀오링고 초록 #58CC02 계열), 전용 폰트를 가져오지 마세요.",
+      "Don't 출렁이는 spring 애니메이션을 누를 수 있는 요소에 쓰지 마세요.",
+      "Don't 오답 문구를 탓하는 말투로 쓰지 마세요. 해요체로 격려하세요."
+    ]
+  }
+}
