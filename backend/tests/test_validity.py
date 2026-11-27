@@ -51,3 +51,33 @@ def test_check_alignment_mismatch():
 def test_validity_status():
     assert ValidityResult(None).status == "ok"
     assert ValidityResult("too_slow").status == "retry"
+
+
+# ---------------------------------------------------------------------------
+# 정렬 신뢰도 기준: 실제 모델은 MIN_ALIGN_CONFIDENCE, mock 은 MOCK_MIN_ALIGN_CONFIDENCE
+# ---------------------------------------------------------------------------
+class _Aligned:
+    def __init__(self, confidence: float) -> None:
+        self.confidence = confidence
+
+
+@pytest.mark.parametrize("backend, expected", [("mock", -3.0), ("custom", -0.85), ("public", -0.85)])
+def test_min_align_confidence_per_backend(monkeypatch, backend, expected):
+    from app.services.validity import min_align_confidence
+
+    monkeypatch.setenv("MODEL_BACKEND", backend)
+    get_settings.cache_clear()
+    assert min_align_confidence() == expected
+
+
+@pytest.mark.parametrize("backend, conf, reason", [
+    ("custom", -0.22, None),             # 사용자 녹음: 맞게 읽음
+    ("custom", -0.41, None),             # TH→S 오류 (재녹음이 아니라 오류 판정으로 가야 함)
+    ("custom", -1.03, "text_mismatch"),  # 다른 문장
+    ("mock", -0.94, None),               # mock 오류 흉내(TH:S) — mock 기준(-3.0)에선 통과
+    ("mock", -5.0, "text_mismatch"),
+])
+def test_check_alignment_uses_backend_threshold(monkeypatch, backend, conf, reason):
+    monkeypatch.setenv("MODEL_BACKEND", backend)
+    get_settings.cache_clear()
+    assert check_alignment(_Aligned(conf)) == (reason, conf)

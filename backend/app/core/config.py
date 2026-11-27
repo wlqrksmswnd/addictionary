@@ -265,7 +265,16 @@ class Settings(BaseSettings):
     # TODO(USER): 모두 임시값. 실제 녹음(정상 / 다른 문장 / 중간에 멈춤)으로 분포를 본 뒤 조정할 것.
     # ------------------------------------------------------------------
     # 정렬 경로 전체(blank 포함) 프레임 평균 로그확률이 이보다 낮으면 text_mismatch
-    MIN_ALIGN_CONFIDENCE: float = -3.0  # TODO(USER) 임시값 — 실제 모델에서는 다른 문장을 못 거름 (todo_user.md 0절)
+    # TODO(USER): 실제 녹음 3개와 합성 음성 기준의 임시값. 녹음을 종류별로 더 모아 다시 정할 것 (todo_user.md 0절).
+    #   2026-11-28 학습 모델 기준: 맞게 읽음 -0.22 / TH→S 오류 -0.41 / 다른 문장 -1.03 (사용자 녹음),
+    #   합성 음성 맞는 문장 최저 -0.75(한국어 억양) · 다른 문장 최고 -0.72 → 일부 겹침.
+    #   (이전 값 -3.0 은 다른 문장을 못 거름)
+    MIN_ALIGN_CONFIDENCE: float = -0.85
+    # mock 모델(MODEL_BACKEND=mock)에만 쓰는 기준. mock 은 blank 프레임이 없어 음소 하나만 바꿔도(개발용
+    # mock_substitutions) 짧은 문장의 평균이 약 -0.9 로 떨어진다
+    # → 실제 모델 기준(-0.85)을 쓰면 오류 흉내가 재녹음이 된다.
+    # 시연·개발 도구라 기존 값을 유지한다 (실제 모델 판정과 무관).
+    MOCK_MIN_ALIGN_CONFIDENCE: float = -3.0
     # 발화 길이 / 정답 음소 수 (초/음소). 보통 말하기는 약 0.08~0.12
     MIN_SEC_PER_PHONEME: float = 0.03  # TODO(USER) 임시값. 미만 → too_short (문장을 다 읽지 않음)
     MAX_SEC_PER_PHONEME: float = 0.5  # TODO(USER) 임시값. 초과 → too_slow

@@ -25,7 +25,7 @@
 
 | 항목 | 현재 | 위치 | 필요한 판단 | 결정에 필요한 정보 |
 |---|---|---|---|---|
-| 정렬 신뢰도 기준 `MIN_ALIGN_CONFIDENCE` (→ `text_mismatch`) | **임시값** -3.0 (실제 모델에서 다른 문장을 못 거름) | `config.py`, `app/services/validity.py` | 기준값. 신뢰도 계산을 blank 를 뺀 음소 프레임만으로 바꿀지도 | 실제 모델로 '맞는 문장' vs '다른 문장' 녹음의 신뢰도 분포. 합성 음성 기준으로는 -0.5 근처에서 갈림 |
+| 정렬 신뢰도 기준 `MIN_ALIGN_CONFIDENCE` (→ `text_mismatch`) | **임시값** -0.85 (2026-11-28, -3.0 에서 변경). **실제 녹음 3개와 합성 음성 기준의 임시값 — 녹음을 종류별로 더 모아 다시 정할 것** | `config.py`, `app/services/validity.py` | 기준값. 신뢰도 계산을 blank 를 뺀 음소 프레임만으로 바꿀지도 | 학습 모델 기준 사용자 녹음: 맞게 읽음 -0.22 / TH→S -0.41 / 다른 문장 -1.03. 합성 음성: 맞는 문장 최저 -0.75(한국어 억양), 다른 문장 최고 -0.72 → 일부 겹침. 종류별(정상·오류·다른 문장) 5개 이상씩 모아 `check_model.py` 로 재측정 |
 | 멜 전처리 세부값 `MEL_N_FFT`(400), `MEL_CENTER`(True), `MEL_F_MIN`(0), `MEL_F_MAX`(None), `MEL_LOG_EPS`(1e-6), `MEL_NORM_EPS`(1e-5), 윈도우(hann) | **임시값** (torchaudio 기본값) | `config.py`, `app/core/constants.py`, `docs/model_contract.md` 2절 | 학습 코드와 같은 값으로 맞추기 (다르면 모델이 정상이어도 결과가 크게 나빠짐) | 학습 팀 전처리 코드. `MEL_CENTER` 는 프레임 수 T 를 바꾼다 |
 | 학습 팀 체크포인트 (`MODEL_BACKEND=custom`) | 어댑터 구현됨 (멜·**원본 파형** 입력), 학습 스모크 내보내기로 연결 확인. **실제 학습 체크포인트 없음** | `app/models/custom.py`, `MODEL_CHECKPOINT_PATH`, `CUSTOM_MODEL_INPUT` | 받아서 연결 | export 폴더(`phoneme_model.pt` + `export_info.json` + `vocab.json`)를 통째로 받아 `check_model.py` 로 확인 |
 | 학습 쪽 `export_info.json` 에 `"input_type": "waveform"` 추가 (제안) | 지금은 `"input"` 설명 문자열의 첫 단어(`waveform …`)로 판별 | 학습 `phoneme_training/export.py` | 키를 추가할지 (백엔드는 키가 있으면 우선 사용, 없어도 동작) | 설명 문구가 바뀌면 판별이 깨질 수 있음 → 기계용 키가 안전. `"sample_rate": 16000` 도 같이 넣으면 검사함 |

@@ -4,6 +4,7 @@
 2. 정렬 신뢰도 (정렬 경로 전체 평균 로그확률): 너무 낮으면 text_mismatch(다른 문장을 읽었거나 알아들을 수 없음)
 
 임계값은 Settings 의 MIN_SEC_PER_PHONEME / MAX_SEC_PER_PHONEME / MIN_ALIGN_CONFIDENCE (모두 TODO(USER)).
+정렬 신뢰도 기준은 모델마다 분포가 달라서 mock 은 MOCK_MIN_ALIGN_CONFIDENCE 를 쓴다 (min_align_confidence).
 """
 
 from __future__ import annotations
@@ -41,9 +42,15 @@ def check_duration(speech_sec: float, num_phonemes: int,
     return None, ratio
 
 
+def min_align_confidence(settings: Settings | None = None) -> float:
+    """현재 모델에 쓰는 정렬 신뢰도 기준. mock 은 blank 가 없어 분포가 달라 MOCK_MIN_ALIGN_CONFIDENCE."""
+    s = settings or get_settings()
+    return s.MOCK_MIN_ALIGN_CONFIDENCE if s.MODEL_BACKEND == "mock" else s.MIN_ALIGN_CONFIDENCE
+
+
 def check_alignment(alignment: AlignmentResult,
                     settings: Settings | None = None) -> tuple[RetryReason | None, float]:
     """정렬 후 호출. (사유 또는 None, 신뢰도)."""
     s = settings or get_settings()
     conf = alignment.confidence
-    return ("text_mismatch" if conf < s.MIN_ALIGN_CONFIDENCE else None), conf
+    return ("text_mismatch" if conf < min_align_confidence(s) else None), conf

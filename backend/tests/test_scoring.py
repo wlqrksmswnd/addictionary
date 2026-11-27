@@ -11,6 +11,7 @@ from app.models.mock import MockPhonemeModel
 from app.schemas.evaluate import EvaluateResponse
 from app.services.g2p import sentence_to_phonemes
 from app.services.scoring import evaluate_phonemes
+from app.services.validity import min_align_confidence
 
 SENTENCES = ["I think so.", "Walk down the street.", "Thank you very much."]
 HIGH, LOW = 90.0, 20.0
@@ -78,7 +79,7 @@ def test_completely_different_matrix_is_retry(text):
     res = evaluate_phonemes(lp, g2p)
     assert res.status == "retry" and res.retry_reason == "text_mismatch"
     assert res.words is None
-    assert res.validity.confidence < get_settings().MIN_ALIGN_CONFIDENCE
+    assert res.validity.confidence < min_align_confidence(get_settings())
 
 
 def test_random_matrix_is_retry():
