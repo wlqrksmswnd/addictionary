@@ -1,0 +1,462 @@
+{
+ "per": 1.2893,
+ "n_utts": 600,
+ "n_ref_phonemes": 29554,
+ "substitutions": 4654,
+ "deletions": 1270,
+ "insertions": 32180,
+ "top_confusions": [
+  {
+   "ref": "<ins>",
+   "hyp": "AH",
+   "count": 3092
+  },
+  {
+   "ref": "<ins>",
+   "hyp": "T",
+   "count": 2392
+  },
+  {
+   "ref": "<ins>",
+   "hyp": "N",
+   "count": 2180
+  },
+  {
+   "ref": "<ins>",
+   "hyp": "IH",
+   "count": 1874
+  },
+  {
+   "ref": "<ins>",
+   "hyp": "S",
+   "count": 1625
+  },
+  {
+   "ref": "<ins>",
+   "hyp": "R",
+   "count": 1542
+  },
+  {
+   "ref": "<ins>",
+   "hyp": "D",
+   "count": 1277
+  },
+  {
+   "ref": "<ins>",
+   "hyp": "L",
+   "count": 1241
+  },
+  {
+   "ref": "<ins>",
+   "hyp": "IY",
+   "count": 1218
+  },
+  {
+   "ref": "<ins>",
+   "hyp": "K",
+   "count": 1107
+  },
+  {
+   "ref": "<ins>",
+   "hyp": "M",
+   "count": 959
+  },
+  {
+   "ref": "<ins>",
+   "hyp": "Z",
+   "count": 957
+  },
+  {
+   "ref": "<ins>",
+   "hyp": "DH",
+   "count": 954
+  },
+  {
+   "ref": "<ins>",
+   "hyp": "EH",
+   "count": 913
+  },
+  {
+   "ref": "<ins>",
+   "hyp": "ER",
+   "count": 905
+  },
+  {
+   "ref": "<ins>",
+   "hyp": "AE",
+   "count": 782
+  },
+  {
+   "ref": "<ins>",
+   "hyp": "P",
+   "count": 762
+  },
+  {
+   "ref": "<ins>",
+   "hyp": "AA",
+   "count": 744
+  },
+  {
+   "ref": "<ins>",
+   "hyp": "UW",
+   "count": 718
+  },
+  {
+   "ref": "<ins>",
+   "hyp": "AO",
+   "count": 626
+  },
+  {
+   "ref": "<ins>",
+   "hyp": "F",
+   "count": 623
+  },
+  {
+   "ref": "<ins>",
+   "hyp": "B",
+   "count": 622
+  },
+  {
+   "ref": "<ins>",
+   "hyp": "W",
+   "count": 589
+  },
+  {
+   "ref": "<ins>",
+   "hyp": "AY",
+   "count": 588
+  },
+  {
+   "ref": "<ins>",
+   "hyp": "V",
+   "count": 579
+  },
+  {
+   "ref": "<ins>",
+   "hyp": "EY",
+   "count": 561
+  },
+  {
+   "ref": "<ins>",
+   "hyp": "OW",
+   "count": 430
+  },
+  {
+   "ref": "<ins>",
+   "hyp": "HH",
+   "count": 416
+  },
+  {
+   "ref": "<ins>",
+   "hyp": "NG",
+   "count": 319
+  },
+  {
+   "ref": "AH",
+   "hyp": "<del>",
+   "count": 272
+  }
+ ],
+ "per_phoneme": {
+  "AA": {
+   "count": 445,
+   "errors": 116,
+   "error_rate": 0.2607
+  },
+  "AE": {
+   "count": 496,
+   "errors": 112,
+   "error_rate": 0.2258
+  },
+  "AH": {
+   "count": 3370,
+   "errors": 857,
+   "error_rate": 0.2543
+  },
+  "AO": {
+   "count": 463,
+   "errors": 193,
+   "error_rate": 0.4168
+  },
+  "AW": {
+   "count": 122,
+   "errors": 30,
+   "error_rate": 0.2459
+  },
+  "AY": {
+   "count": 476,
+   "errors": 44,
+   "error_rate": 0.0924
+  },
+  "B": {
+   "count": 598,
+   "errors": 131,
+   "error_rate": 0.2191
+  },
+  "CH": {
+   "count": 156,
+   "errors": 40,
+   "error_rate": 0.2564
+  },
+  "D": {
+   "count": 1229,
+   "errors": 265,
+   "error_rate": 0.2156
+  },
+  "DH": {
+   "count": 803,
+   "errors": 154,
+   "error_rate": 0.1918
+  },
+  "EH": {
+   "count": 872,
+   "errors": 259,
+   "error_rate": 0.297
+  },
+  "ER": {
+   "count": 785,
+   "errors": 245,
+   "error_rate": 0.3121
+  },
+  "EY": {
+   "count": 543,
+   "errors": 99,
+   "error_rate": 0.1823
+  },
+  "F": {
+   "count": 554,
+   "errors": 46,
+   "error_rate": 0.083
+  },
+  "G": {
+   "count": 263,
+   "errors": 52,
+   "error_rate": 0.1977
+  },
+  "HH": {
+   "count": 354,
+   "errors": 33,
+   "error_rate": 0.0932
+  },
+  "IH": {
+   "count": 2154,
+   "errors": 666,
+   "error_rate": 0.3092
+  },
+  "IY": {
+   "count": 958,
+   "errors": 176,
+   "error_rate": 0.1837
+  },
+  "JH": {
+   "count": 198,
+   "errors": 67,
+   "error_rate": 0.3384
+  },
+  "K": {
+   "count": 936,
+   "errors": 78,
+   "error_rate": 0.0833
+  },
+  "L": {
+   "count": 1183,
+   "errors": 153,
+   "error_rate": 0.1293
+  },
+  "M": {
+   "count": 907,
+   "errors": 113,
+   "error_rate": 0.1246
+  },
+  "N": {
+   "count": 1938,
+   "errors": 132,
+   "error_rate": 0.0681
+  },
+  "NG": {
+   "count": 339,
+   "errors": 68,
+   "error_rate": 0.2006
+  },
+  "OW": {
+   "count": 385,
+   "errors": 104,
+   "error_rate": 0.2701
+  },
+  "OY": {
+   "count": 38,
+   "errors": 8,
+   "error_rate": 0.2105
+  },
+  "P": {
+   "count": 708,
+   "errors": 104,
+   "error_rate": 0.1469
+  },
+  "R": {
+   "count": 1598,
+   "errors": 387,
+   "error_rate": 0.2422
+  },
+  "S": {
+   "count": 1447,
+   "errors": 163,
+   "error_rate": 0.1126
+  },
+  "SH": {
+   "count": 247,
+   "errors": 37,
+   "error_rate": 0.1498
+  },
+  "T": {
+   "count": 1829,
+   "errors": 184,
+   "error_rate": 0.1006
+  },
+  "TH": {
+   "count": 191,
+   "errors": 97,
+   "error_rate": 0.5079
+  },
+  "UH": {
+   "count": 184,
+   "errors": 123,
+   "error_rate": 0.6685
+  },
+  "UW": {
+   "count": 498,
+   "errors": 113,
+   "error_rate": 0.2269
+  },
+  "V": {
+   "count": 540,
+   "errors": 113,
+   "error_rate": 0.2093
+  },
+  "W": {
+   "count": 500,
+   "errors": 82,
+   "error_rate": 0.164
+  },
+  "Y": {
+   "count": 308,
+   "errors": 84,
+   "error_rate": 0.2727
+  },
+  "Z": {
+   "count": 920,
+   "errors": 189,
+   "error_rate": 0.2054
+  },
+  "ZH": {
+   "count": 19,
+   "errors": 7,
+   "error_rate": 0.3684
+  }
+ },
+ "examples": [
+  {
+   "utt_id": "NA-NA-M-21-ko-221012-100000_810_1_139-en",
+   "ref": "M AE TH AH M AO R F AH S IH S R EH F ER Z T IH AH V AY AH L L Z IH K G R EH F OW S IH S V EH R IH N AE N AH M ER G OW Z TH R UW AH S AH DH AH N K R AA S T IH K CH EY N JH IH N IH T S F IH Z IY OW N AH Z IY",
+   "hyp": "M EH T D AH M AO R F AH S AH S R EH F ER AH S T UW AH V AY L L AA Z IH K ER F AH S AH S F EH R AE N AE N AH M AO R K OW S TH R UW AH S AH D AH N R AE S T IH K CH EY N JH IH N IH T S F IH Z IY AA L AH JH IY JH EH N ER AH L IY AE N AH M AH L Z DH AE T AH N D ER G OW M EH T AH M ER F AH S AH S IH G IH N IH N AH L AE V AH S T EY T AH N D DH EH N T R AE N S F AO R M IH N T UW AH F IH S AH L L AH S K ER D IH F ER AH N T AH DH ER S T EY T IH T S T EY T IH K S IH P AH T IH NG T R AH M AE T IH K AH L IY D IH F ER AH N T K EH R AH K T ER IH S T IH K S DH IH S CH EY N JH IH N F AO R M IH Z L ER JH AH L IY D UW IH N P AA R T T UW IY T ER AH CH EY N JH IH N DH AH F AH NG K SH AH N Z K AE R IY D AW T B AY AH P ER T IH K AH L ER S P AH S AH S R CH EY N JH IH N DH AH S P EH S AH S L AY F S T AY L AH N D IH M B AA R AH M AH N T IH M B R AH M EH N T ER R P L EY S AH K R UW SH AH L AO R IH N DH AH M EH AH M ER F AH S AH S AH V AE N AH M AH L Z DH IH S IH Z P ER T IH K K AH L ER L IY S OW F AO R DH Z AE N AH M AH L Z DH AE T AA R B AO R N IH N W AO T ER B AH T L EY T ER N IY D T UW P R IY P IH R DH EH M S EH L V Z F IH S AH L L AH S K AH L IY F AO R AH T R AH S T R AH L L AY F IH N AH DH ER W ER D Z DH EH R B AA D AH Z N IY D T UW CH EY N JH T UW AH D AE P T T UW AH L AY F AA N L AE N D"
+  },
+  {
+   "utt_id": "NA-NA-M-35-ko-221027-100000_2071_1_130-en",
+   "ref": "S K AO R OW Z JH EH N AH R EH R L IY K AH N M AH R AW N D AH V F AW N D OW B F UW D ER W IY K R W IY D Z DH AH B AE JH IH K D AY EH T IH K AA N S T AH S T IY M AH V F R UW T N AH CH AH N D S IY DH AH IH S",
+   "hyp": "S K AO ER Z JH EH N ER EH R IY K AA N SH IY M ER AW N D AH V B AW N D AH V F UW D AO R W IY K W IY T D AH B EY JH IH K D AY AA T K AA N SH AH S TH IH NG AH F R UH T N AA CH AH N D S IY D AH Z EH B ER TH ER R AE S IY F F UW D IH S K EH R S K R S D DH AH S K ER W IH R B IY K AA M K AH N IY B AO R OW S IH T IH NG W AY L D B AO R D AE G Z B AA G S AH N D D EH D EH N M AO R Z T UW S AH K AH F UW D AH S AH P R AY F AO R DH AH B AE R AH N W IH N T ER M AH N S S K AO R ER Z W IY R S T AO R N AA SH AE N S S D ER Z IY IH N S IY K R IY K AE CH IH Z IH N T R IY Z AA R AA N DH ER G R AW N D AE F T ER B R EY K IH NG DH AH N AA N AH F UW N W IH DH IH CH TH IY T IH TH T UW EH N IY M AO R W IH R L IH K AO R L AH B IH T AA N IH S P EY Z DH IH S P F UH OW S AE N T AA N D AH F UW D W IH CH AO R L S IH T UW B IY R OW K EY T AH D IY B AH W AE N DH AH K R AW N D IH Z K AH B AO D W IH DH S N OW"
+  },
+  {
+   "utt_id": "NA-NA-F-22-ko-220828-100000_485_1_113-en",
+   "ref": "AY AH M HH AE V IY T IH B IY R AY T IH NG DH IH S L EH T ER F ER M IY S AH JH EH N K IH Z",
+   "hyp": "AY AE M HH AE P IY T UW B IY R AY T IH NG D IH Z L EH T ER F AO R M IH S CH EH N K IH N Z EH L IY Z JH EH N K Z UW D AH M EY K AH N AA Z T EH N D IH NG S IY N R K L EY M Z AH JH EH S CH ER AE IH N SH UH R AH N S P AA R T AH N ER Z AY UW AH S T R AO NG L IY IH EH N K ER AH JH Y UW T UW K AH N S IY D ER HH ER F AO R DH AH P AH Z IH SH AH N AY F AO R S T UW M AE D EH L Z W EH N SH IY K EY M T UW P R AH T EH K T AO L DH IH N SH UH R AH N S AE Z AH N UW K L EY M Z AH V JH EH S CH ER SH IY R IY P AO R T IH T D ER EH K T L IY T UW M IY F AO R DH AH TH R IY Y IH R Z AO F HH ER F AY V T EH N Y R EH D DH AE T K AH M P EH N IY AH N T T W EH N IY F IH F T IY N W EH N AY R IH T AY R D IH N DH AH F ER S T TH R IY IH R Z AY F AA L OW DH EH L IY Z K ER IH R AY W AH T R IY T IH D HH ER B IH K AH M W AH N AH V DH AH M OW S T N AA L JH AH B AH L P R AA B AH N S B OW Z IH N DH AH K AH M P AH N IY"
+  },
+  {
+   "utt_id": "NA-NA-F-13-ko-220827-100000_411_1_127-en",
+   "ref": "AY HH AE V AH K S AE P ER N UW P L S EH IY ZH ER HH EH DH ER P R AA B L IH SH EH M K AH M P AH N IY",
+   "hyp": "AY HH AE V AH K S T AE AH AH N UW P P AH EY SH AH N HH AE D AH P AA P AH L AH SH AH NG K AA L P AH N IY D IH S T D EY S SH AH N W AA Z N AA T AA N IY T IY W AH N AH N D IH N B OW L D M AH CH K AH N S IY D ER EY SH AH N M AY L AE S T D EY OW F R AA K W IH L B IY D UW TH AO IY W AA Z OW F T UW L AY W IH CH SH UH D AH L AW D M IY K AH L AE N T IY AH V T AY N D T UW T ER N OW V AO T UW P AA TH EY SH AH N T UW M AY P L IY P L EY SH AH M AH N T P L EY S F IY R IY T UW K AH N T AE K T M IY AE T EH N D AH V T AY M IH F HH Y UW P HH AE V AE N IY K EH S CH AH N S R AH G AA R IH NG M AY D IH S T EY SH AH N AY HH OW P DH DH AE DH AH T ER N S EY SH AH N G OW TH AH S L IY M AY IH K S P EH R AH N T W IH Y R K AH M P AH N IY HH AE Z B IH N V EH R IY R IH AO R D IH R"
+  },
+  {
+   "utt_id": "NA-NA-M-35-ko-220807-100000_88_1_124-en",
+   "ref": "M AH CH UW R OW V ER D AO UH AA K R AH T IY K IH N K AH L UW D IH NG D AO N AH UH S S UW P W R HH AH Z B IH N K AH V AO D AH IH N N AO R TH S IH P K L EY AH R AH V UW L SH JH IH G R EY V F AH R IY K EY JH IH",
+   "hyp": "M AA UW OW B D OW AA K AH T IY K IH N K L UW D IH NG D OW N N OW S AH P UH R HH AE Z B IH N K AH V AA D UW IH N N IY K L EY Y ER OW V SH CH IY G R V F ER R D IH K EY JH F AO R T IY S UW IY S IH N D UW W AH N W AA Z AH V EH R IY K AH N S AH N D AH OW B F UH L P R AH S EH S IH T IY IY T IH N L IH S AH N T UW ER JH AH HH AW EH V ER K L EY M AH T UW CH EH N JH IY HH AE S IY P IY G AA N T UW M EH T T UW DH AH AY S D IH S IY L IY JH ER T IY T UW IH N OW P AH N IH NG AH N UW HH AE S S EH SH IY T UW F AO R SH IH P S K EH N AH D AH IH Z N AW K L EY M IH NG DH D EH T DH AH L IY HH AE F AH M IH L Y AH N S IH K R M S IY OW V ER D AH N D ER W AO T AH T ER EH T R IY P IH L AO NG T UW D EH M L OW S AH EH N TH EH N M AH K UW AE ER R AH S OW IH N D AH F AY T F AO R K AA N T R ER R OW V T AH AA K AH T IH K"
+  },
+  {
+   "utt_id": "NA-NA-F-27-ko-220914-100000_746_1_131-en",
+   "ref": "W IH M AH N HH AE V S UW P IH R IY ER S EH N S T IH V IH T IY IH N D IH F AH R EH N SH IY EY T IH NG T AA N CH EY N JH IH Z IH N V OY S Z V AA L Y UW M AH N D P IH CH",
+   "hyp": "W IH M AH N HH AE V S UW P IH R IY ER S EH N S T IH V AH T IY IH N D IH F ER EH N SH IY EY T IH NG T AA N CH EY N JH AH Z IH N V OY S V AA L Y UW M AH N D P IH CH DH IH S IH N EY B AH L Z DH EH M T UW HH IY R IH M OW SH AH N AH L CH EY N JH AH Z IH N CH IH L D R AH N AH N D AH D AH L T K AA N S AH K W AH N T L IY F AO R EH V ER IY M AH N HH UW K AE N S IH NG IH N T HH Y UW N DH EH R AA R EY T W IH M AH N HH UW K AE N D UW IH T L AE S P EH K DH AH F AA L OW IH NG F R EY Z D OW N T Y UW Z D DH AE T T ER N AH V V OY S W IH DH M IY AE Z AE N IH G Z AE M P AH L W EH N W IY M AH N Y UW Z DH IH S F R EY Z W AY L AA R G IH NG W IH DH M AE D AH N V OY Z M OW S T M EY L Z D OW N T HH AE V AH K L UW W AY L SH IY IH Z T AO K IH NG AH B AW T P AE S T S K AH N D AH K T AH D AA N B EY B IY Z F R IH V IH L DH AE T B EY B IY G ER L Z R IH S P AA N D AO L M OW S T T W AY S AE Z M AH CH T UW AH L AA B S AW N D DH AE N D UW B OY Z"
+  },
+  {
+   "utt_id": "NA-NA-F-29-ko-220913-100000_807_1_138-en",
+   "ref": "EH K OW L OW K EY SH AH N IH Z DH AH AH B IH L AH T IY AH V AH N AE N AH M AH L T IH S EH N D AW T S AW N D W EY V Z W IH CH HH EH D AA B JH EH K T S AH N D DH EH N B AW N Z B AE K EH Z F AY B R EY SH AH N Z T IH DH AH AE N AH M AH L",
+   "hyp": "EH K AH L OW K EY SH AH N IH Z DH AH AH B IH L AH T IY AH V AE N EH N AH M AH L T UW S EH N D AW T S AW N D W EY V Z W IH CH HH EH D AA B JH EH K T S AH N D DH EH N B AW N D S P EH K AE Z F AY B R EY SH AH N Z T UW DH AH EH N AH M AH L K AA N S AH K W AH N T L IY DH IY Z AH L AW EH N AH M AH L Z T UW AY D EH N T AH F AY W EH R AA B JH EH K T S AA R L OW K EY T AH D IH N DH EH R S ER AW N D IH NG Z DH AE T S T UW TH T W EY L Z IH N D AA L F AH N S HH AE V AO L SH OW N DH AH AH B IH L AH T IY T UW Y UW S EH K AH L OW K EY SH AH N DH AH K EY S AH V D AA L F AH N S DH EY P R AH D UW S HH AY F R IY K W AH N S IY K L IH K S T UW EH K AH L OW K EY T AA B JH EH K T S N IH R B AY IH N AH D IH SH AH N T UW D IH T ER M AH N EY IH NG DH AH SH EY P AH N D S AY Z AH V AE N AA B JH EH K T DH IH S AH B IH L AH T IY AH L AW Z D AA L F AH N Z T UW D IH T ER M AH N DH AH S P IY D D IH S T AH N S D ER EH K SH AH N AH V T R EH B AH L AH N D IY V IH N S AH M B EY S IH K F AE K T S AH B AW T DH AH IH N T ER N AH L S T R AH K CH ER AH V AA B JH EH K T S IH N T UW W AO T ER ER AW N D DH EH M DH IH S IH N F ER M EY SH AH N IH Z K R IH T IH K AH L F AO R D AA L F AH N Z T UW F AY N D F UW D AH N D N AE V AH G EY T IH N D AA R K AO R M AA R K UW W AO T ER Z"
+  },
+  {
+   "utt_id": "NA-NA-M-21-ko-221016-100000_905_1_130-en",
+   "ref": "S AY AH N AH S F IH K SH AH N IH Z F IH K SH AH N DH AH T L AY Z B IH T W IY N R IH L IH S IH K F IH K SH AH N ER P Y UH R F AH N D AH S IY",
+   "hyp": "S AY AH N S F IH K SH AH N IH Z F IH K SH AH N DH AH L AY B IH T W IY N R AH L IH S T IH K F IH K SH AH N AH N V P Y UH R F AE N T AH S IY S AY F AY Y UW S W AH L IY B EY Z D AA N S AY AH N T IH F IH K L OW Z DH AH AO L T ER Z N AA L AH JH AH V T AE K N AA L AH JH IH K AO R P AA S AH B IH L AH T IY Z AH N D S AY K AA L AH JH IH K AH L N EY CH ER AH V HH Y UW M AH N Z S AH M S AY F AY IH M B AH L V Z HH AA R D S AY AH N S S AH CH AE Z S P EY S EH K S P L ER EY SH AH N K AE M AH S T ER IY AO R F IH S IH K S W AY L S AH M S AY F AY T D IH L Z M AO R R IH DH F AH T ER IH S T IH K AO R D IH T AA P AH N S AH V S AY AH T IY Z M IH S T ER IY AH S AH N AH DH ER F IH K SH AH N DH AE T IH M B AA L V Z AH AH S AH S P EH N S F AH L IH B EH N T AO F AH N AH K R AY M AH V S AH M T AY P DH AH R IY D ER Y UW S IH Z K L UW Z F R AH M DH AH S T AO R IY AH N G R AE JH UW AH L IY D IH S K AH V ER Z HH UW HH AE Z K AH M IH T AH D DH AH K R AY M T UW S AA L V DH AH M IH S T ER IY B AY DH AH EH N D AH V DH AH S T AO R IY HH UW D AH N IH T M EH N IY M IH S T ER IY Z IH N K L UW D AH S L UW TH AO R D IH T EH K T IH V AE N AH B EH ER R AH T IY AH V S AH S P EH K T S"
+  },
+  {
+   "utt_id": "NA-NA-F-25-ko-220914-100000_823_1_122-en",
+   "ref": "AH N CH IH L D R AH N W CH EH M IY AH D IY AO F AH N S IY AA R T S F ER T OY S DH EY M AY T W AA M P T DH EH R P EH R AH N S T IH B AY F ER DH EH M",
+   "hyp": "W EH N CH IH L D R AH N W AA CH T IY V DH EY AO F AH N S IY AE T S F AO R T OY S DH EY M AY T W AA N T DH EH R P EH R AH N T S T UW B AY F AO R DH EH M W AO R DH EY M EY B IY G IH V AH N AH P EY P ER K AO L N AH M B ER T UW K AO L T UW T AO K T UW DH EH R F EY V IH K AA R S AH N K EH R IH K T ER IH T IH Z IY Z IY F AO R S M AO L CH IH L D R AH AH N T UW B IH L IY V W AH T DH EY S IY AH N D HH IY R AA T L V IH ZH AH N F AO R DH IH S R IY Z AH N DH AH L AO ER S T R IH K S DH AH AH T ER T AY Z IH NG T UW CH IH L D R AH N AH N D ER AH N D ER T OW L W EH N DH AH AA D IY AH N S AH V AH T V IY SH OW IH Z M AO R DH AE N F IH F T IY P ER S AH N CH IH L D R AH AH N IY P ER K AO L S ER V AH S AH Z K AE N AA T B IY K AE N AA T P L EY S AE T S D UH R IH NG AO R IH M IY D IY AH T L IY B IH F AO R AO R AE F T ER DH OW Z CH OW Z AE Z K AE N AA T B IY P L EY S T IH N B UH K S K AA M IH K B UH K S AO R M AE G AH S AH Z IH F M AO R DH AE N F IH F T IY P ER S EH N T AH V DH AH R IY D ER Z AA R CH R OW T ER AH N D AH N D ER T R OW"
+  },
+  {
+   "utt_id": "NA-NA-M-32-ko-220807-100000_61_1_126-en",
+   "ref": "F IH L IH NG AW T AH V K AA L IH JH AA B L AH K EY SH AH N F AO R M K AH N B IY AH T R IY K Y UW B IH Z N AH S DH IH Z P AE SH AH L IY F ER S T UW D AH N T S UH UW Z S AH F ER F R AH M AO N L ER N IH NG D IH S AH B IH L AH T IY",
+   "hyp": "F IH L IH NG AW T AH K AA L IH SH AA P L AH K EY SH AH N F AO R M K AE N B IY AH T R IY K AH B IH Z N AH IH Z P AE SH N AH L IY F AO R S T UW D AH N T S W UW Z S AH F ER F R AH M AA L ER N IH NG D IH S AH B IH L AH T AH D IH S AH B IH L AH T IY K AE N S AH M T AY M Z S AH W ER T UW AA N AA P L AH K AH N T S AE D AH V EH N T IH JH F AO R IH G Z AE M P AH L Y UW N IH V ER S AH T IY AH B M IH SH AH N T IH M Z AA R D R AO N T UW S T UW D AH N T S HH UW HH AE V OW V ER K AA M P ER S IH N IH L D IH F AH K AH L T IY Z T UW B IH K AH M AE K AH D M IH K AH L IY K AH M P EH T AH T IH V W IH DH DH EH R P IH R Z AE T DH AH S EY M T AY M HH AW EH V ER DH EY T EH N D T UW D IH S AH P R UW V AH V S T UW D AH N T S HH UW S IY M T UW B IY Y UW S IH NG DH EH R D IH Z AH B IH L AH T IY AE Z AE N IH K S K Y UW S F AO R L OW G R EY Z AO R P UH R T AE T S K AO R Z F AO R DH IH S R IY Z AH N S T UW D AH N S M AH S T B IY V EH R IY K EH R F AH L AE Z T UW HH AW DH AH P R Z EH N T DH IH S T AY P AH V AA B S T AH K AH L AA N K AA L IH AA P L IH K EY SH AH N F AO R M Z"
+  },
+  {
+   "utt_id": "NA-NA-F-25-ko-220825-100000_474_1_125-en",
+   "ref": "B IH K AO Z L AY T AH N D R EY D IY OW W EY V Z T R AE V AH L AW T AH F IH N IH S P IY D DH EY T EY K T AY M T IH G IH T W EH R DH EY ER G OW IH NG",
+   "hyp": "B IH K AO Z L AY T AH N D R EH D IY OW W EY V Z T R AE V AH L AE T AH F EH N IH T S P IY D DH EY T EY K T AY M T UW G EH T W EH R DH EY AA R G OW IH NG OW V ER D IH S T AH N S AH Z AE Z L AA R JH AH S T B IH T W IY N S T AA R Z L AY T AH N D R EH D IY AH W EY V Z T EY K IH R Z T UW M EY K DH AH JH ER N IY W AH T DH IH S M IY N Z IH Z DH AE T W EH N W IY L UH K AE T N IH R B AY S T AA R Z IH N DH AH S K AY W IY AA R S IY IH NG DH EH M DH AH W EY DH EY IH G Z IH S T AH D W EH N DH AH L AY T L EH F T DH EH M Y IH R Z AH G OW W IY K AE N N AW W IH DH AW ER L AA R JH AH S T K EH L AH S K OW P S JH AH S T B EH R L IY M EY K AW T DH AH IH M AH JH AH V L AA R JH P L AE N AH T S AO R B AH T IH NG S AH M N IH R B AY S T AA R Z AA R S IY IH NG DH OW Z P L AE N AH T S DH AH W EY DH EY L UH K T IH R Z AH G OW W IH DH L AA R JH ER T EH L IH S K OW P S IH T M EY B IY P AA S AH B AH L T UW W AA CH W AH T W EH N T AA N W AH N DH OW Z P L AE N AH T S IH R Z AH G OW EH W IY K AE N T W IY K UH D W AA CH DH AH P AE S T AH V S AH M AH DH ER S IH V AH L AY Z EY SH AH N SH UH D IH T IH G Z IH S T"
+  },
+  {
+   "utt_id": "NA-NA-M-17-ko-220916-100000_331_1_125-en",
+   "ref": "OY L P R AY S IH S AH R AE T R EH K AO R D HH AY S B IH K AH Z AH V SH AO R T T AH M P N Z AH N S AH V DH AH S EH K R AH T IY AH V S AH P L AY S",
+   "hyp": "OY AH L F AY S AH S AA R AE T R EH K AH L D HH AY S B IH K AO Z AH V SH AO R T AA M K AH N S AA N S IY B D AH OW S EH K R AH IY AO L S AH P L AY S W IH P UH L AH T K AA R S AA L AH T L IY P R AY S AH Z SH UH T G OW D AW N AH G EH N B AH T IH N DH ER L AH M B ER T AH M Z AO ER JH IH K S S EY DH AE T DH AH EH N D AH OW B SH IY P OY L IH Z N IH R S IH N S DH N AY N T IY N S IH K S EY Z DH OW L EY T AH V W IH CH N UW W AO R S HH AE V B IH N D IH S K AH V ER D HH AE Z B IH N D IH K L AY N IH NG AH N D DH EH R P R AA B AH B L IY N OW M AE S IH V OY L F IY L D AE T L EH F T IH N DH AH F AE S T OY L K AA M P AH N IY Z P AA M P T AE L AE S L IH T AH L AE Z F IH F T IY IH N P AA ER S EH N T AH V DH AH OY L F R AH M AH W EH L B IH F AO R M UW M IH NG AA N T UW IH Z ER P IH K IH NG AE Z OY L B IH K AH M S K EH R S DH AH P R EH SH ER IH Z AA N T UW F AY N D N UW T EH K N AA L AH JH IH S T UW AA L AH DH IH S B L AE K G OW L D"
+  },
+  {
+   "utt_id": "NA-NA-F-26-ko-220916-100000_762_1_104-en",
+   "ref": "IH N CH AY N AH SH AO R T S P IY CH IH Z ER G IH V IH N TH R UW AW T DH IH M IH L B AH DH AH R ER D AH N AH L AO NG W AH N AW T DH AH EH N D",
+   "hyp": "IH N CH AY N AH SH AO R T S P IH CH AH Z AA R G IH V AH N S R UW AH DH AH M IH L B AA T ER DH AE N AH L AO NG W AH N AE P DH AH EH N D HH AW EH V ER B IY IH NG P R AA M P T IH Z R UW T IH N DH AH M IH D IY S T S OW Y UW SH UH D ER AY P L EY T D UW T EY K K EH R T UW S IH T K L OW S IH N AH F T UW DH AH AH T ER P ER S AH N S OW Y UW W IH L N AA T AH P IH R AA N TH R EH N D L IY B AH T B IY K EH R F AH L N AA T T UW SH OW DH S OW L OW S AH V Y AO R F IH T W AY L Y AO R S IH T IH D IH T IH Z K AH N S IH D ER D AA N K L IY N AH N D AH F EH N S IH V T UW Y AO R HH OW S T IH T S IH M P AO R T AH N T T UW R IH M EH M B ER DH AH S EY NG W EH N IH N R AH M D UW AE Z DH AH R UW M ER Z D UW"
+  },
+  {
+   "utt_id": "NA-NA-M-24-ko-220930-100000_577_1_127-en",
+   "ref": "TH AE NG K Y UW F ER T EY K IH NG DH AH T AY M T IH K AH M T IH AA UH ER D AO F IY S DH AH L AE S T W IY K",
+   "hyp": "TH EH N NG K Y UW F AO R T EY K IH NG DH AH T AY M T UW K AH M T UW AW ER OW F IH F T IY L AE S T W IY K W IY AH P R IY SH EY T DH AE T Y UW AH P L AY F AO R DH AH P UH IH SH AH N W IY P OW S T IY D AA N DH AH AO L AH N JH AH P S S AY T W IY HH AE V R OW N DH AH K AH N K L UW ZH AH N DH EH T G IH V AH N Y AO R AH B IH L D AH T IY AH N D W ER K IH K S P IH R IY AH N S Y UW AA R AH P ER P EH T F IH T F AO R DH AH P AH IH SH AH N DH EH R F AO R AY AE M P L EY Z D T UW R IH P AO R T DH AE T W IY AA R AH F IH SH AH L IY OW F ER IH NG Y UW W IH DH AH P AH Z IH SH AH N AH V AE M AA R K AH T IH NG M AE N AH JH ER AE T AW ER OW T AH L B R AH N CH IH F Y UW AE V S EH P T DH IH Z OW F ER W IY R IH L IH S P EH K T Y UW T UW L IH P UH R T UW DH AH Y UW M AH N DH IY JH ER Z OW F IH F AE T AW ER K AH M P AH N IY HH EH D K ER D AH S B AY S EH T EH M B ER W AH N AE T T EH N P EH M P AH L IY Z L EH T AH S N OW DH AE IH G Z EH K T UW DH EY T W EH N Y UW K AE N S T ER T"
+  },
+  {
+   "utt_id": "NA-NA-F-36-ko-220901-100000_217_1_129-en",
+   "ref": "JH IY AH G R AE F IH K AH L F EH R N AH S IH Z AH N IH M P AO R T AH N T IH SH UW IH N DH AH AH S T AE B L IH SH M AH N T AH V AH N UW K L AH R IH N S T R AH L EY SH AH N",
+   "hyp": "JH AH G R AE F IH K AH L F EH R N AH S IH Z AE N IH M P AO R T AH N T IH SH UW IH N DH AH IH S T AE B L IH SH M AH N T AH V AH N UW K L IH R IH N S T ER L EY SH AH N UW K L IH R T W EY S T S T AO R D S AY T S AA R JH EH N ER AH L IY B IH L T IH N R UW AH L EH R IY AH Z AH W EY F R AH M D EH N S L IY P AA P Y AH L EY T AH D EH R IY AH Z B AH T W UH D IH T B IY F EH R T UW IH K S P OW Z S AH M W AH N T UW R IH S K JH AH S T B IH K AO Z HH IY AO R SH IY HH AE P AH N Z T UW L AY V IH N AH R IY L EH R IY AH AH N D K AE N IH T B IY EH F IH K L IY JH AH S T AH F AY D F AO R AH P ER T IH K Y AH L ER G R UW P B EY S T AA N DH EH R JH AH K ER F R IH K AH L L OW K EY SH AH N T UW B IY G IH V AH N DH AH B EH N AH F IH T S AH V N UW K L IH R EH N ER JH IY W AY L AH N AH DH ER G R UW P M AH S T K AE R IY DH AH B ER D AH N AH V IH T DH AH IH S T AE B L IH SH M AH N T AH V AH N UW K L ER IH N S T AH L EY SH AH N K AE N R AE D AH K AH L IY CH EY N JH AH IH N V AY R AH M EH N T AH L K W AA L AH T IY AH V L AY F DH AH D IH L EH M AH AH V W EH R T UW L OW K EY T AH N UW K L IH R IH N S T AH L EY SH AH N DH EH R F AO R IH Z N AA T AE N IY Z IY W AH N T UW S OW L F"
+  },
+  {
+   "utt_id": "NA-NA-F-39-ko-220916-100000_838_1_125-en",
+   "ref": "W R EH S AW N D L IY P R AH K AO R F IY CH AH R IH N DH EH M S EH L F S W AA Z T IH HH AE V B IH K AH M DH AH W AH R IY D AE DH ER R AA D AH N AH M B AH R OW B L AH CH T AH R IH S T S R EY DH AH M Z UW R AH N D DH IH N M V AY AH R AH N M AH N T IH N D IH S T R AH EY T D IH NG P ER T EH N T EH V AH D EH N S AH V DH AH EY N CH AH N S IY L AY V IH NG N DH AH EH R IY AH Z",
+   "hyp": "R IY Z S T AH N T L IY P R AA K ER R F IH SH ER IH N DH EH M S EH L V Z HH UW HH AE Z T UW HH AE V B IH K AH M DH AH W ER IY D DH AE T DH AH R AA T N AH M B ER AH V T AO R AH S T W ER D AH M EH N S UW IH N DH IH M V AY R M AH N T IH N D IH S T R OY D IH M P ER T AH N T AH EH V AH D AH N S AH V AH EY N CH AH N T S IH L AY F IH N DH AH EH R IY AH S AO R IH G Z AE M P AH L B R IH NG K AA R S AH N DH AH AA T AH V AH HH IH K AH L OW V ER D ER T UW L OW D DH AH HH AE CH K AA CH IH Z AO R OW D IH NG T UW S AH M P L EY S AH Z T UW W IH K AH N AH N DH AH W AA SH AH W EY IH N DH AH S P R IH N Y UW Z IH NG JH IH S AH N D AH DH ER OW V ER OW L D AH V IH HH IH K AH L P IY P AH L K AE N R IH CH P L EY S DH AE T W ER DH AH P R IY V IY AH S L IY AH N D IH T R AH P T AH CH AH L OW S AH S T UW AA R DH AH P R EY D DH AE T DH AH T AO R AH S T UW IH L D IH S T ER V IH NG P ER T AH N T AH S AY D T UW B IY P R AH D EY K AE N B IY IH G IH R IY AH N DH AH D EH N JH ER AH F AY ER Z IH N D IH S T R OY DH AH EH R IY EY Z AO R S AY IH N DH AH K AA R S ER N S AH M AA P IH SH ER TH IH NG K DH AE T AH D IY SH EH R IY AH SH UH D B IY K L OW Z D ER R IY S T R IH K T AH D T UW T AO R IY AH S T IH"
+  },
+  {
+   "utt_id": "NA-NA-M-36-ko-220929-100000_806_1_134-en",
+   "ref": "AH F R EH N D AH V M AY N R IY S AH N T L IY R IH T AY ER D F R AH M AH N IH K S T R IY M L IY S AH K S EH S F AH L K AH R IH R IH N DH AH R IY AH L AH S T EY T S IH N D AH K EY SH AH N B IH Z N AH S",
+   "hyp": "AH F R EH N D AH V M AY N R IY S AH N T L IY R IH T AY R D F R AH M AE N IH K S T R IY M L IY S AH K S EH S F AH L K ER IH R IH N DH AH R IY L IH S T EY T S IH N D AH K EY SH AH N B IH Z N AH S HH IY IH N S IH S T DH AE T M EH N IY AH V HH IH Z K AH M P EH ER Z F EY L D AH N D P AA R T B IH K AO Z AH V DH EH R L AE K AH V AE K S EH P T AH N S AH V DH AH W EY D TH IH NG Z R IH L IY AA R IH N S T EH D AH V F OW K AH S IH NG AA N W AH T DH EY K UH D M EH N IY P IY P AH L S P EH N T DH EH R T AY M K AH M P L EY N IH NG AH B AW T B R AA K R AH S IY AH N T R AY IH NG T UW G EH T R AW N D DH AH R UW L Z AH N D R EH G Y AH L EY SH AH N Z IH N HH IH Z W ER D Z D IY L IH NG W IH DH R AA K R AH S IY IH Z AH P AA R T AH V DH AH B IH Z N AH S DH AH S IH K Y UH R AH T IY Z AH N D IH K S CH EY N JH K AH M IH SH AH N AH N D AH DH ER G AH V ER M AH N T EY JH AH N S IY Z AA R JH EH S T P AA R T AH V DH AH G EY M IH F Y UW M OW N AH N D K AH M P L EY N Y UH R S AH NG K"
+  },
+  {
+   "utt_id": "NA-NA-M-16-ko-220927-100000_778_1_125-en",
+   "ref": "T AA B P S T IY V AH D AY EH N AH R OW Z HH AH Z B IH N S EH N T AH N S IH Z P UH T T UW D EY Z NG JH EY L",
+   "hyp": "P AA P T IY V F AA T D AY AE N AH R OW Z HH AE Z B IH N S EH N T AH N S IH Z UW T UW D EY Z IY N JH EY L SH IY W AA Z AO R D ER D T UW AH N D ER G OW EH L K AH L AH V V Y UW S K AW N S T AH L IH NG AE F T ER P L IY D IH NG D OW L K AA N T EH S T T UW D R AH NG K D R AY V IH NG CH AA R JH AH Z IH N DH AH W EH S T ER N S T EY T AH V EH R IH Z OW N AH DH AH K AH N V IH K SH AH N F AO R R Z F IH F T IY N AY N K EY M AE F T ER SH IY V W AA Z AH R EH S T AH D IH N T AA K S AH N EH B IH Z OW N AH AA N D IH S V EH M B ER TH ER R IY T W EH N T IY T UW SH IY W AA Z F AW N D T UW HH AE V M AO R DH AE N T W AY S DH AH L IY G AH L L IH M AH T AH V EH L K OW L IH N HH ER B L AH D T AA K S AH N M AE JH AH S T R EY T EY K R AA N SH OW AO R D ER D DH AH R IH D DH AH M AH N D B L UW Z AH S P ER S T AA R T T UW S P EH N D IH T F AO R IH F EY T AW ER Z B IH HH AY N D B AA R S IH N L S AE N JH AH L AH S R OW Z HH AE Z T UW S ER V HH ER AH S EH N T AH N S B IH F AO R M AA R CH N AY N"
+  },
+  {
+   "utt_id": "NA-NA-M-22-ko-220915-100000_792_1_128-en",
+   "ref": "N OW M EY T AH SH UH R D DH AH T DH AY EH R AH R AO N DH AH AA R AH S IY S B EY B R OW",
+   "hyp": "N AW AY M EY SH UH ER DH AE T D ER R AA R AA N DH ER AE S IY S P EH F K AA M B ER SH AA AH N D IH F AW AA P ER EY SH AH N AW ER M EY JH ER M ER M AA K AH M K AH T AH JH F AO R T EH N T IY Z W Y UW M AH S T K AH N T IH SH AH N ER L IY F AO R IH T B IH K S T AH L AY T W IH N W ER R EH D IY D IH V ER S T T UW T OW N IY HH UW AA R EY W ER S T AE M P F R AH N D R B AH T DH IH S IH Z K IH F AH K OW S AH V Y AO R EY S AA R S T EH F B IY IH NG AH V ER L IY D IH NG AH N Y ER S IY S Y R F R AH M AH T R EY N L EH T S N AA F ER G EH T DH AE T D ER OW D OW AE T M OW S T P R K AE M P L N IH Z IH K S AE P T V EH R IY IH S L IY S OW IY M AH S T IY R IH S P R OW N UW K UH R IY AH T EH N F AO M Z D AE N S UW R AE D AH L EY T P T IH K AH Z HH AY IH NG T UW DH AH AH V HH ER AH M OW S P IY R W IY AA R D EY W IY S ER K DH UW ER R S T B ER IY ER Z"
+  },
+  {
+   "utt_id": "NA-NA-F-25-ko-220912-100000_598_1_119-en",
+   "ref": "M AY HH AH Z M EH N IY IH Z AH G R EY T G AY B AH T HH IY Z N AH S T R EH L G R EY T L EH AE N IY K AH M Z T IH HH AW S D AA R D SH AO R Z",
+   "hyp": "M AY HH AA R Z AH V AH N IH Z AH G R EY T G AY B AH T HH IY Z N N AH AH G R EY T R EH N IH D K AH M Z T UW HH AW S R T CH ER R Z AY P R EY D SH UH R HH IY D AH Z AH N T IY V IH N N OW W EH R AY K IH P AH B IH K AH M K L IY N AH N S OW AY W AA Z D IH R AY T R D W EH N HH IY D IH S AY D IH D T UW W AA Z HH IH Z S IH W IH S ER T S B AY HH IH IH M S EH L F DH AE T G AA D AE F T ER HH Z D EH T IY D IH N T UW L AH N D ER IY UW M HH IY AE S K AH B L AA T UW S IH T IH AA N DH AH W AA Z S IH M ER S IY N AY AE S K T DH W AH T HH IY Z SH ER T UW S EY DH AE T IH N W AH T HH IY AH N S ER T IH T W AA Z B EH R IY D DH IH S AH P OY N T K IH NG"
+  }
+ ],
+ "loss": 22.34,
+ "set": "aihub_valid",
+ "step": 3000
+}
