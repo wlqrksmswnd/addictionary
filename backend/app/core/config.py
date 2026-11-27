@@ -172,6 +172,15 @@ class Settings(BaseSettings):
     PITCH_UNVOICED: Literal["interpolate", "drop"] = "interpolate"
     # 유성음 프레임 합계가 이 길이(초) 미만이면 사유 코드 too_short (전부 무성음이면 no_voiced)
     PITCH_MIN_VOICED_SEC: float = 0.3  # TODO(USER) 임시값
+    # 가짜 유성음 제거 (2026-11-28, 실제 녹음에서 잡음·숨소리가 탐색 하한 65Hz 로 잡혀 억양 점수 0 이 된 사례)
+    # TODO(USER): 임시값. 실제 녹음을 더 모아 다시 볼 것
+    #   - F0 가 PITCH_FMIN + 이 값(Hz) 이하 = 탐색 하한에 붙은 값 → 무성음으로 본다 (0 이면 끔)
+    PITCH_FLOOR_MARGIN_HZ: float = 1.0
+    #   - 이 프레임 수(10ms 단위)보다 짧게 끊긴 유성 구간은 무성음으로 본다 (1 이면 끔)
+    PITCH_MIN_VOICED_RUN: int = Field(5, ge=1)
+    #   - interpolate 일 때 이 길이(초)보다 긴 무성음 공백은 보간하지 않고 잘라낸다 (말을 멈춘 구간을 가짜 곡선으로
+    #     잇지 않도록). 0 이하면 모두 보간(예전 동작)
+    PITCH_MAX_INTERP_GAP_SEC: float = 0.3
 
     # 점수에 쓰는 DTW: fastdtw(기본, 근사) / band(Sakoe-Chiba band 안에서 정확, 과도한 시간 늘이기를 막음)
     # TODO(USER): 원어민 음성으로 두 방식의 점수 분리도와 속도(scripts/bench_dtw.py)를 비교해 결정
@@ -181,11 +190,12 @@ class Settings(BaseSettings):
     # Sakoe-Chiba band 반폭(프레임). 대각선은 두 곡선 길이 비율에 맞춰 기울인다(말 속도 차이는 band 밖으로 안 나감)
     INTONATION_DTW_BAND: int = 30
     # 점수 환산: 정렬 경로 1스텝당 평균 거리(반음)가 BEST 이하 → 100점, WORST 이상 → 0점, 사이는 선형
-    # TODO(USER): 임시값. 합성 음성 기준(같은 억양 변형 ≤ 0.04, 끝 올림 억양 ≈ 1.0)으로 잡았다.
-    #             실제 음성은 pyin 잡음·자연스러운 변동으로 거리가 더 크므로
-    #             원어민끼리 비교한 거리 범위를 측정해서 정할 것
-    INTONATION_DIST_BEST: float = 0.2  # TODO(USER) 임시값
-    INTONATION_DIST_WORST: float = 1.0  # TODO(USER) 임시값
+    # TODO(USER): 임시값 (2026-11-28, 이전 0.2 / 1.0). 0.2 / 1.0 은 합성 신호로 잡은 값이라
+    #   실제 음성은 거의 모두 0점이었다
+    #   (영어 합성 음성도 46점). TTS 기준과의 거리: 영어 합성 0.63, 한국어 억양 합성 0.47, 사용자 녹음 1.1~1.5.
+    #   원어민·학습자 녹음을 더 모아 다시 정할 것
+    INTONATION_DIST_BEST: float = 0.5
+    INTONATION_DIST_WORST: float = 2.0
     # 응답 user_curve / ref_curve 최대 점 수 (앱 그래프용)
     INTONATION_CURVE_MAX_POINTS: int = Field(100, ge=2)
 

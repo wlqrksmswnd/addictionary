@@ -96,7 +96,9 @@
 
 | 항목 | 현재 | 위치 | 필요한 판단 | 결정에 필요한 정보 |
 |---|---|---|---|---|
-| 점수 환산 `INTONATION_DIST_BEST` / `INTONATION_DIST_WORST` | **임시값** 0.2 / 1.0 (스텝당 평균 반음 차이) | `config.py` | 기준값 | **원어민끼리** 비교한 거리 분포 / 억양이 확실히 다른 녹음의 거리 |
+| 점수 환산 `INTONATION_DIST_BEST` / `INTONATION_DIST_WORST` | **임시값** 0.5 / 2.0 (스텝당 평균 반음 차이, 2026-11-28 이전 0.2 / 1.0). 0.2 / 1.0 은 합성 신호 기준이라 실제 음성은 거의 0점이었음 | `config.py` | 기준값 | TTS 기준과의 거리: 영어 합성 0.63, 한국어 억양 합성 0.47, 사용자 녹음 1.1(Think)·1.45(Sink, 평평함). **원어민끼리** 비교한 거리 분포 / 억양이 확실히 다른 녹음의 거리 |
+| 가짜 유성음 제거 `PITCH_FLOOR_MARGIN_HZ` / `PITCH_MIN_VOICED_RUN` | **임시값** 1.0Hz / 5프레임 (2026-11-28 추가) | `config.py`, `app/services/pitch.py` | 기준값 | 잡음·숨소리가 탐색 하한(65Hz)에 붙어 유성음으로 잡힌 사례 1개(사용자 녹음 앞부분 12프레임). 다른 녹음 환경에서 진짜 낮은 목소리를 지우지 않는지 |
+| 보간하지 않는 긴 공백 `PITCH_MAX_INTERP_GAP_SEC` | **임시값** 0.3초 (2026-11-28 추가) | `config.py`, `app/services/pitch.py` | 기준값 | 말을 멈춘 약 1초 공백을 직선으로 이어 가짜 상승 곡선이 생긴 사례. 단어 사이 자연스러운 쉼(0.1~0.3초)은 계속 보간 |
 | DTW 방식 `INTONATION_DTW_METHOD` | **임시값** fastdtw | `config.py` | fastdtw / band | 실제 음성에서 두 방식의 점수 분리도와 속도 (합성 음성에서는 band 가 더 잘 구분했고 13~19배 빨랐음) |
 | `INTONATION_DTW_BAND` | **임시값** 30프레임(0.3초) | `config.py` | 기준값 | 실제 음성의 지역적 말 속도 변화 |
 | 최소 유성음 길이 `PITCH_MIN_VOICED_SEC` | **임시값** 0.3초 | `config.py` | 기준값 | 짧은 문장에서 억양 점수를 낼지 |

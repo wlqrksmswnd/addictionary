@@ -1,9 +1,21 @@
 """사용자 추가 문장의 억양 기준 = TTS 음성 (reference='tts')."""
 
+import pytest
+
+from app.core.config import get_settings
 from app.services.reference_audio import intonation_for_user_sentence, tts_reference
 from app.services.tts import TtsEngine, VoiceSpec
 from tests.fakes import wav_bytes
 from tests.pitch_utils import falling, rise_fall, voice
+
+
+@pytest.fixture(autouse=True)
+def _synthetic_score_range(monkeypatch):
+    """합성 신호 기준 점수 컷(BEST 0.2 / WORST 1.0)으로 같은/다른 억양을 구분하는지 본다
+    (test_intonation.py 와 같음)."""
+    monkeypatch.setenv("INTONATION_DIST_BEST", "0.2")
+    monkeypatch.setenv("INTONATION_DIST_WORST", "1.0")
+    get_settings.cache_clear()
 
 
 class VoiceEngine(TtsEngine):

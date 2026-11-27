@@ -1,9 +1,11 @@
 """F0(pitch) 곡선 추출과 정규화. 음소 모델과 독립.
 
 1. librosa.pyin 으로 F0 추출 (10ms 간격, 무성음은 NaN)
-2. 반음 단위로 변환 후 유성음 평균을 빼서 화자 간 목소리 높이 차이 제거 → 0 = 그 사람의 평균 높이
-3. 무성음 처리: interpolate(유성음 사이 선형 보간, 앞뒤 무성음은 잘라냄) 또는 drop(무성음 프레임 제외)
-4. 유성음이 없거나 너무 짧으면 예외 대신 사유 코드(no_voiced / too_short)를 돌려준다
+2. 가짜 유성음 제거: 탐색 하한(PITCH_FMIN)에 붙은 F0(잡음·숨소리), PITCH_MIN_VOICED_RUN 보다 짧게 끊긴 유성 구간
+3. 반음 단위로 변환 후 유성음 평균을 빼서 화자 간 목소리 높이 차이 제거 → 0 = 그 사람의 평균 높이
+4. 무성음 처리: interpolate(유성음 사이 선형 보간, 앞뒤 무성음은 잘라냄. PITCH_MAX_INTERP_GAP_SEC 보다 긴 공백은
+   잇지 않고 잘라냄) 또는 drop(무성음 프레임 제외)
+5. 유성음이 없거나 너무 짧으면 예외 대신 사유 코드(no_voiced / too_short)를 돌려준다
 
 참고: librosa.pyin 은 첫 호출에서 numba 컴파일로 수 초가 걸린다(이후 호출은 빠름).
 """
@@ -58,12 +60,39 @@ def extract_f0(waveform: np.ndarray, sample_rate: int = SAMPLE_RATE,
     return times, f0.astype(np.float64)
 
 
+def clean_voiced_mask(f0: np.ndarray, settings: Settings | None = None) -> np.ndarray:
+    """유성음 마스크. 탐색 하한에 붙은 F0 와 아주 짧은 유성 구간은 가짜 유성음으로 보고 뺀다."""
+    s = settings or get_settings()
+    voiced = np.isfinite(f0) & (f0 > 0)
+    if s.PITCH_FLOOR_MARGIN_HZ > 0:
+        voiced &= ~(f0 <= s.PITCH_FMIN + s.PITCH_FLOOR_MARGIN_HZ)
+    if s.PITCH_MIN_VOICED_RUN > 1:
+        edges = np.flatnonzero(np.diff(np.concatenate(([0], voiced.astype(np.int8), [0]))))
+        for start, end in zip(edges[0::2], edges[1::2], strict=True):
+            if end - start < s.PITCH_MIN_VOICED_RUN:
+                voiced[start:end] = False
+    return voiced
+
+
+def _keep_short_gaps(voiced: np.ndarray, lo: int, hi: int, max_gap: int) -> np.ndarray:
+    """lo~hi 구간에서 남길 프레임: 유성음 + 길이 max_gap 이하인 무성음 공백(보간 대상)."""
+    keep = voiced[lo:hi].copy()
+    if max_gap <= 0:
+        keep[:] = True
+        return keep
+    gaps = np.flatnonzero(np.diff(np.concatenate(([0], (~keep).astype(np.int8), [0]))))
+    for start, end in zip(gaps[0::2], gaps[1::2], strict=True):
+        if end - start <= max_gap:
+            keep[start:end] = True
+    return keep
+
+
 def curve_from_f0(times: np.ndarray, f0_hz: np.ndarray, settings: Settings | None = None) -> PitchCurve:
     """F0(Hz, 무성음 NaN 또는 0 이하) → 정규화된 반음 곡선."""
     s = settings or get_settings()
     times = np.asarray(times, dtype=np.float64)
     f0 = np.asarray(f0_hz, dtype=np.float64)
-    voiced = np.isfinite(f0) & (f0 > 0)
+    voiced = clean_voiced_mask(f0, s)
     voiced_sec = float(voiced.sum() * HOP_SEC)
 
     if not voiced.any():
@@ -79,7 +108,9 @@ def curve_from_f0(times: np.ndarray, f0_hz: np.ndarray, settings: Settings | Non
     idx = np.flatnonzero(voiced)
     if s.PITCH_UNVOICED == "interpolate":
         lo, hi = idx[0], idx[-1] + 1  # 앞뒤 무성음은 보간할 근거가 없으므로 잘라낸다
-        t = times[lo:hi]
+        max_gap = round(s.PITCH_MAX_INTERP_GAP_SEC / HOP_SEC) if s.PITCH_MAX_INTERP_GAP_SEC > 0 else 0
+        keep = _keep_short_gaps(voiced, lo, hi, max_gap)  # 긴 공백(말을 멈춤)은 가짜 곡선으로 잇지 않는다
+        t = times[lo:hi][keep]
         v = np.interp(t, times[voiced], semi[voiced])
     else:
         t, v = times[voiced], semi[voiced]

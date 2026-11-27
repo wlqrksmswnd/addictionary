@@ -46,6 +46,55 @@ def test_interpolate_fills_gaps_and_trims_edges():
     assert np.all(np.diff(c.semitones) > 0)  # 선형 보간으로 단조 증가 유지
 
 
+# ---------------------------------------------------------------------------
+# 가짜 유성음 제거 / 긴 공백 (실제 녹음에서 억양 점수가 0 이 된 원인)
+# ---------------------------------------------------------------------------
+def _recording_like_f0():
+    """사용자 녹음 재현: 앞 12프레임은 잡음이 탐색 하한(65Hz)에 붙은 가짜 유성음,
+    약 1초 쉬고 실제 발화(내려가는 억양)."""
+    times = np.arange(300) * 0.01
+    f0 = np.full(300, np.nan)
+    f0[30:42] = 65.0  # 가짜 유성음 (PITCH_FMIN 에 고정)
+    f0[135:300] = np.linspace(140, 105, 165)  # 실제 발화
+    return times, f0
+
+
+def test_floor_pinned_f0_is_not_voiced():
+    times, f0 = _recording_like_f0()
+    c = curve_from_f0(times, f0)
+    assert c.times[0] == pytest.approx(1.35)  # 실제 발화부터 시작 (가짜 구간과 1초 공백이 없음)
+    assert np.all(np.diff(c.semitones) < 0)  # 가짜 상승 없이 내려가는 억양 그대로
+
+
+def test_floor_margin_zero_keeps_old_behavior(monkeypatch):
+    _set(monkeypatch, PITCH_FLOOR_MARGIN_HZ=0, PITCH_MAX_INTERP_GAP_SEC=0)
+    times, f0 = _recording_like_f0()
+    c = curve_from_f0(times, f0)
+    assert c.times[0] == pytest.approx(0.30)  # 예전: 가짜 유성음부터 시작해
+    assert c.semitones[11] < c.semitones[60] - 5  # 1초 공백을 이어 붙인 가짜 상승 곡선
+
+
+def test_short_voiced_run_is_removed():
+    times = np.arange(100) * 0.01
+    f0 = np.full(100, np.nan)
+    f0[5:8] = 300.0  # 3프레임짜리 튀는 값 (PITCH_MIN_VOICED_RUN 5 미만)
+    f0[20:80] = 150.0
+    c = curve_from_f0(times, f0)
+    assert c.times[0] == pytest.approx(0.20) and np.allclose(c.semitones, 0)
+
+
+def test_long_gap_is_cut_short_gap_is_interpolated():
+    times = np.arange(200) * 0.01
+    f0 = np.full(200, np.nan)
+    f0[0:50] = 120.0
+    f0[60:100] = 140.0  # 0.1초 쉼 → 보간
+    f0[150:200] = 160.0  # 0.5초 쉼 (> 0.3초) → 잘라냄
+    c = curve_from_f0(times, f0)
+    assert len(c) == 50 + 10 + 40 + 50
+    assert np.diff(c.times).max() == pytest.approx(0.51)  # 긴 공백 자리에서 시각이 건너뜀
+    assert np.isfinite(c.semitones).all()
+
+
 def test_drop_removes_unvoiced(monkeypatch):
     _set(monkeypatch, PITCH_UNVOICED="drop")
     times = np.arange(100) * 0.01
