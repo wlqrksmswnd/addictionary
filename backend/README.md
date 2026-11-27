@@ -32,7 +32,8 @@ docker compose exec api python -m scripts.demo
 ```
 
 끝에 `[OK ]` 세 줄이 나오면 정상이다. 서버는 시작할 때 발음 사전(G2P)·억양(pitch) 첫 로딩을 백그라운드로 미리 한다
-(약 15초, `/health` 의 `warmup_status` 가 `loading` → `ready`). 그 전에 온 요청도 처리되지만 느릴 수 있다.
+(약 15초, `/health` 의 `warmup_status` 가 `loading` → `ready`). public·custom 모델은 시작할 때 로드하고 짧은 무음으로
+한 번 추론해 둔다. 모두 끝나면 `/health` 의 **`ready` 가 `true`**. 그 전에 온 요청도 처리되지만 느릴 수 있다.
 
 - `.env` 의 비밀번호(`MYSQL_PASSWORD` 등)는 시연용 기본값이다. 운영에서는 바꾼다.
 - 코드를 바꾼 뒤에는 **반드시 `--build`** 를 붙여 다시 띄운다. 빼면 예전 이미지(예전 코드)로 뜬다.
@@ -82,7 +83,7 @@ python -m scripts.demo             # 다른 터미널에서 시연
 ## 4. 모델 교체 (`MODEL_BACKEND`)
 
 서비스 코드는 `app.models.factory.get_phoneme_model()` 로만 모델을 얻는다. `.env` 를 바꾸고 서버를 다시 띄우면 된다
-(Docker: `docker compose up -d --force-recreate api`). 확인: `/health` 의 `model_backend`, `model_status`, `warmup_status`.
+(Docker: `docker compose up -d --force-recreate api`). 확인: `/health` 의 `model_backend`, `model_status`, `warmup_status`, `ready`.
 
 | 값 | 설명 | 설정 |
 |---|---|---|

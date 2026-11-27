@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import logging
 import threading
+import time
 from typing import Any
 
 from app.core.config import Settings, get_settings
 from app.models.base import PhonemeModel, ScoreCalibrator
 from app.models.calibrator_formula import FormulaCalibrator
 from app.models.mock import MockPhonemeModel
-from app.models.validation import ModelLoadError
+from app.models.validation import ModelContractError, ModelLoadError
 
 logger = logging.getLogger(__name__)
 
@@ -67,15 +68,47 @@ def clear_model_cache() -> None:
         _loaded.clear()
 
 
+WARM_SILENCE_SEC = 0.5
+
+
+def warm_inference(model: PhonemeModel, seconds: float = WARM_SILENCE_SEC) -> float:
+    """짧은 무음으로 파이프라인과 같은 경로(predict / predict_waveform)로 한 번 추론한다 → 걸린 초.
+
+    TorchScript·PyTorch 는 첫 추론에서 그래프 최적화·메모리 할당을 하므로, 서버 시작 때 한 번 돌려 두면
+    앱의 첫 요청이 두 번째 요청만큼 빨라진다. 출력 규약 위반이면 ModelContractError.
+    """
+    import numpy as np
+
+    from app.core.constants import SAMPLE_RATE, model_output_length
+    from app.services.features import log_mel
+
+    t0 = time.perf_counter()
+    wave = np.zeros(int(SAMPLE_RATE * seconds), dtype=np.float32)
+    mel = log_mel(wave)
+    if getattr(model, "requires_waveform", False):
+        model.predict_waveform(wave, num_frames=model_output_length(mel.shape[0]))
+    else:
+        model.predict(mel)
+    return time.perf_counter() - t0
+
+
 def preload_model() -> str:
-    """서버 시작 시 호출. 'mock' / 'ready' / 'error' 를 돌려주고, 실패 원인은 로그에 남긴다 (서버는 계속 뜬다)."""
+    """서버 시작 시 호출: 모델 로드 + 짧은 무음 추론 1회(warm-up).
+
+    'mock' / 'ready' / 'error' 를 돌려주고, 실패 원인은 로그에 남긴다 (서버는 계속 뜬다).
+    """
     settings = get_settings()
     if settings.MODEL_BACKEND == "mock":
         return "mock"
     try:
-        get_phoneme_model()
+        t0 = time.perf_counter()
+        model = get_phoneme_model()
+        load_sec = time.perf_counter() - t0
+        warm_sec = warm_inference(model)
+        logger.info("모델 준비 완료 (MODEL_BACKEND=%s): 로드 %.2fs, 무음 %.1fs 추론 %.2fs",
+                    settings.MODEL_BACKEND, load_sec, WARM_SILENCE_SEC, warm_sec)
         return "ready"
-    except ModelLoadError as e:
+    except (ModelLoadError, ModelContractError) as e:
         logger.error("모델 로드 실패 (MODEL_BACKEND=%s): %s", settings.MODEL_BACKEND, e)
         return "error"
 

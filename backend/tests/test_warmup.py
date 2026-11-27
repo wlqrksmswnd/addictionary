@@ -5,6 +5,8 @@ from __future__ import annotations
 import logging
 import threading
 
+import pytest
+
 from app.core.config import get_settings
 from app.services.warmup import WarmupState, run_warmup, start_warmup
 
@@ -66,11 +68,12 @@ def test_health_shows_loading_then_ready(monkeypatch):
     gate = threading.Event()
     _enable(monkeypatch, (("g2p", lambda: gate.wait(5)),))
     with _client() as c:
-        assert c.get("/health").json()["warmup_status"] == "loading"  # warm-up 중에도 서버는 응답
+        loading = c.get("/health").json()  # warm-up 중에도 서버는 응답
+        assert loading["warmup_status"] == "loading" and loading["ready"] is False
         gate.set()
         assert c.app.state.warmup.wait(5)
         body = c.get("/health").json()
-    assert body["status"] == "ok" and body["warmup_status"] == "ready"
+    assert body["status"] == "ok" and body["warmup_status"] == "ready" and body["ready"] is True
 
 
 def test_server_starts_even_if_warmup_fails(monkeypatch, caplog):
@@ -79,11 +82,72 @@ def test_server_starts_even_if_warmup_fails(monkeypatch, caplog):
     with _client() as c:
         assert c.app.state.warmup.wait(5)
         res = c.get("/health")
-    assert res.status_code == 200 and res.json()["warmup_status"] == "error"
+    assert res.status_code == 200 and res.json()["warmup_status"] == "error" and res.json()["ready"] is False
 
 
 def test_health_disabled_by_default_in_tests(client):
-    assert client.get("/health").json()["warmup_status"] == "disabled"
+    body = client.get("/health").json()
+    assert body["warmup_status"] == "disabled" and body["model_status"] == "mock" and body["ready"] is True
+
+
+@pytest.mark.parametrize("model_status, warmup_status, ready", [
+    ("mock", "ready", True), ("ready", "ready", True), ("ready", "disabled", True),
+    ("ready", "loading", False), ("error", "ready", False), ("not_loaded", "ready", False), ("ready", "error", False),
+])
+def test_is_ready(model_status, warmup_status, ready):
+    from app.api.health import is_ready
+
+    assert is_ready(model_status, warmup_status) is ready
+
+
+# ---------------------------------------------------------------------------
+# 모델 미리 로드 + 짧은 무음 추론 (preload_model)
+# ---------------------------------------------------------------------------
+def test_warm_inference_uses_pipeline_path(tmp_path, monkeypatch):
+    from app.models.factory import get_phoneme_model, warm_inference
+    from tests.fake_models import save_waveform_export
+
+    assert warm_inference(get_phoneme_model("mock")) >= 0  # 멜 경로
+    monkeypatch.setenv("MODEL_BACKEND", "custom")
+    monkeypatch.setenv("MODEL_CHECKPOINT_PATH", str(save_waveform_export(tmp_path)))
+    get_settings.cache_clear()
+    model = get_phoneme_model()
+    calls = []
+    real = model.predict_waveform
+    monkeypatch.setattr(model, "predict_waveform", lambda w, num_frames: calls.append((len(w), num_frames)) or real(
+        w, num_frames))
+    warm_inference(model)
+    assert calls == [(8000, 25)]  # 0.5초 무음 → 멜 51프레임 → 출력 25프레임 (파형 경로)
+
+
+def test_preload_runs_silence_inference_and_logs(tmp_path, monkeypatch, caplog):
+    from app.models.factory import preload_model
+    from tests.fake_models import save_waveform_export
+
+    monkeypatch.setenv("MODEL_BACKEND", "custom")
+    monkeypatch.setenv("MODEL_CHECKPOINT_PATH", str(save_waveform_export(tmp_path)))
+    get_settings.cache_clear()
+    caplog.set_level(logging.INFO)
+    assert preload_model() == "ready"
+    assert any("모델 준비 완료" in r.getMessage() and "무음" in r.getMessage() for r in caplog.records)
+
+
+def test_preload_reports_error_when_warm_inference_breaks_contract(tmp_path, monkeypatch, caplog):
+    from app.models import factory
+    from app.models.validation import ModelContractError
+    from tests.fake_models import save_waveform_export
+
+    monkeypatch.setenv("MODEL_BACKEND", "custom")
+    monkeypatch.setenv("MODEL_CHECKPOINT_PATH", str(save_waveform_export(tmp_path)))
+    get_settings.cache_clear()
+
+    def broken(model, seconds=0.5):
+        raise ModelContractError("출력 프레임 수가 다름 (테스트)")
+
+    monkeypatch.setattr(factory, "warm_inference", broken)
+    caplog.set_level(logging.ERROR)
+    assert factory.preload_model() == "error"
+    assert any("출력 프레임 수가 다름" in r.getMessage() for r in caplog.records)
 
 
 def test_real_warmup_steps_make_first_g2p_fast(monkeypatch):

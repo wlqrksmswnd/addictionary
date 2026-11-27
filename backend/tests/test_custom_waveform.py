@@ -164,7 +164,7 @@ def test_server_start_fails_model_load_on_vocab_mismatch(tmp_path, monkeypatch, 
     with _client() as c:
         assert any("음소 순서" in r.getMessage() for r in caplog.records)  # 요청 전에 이미 로그에
         health = c.get("/health").json()
-    assert health["model_status"] == "error"
+    assert health["model_status"] == "error" and health["ready"] is False
 
 
 def test_classes_mismatch(tmp_path, monkeypatch):
