@@ -174,7 +174,9 @@ def _viterbi(lp: np.ndarray, targets: Sequence[int]) -> AlignmentResult:
     states = np.empty(n_frames, dtype=np.int64)
     for t in range(n_frames - 1, -1, -1):
         states[t] = s
-        s -= back[t, s]
+        # int() 필수: back 은 int8 이라 그대로 빼면 numpy 2 규칙상 s 가 int8 로 바뀌어 상태 번호 128 이상
+        # (정답 음소 64개 이상)에서 OverflowError 가 난다
+        s -= int(back[t, s])
 
     token_of_frame = np.where(states % 2 == 1, states // 2, -1)
     return _build(lp, targets, token_of_frame, ext[states], "viterbi")

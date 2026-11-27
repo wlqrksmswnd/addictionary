@@ -144,3 +144,14 @@ def test_fits_response_schema():
 def test_empty_sentence_rejected():
     with pytest.raises(ValueError):
         evaluate_phonemes(torch.zeros(10, NUM_PHONEMES), sentence_to_phonemes("?!"))
+
+
+def test_long_sentence_over_64_phonemes_is_scored():
+    """정답 음소 64개 이상인 긴 문장도 정렬·점수까지 끝난다 (예전에는 정렬 되짚기 int8 넘침으로 OverflowError)."""
+    text = ("He tells us that at this festive season of the year, with Christmas and roast beef looming before us, "
+            "similes drawn from eating and its results occur most readily to the mind.")
+    g2p = sentence_to_phonemes(text)
+    assert len(g2p.phonemes) >= 64
+    res = evaluate_phonemes(MockPhonemeModel(g2p.phonemes).predict(mel_for(g2p)), g2p)
+    assert res.status == "ok"
+    assert len([p for w in res.words for p in w.phonemes if p.expected]) == len(g2p.phonemes)
