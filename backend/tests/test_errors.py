@@ -132,6 +132,48 @@ def test_candidates_compared_with_blank_when_disabled():
 # ---------------------------------------------------------------------------
 # 탈락 / 삽입
 # ---------------------------------------------------------------------------
+def _ctc_like(target_prob: float, blank_prob: float):
+    """실제 CTC 모델처럼 정답 음소가 1프레임만 나오는 구간: [D][DH][AH] 각 1프레임.
+
+    가운데 DH 프레임: blank 가 대부분이고 정답 확률은 target_prob, 나머지는 고르게.
+    """
+    ids = [PHONEME_TO_INDEX[p] for p in ("D", "DH", "AH")]
+    probs = torch.full((3, NUM_PHONEMES), 1e-4)
+    for t, pid in enumerate(ids):
+        probs[t, BLANK_INDEX] = 0.3
+        probs[t, pid] = 0.6
+    rest = 1.0 - blank_prob - target_prob
+    probs[1] = rest / (NUM_PHONEMES - 2)
+    probs[1, BLANK_INDEX], probs[1, ids[1]] = blank_prob, target_prob
+    probs = probs / probs.sum(1, keepdim=True)
+    segs = [PhonemeSegment(index=i, phoneme_id=pid, start_frame=i, end_frame=i + 1, mean_log_prob=0.0,
+                           span_start=i, span_end=i + 1) for i, pid in enumerate(ids)]
+    return probs.log(), segs
+
+
+def _deletion(lp, segs, exclude_blank=True):
+    from app.services.errors import _is_deletion
+
+    raw = lp.to(torch.float64).exp()
+    return _is_deletion(raw, _phoneme_probs(lp, exclude_blank), segs, 1, False, get_settings())
+
+
+def test_ctc_spike_with_blank_is_not_deletion():
+    """사용자 녹음 _ok 의 the 의 DH: 원래 확률 0.16 (blank 0.80), blank 를 빼면 정답이 대부분 → 탈락 아님."""
+    lp, segs = _ctc_like(target_prob=0.16, blank_prob=0.80)
+    assert float(lp[1].exp()[PHONEME_TO_INDEX["DH"]]) < get_settings().DELETION_MAX_PROB  # 원래 확률은 기준 미만
+    assert float(_phoneme_probs(lp, True)[1, PHONEME_TO_INDEX["DH"]]) > 0.75
+    assert _deletion(lp, segs) is False
+    assert _deletion(lp, segs, exclude_blank=False) is True  # 예전 방식(blank 포함)이면 탈락으로 오판
+
+
+def test_missing_sound_is_still_deletion_without_blank():
+    """정말 소리가 없으면(blank 만 있고 정답 확률이 다른 음소와 비슷하게 낮음) blank 를 빼도 탈락."""
+    lp, segs = _ctc_like(target_prob=0.0005, blank_prob=0.97)
+    assert float(_phoneme_probs(lp, True)[1, PHONEME_TO_INDEX["DH"]]) < 0.05
+    assert _deletion(lp, segs) is True
+
+
 def test_word_final_deletion_with_tip():
     res = evaluate("Sit down.", heard=["S", "IH", "D", "AW", "N"])  # sit 의 T 를 빠뜨림
     assert errors_of(res) == [("T", None, "deletion")]

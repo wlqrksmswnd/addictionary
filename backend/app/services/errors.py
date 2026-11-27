@@ -8,6 +8,9 @@
 - 탈락(deletion): 구간이 DELETION_MAX_SEC 이하로 짧고, 정답 확률이 DELETION_MAX_PROB 미만이고,
   구간이 blank 나 이웃 정답 음소로 설명될 때(= 그 자리에 다른 소리가 없음). 다른 음소가 뚜렷하면
   목록 밖 치환일 수 있으므로 판정하지 않는다. 범위는 DELETION_SCOPE.
+  정답 확률은 치환·GOP 와 같은 값(GOP_EXCLUDE_BLANK=True 면 blank 를 뺀 음소 확률)을 쓴다. 실제 CTC 모델은
+  소리마다 1~2프레임만 내고 나머지는 blank 라, blank 포함 원래 확률로는 맞게 낸 소리도 낮게 나와 탈락으로
+  오판했다 (예: the 의 DH 원래 0.16 / blank 제외 0.96). '그 자리가 무엇으로 설명되는지'는 원래 확률로 본다.
 - 삽입(insertion): 정렬상 blank 인 구간에서 한 모음의 확률이 INSERTION_MIN_PROB 이상으로
   INSERTION_MIN_SEC 이상 이어질 때. 이웃 음소의 연장으로 볼 수 있는 모음(이웃의 정답 음소나
   이웃 구간에서 가장 우세한 음소)은 제외한다.
@@ -244,8 +247,9 @@ def _judge_substitution(cmp_probs: Tensor, seg: PhonemeSegment, candidates: tupl
     return heard, best, cand_probs[best], expected_prob
 
 
-def _is_deletion(raw_probs: Tensor, segments: list[PhonemeSegment], k: int, word_final: bool,
+def _is_deletion(raw_probs: Tensor, cmp_probs: Tensor, segments: list[PhonemeSegment], k: int, word_final: bool,
                  s: Settings) -> bool:
+    """raw_probs: blank 포함 원래 확률 (구간을 무엇이 차지하는지), cmp_probs: 정답 확률 비교용 (치환·GOP 와 같은 값)."""
     seg = segments[k]
     is_consonant = seg.phoneme not in VOWELS
     if s.DELETION_SCOPE == "word_final_consonant" and not (is_consonant and word_final):
@@ -254,7 +258,7 @@ def _is_deletion(raw_probs: Tensor, segments: list[PhonemeSegment], k: int, word
         return False
     if frames_to_sec(seg.num_frames) > s.DELETION_MAX_SEC:
         return False
-    if float(raw_probs[seg.start_frame:seg.end_frame, seg.phoneme_id].mean()) >= s.DELETION_MAX_PROB:
+    if float(cmp_probs[seg.start_frame:seg.end_frame, seg.phoneme_id].mean()) >= s.DELETION_MAX_PROB:
         return False
     # 그 자리를 blank(무음)나 이웃 음소(정답 음소 또는 이웃 구간에서 실제로 우세한 소리)가 차지하고 있어야
     # 탈락. 그 밖의 음소가 뚜렷하면 목록 밖 치환일 수 있으므로 판정 보류
@@ -333,7 +337,7 @@ def detect_errors(log_probs: Tensor, alignment: AlignmentResult, g2p: G2PResult,
             cmp_probs, seg, confusions.get(seg.phoneme, ()), s.SUBSTITUTION_MIN_PROB_DIFF)
         if heard is not None:
             error: ErrorType | None = "substitution"
-        elif _is_deletion(raw_probs, alignment.segments, k, word_final[k], s):
+        elif _is_deletion(raw_probs, cmp_probs, alignment.segments, k, word_final[k], s):
             error = "deletion"
         else:
             error = None

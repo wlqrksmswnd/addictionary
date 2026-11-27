@@ -142,7 +142,8 @@ class Settings(BaseSettings):
     SUBSTITUTION_MIN_PROB_DIFF: float = 0.2  # TODO(USER) 임시값
     # 탈락: 정렬 구간이 이 길이(초) 이하이고 ...
     DELETION_MAX_SEC: float = 0.04  # TODO(USER) 임시값
-    # ... 정답 음소 평균 확률(blank 포함 원래 확률)이 이 값 미만이고, 구간이 blank 나 이웃 음소로 설명되면 deletion
+    # ... 정답 음소 평균 확률이 이 값 미만이고, 구간이 blank 나 이웃 음소로 설명되면 deletion.
+    #     확률은 치환·GOP 와 같은 값 (GOP_EXCLUDE_BLANK=True 면 blank 를 뺀 음소 확률)
     DELETION_MAX_PROB: float = 0.3  # TODO(USER) 임시값
     # 탈락을 판정할 음소 범위: 단어 끝 자음만 / 자음 전체 / 전체
     DELETION_SCOPE: Literal["word_final_consonant", "consonant", "any"] = "consonant"  # TODO(USER) 임시값
