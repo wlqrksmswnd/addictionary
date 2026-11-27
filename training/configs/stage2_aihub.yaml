@@ -1,0 +1,107 @@
+# 2단계: 1단계 가중치에서 이어서, LibriSpeech + AI Hub 를 섞어 학습.
+# AI Hub 는 음성이 VS 뿐이라 VS 를 화자(recorderId) 단위로 train/valid/test(약 80/10/10)로 나눈다.
+# 화자 배정은 <cache_dir>/aihub_speaker_split.json 에 저장되고 이후 그대로 쓴다.
+# valid/test 는 eval 에만 둔다 (train.sources 에 넣으면 실행 시 거부된다).
+# 아래 aihub args 의 split_seed / valid_fraction / test_fraction / merge_er 는 모든 aihub 항목에서 같아야 한다.
+run_name: stage2_aihub
+
+paths:
+  data_root: /content/data
+  output_root: /content/drive/MyDrive/pronunciation_model
+  cache_dir: /content/drive/MyDrive/pronunciation_model/cache
+  contract: null
+
+# 1단계 결과 가중치 (best 를 쓰려면 .../best/model.pt)
+init_from: ${paths.output_root}/stage1_librispeech/final/model.pt
+
+g2p:
+  use_cmudict: true
+  oov: g2p_en
+  extra_lexicon: null
+
+model:
+  pretrained: facebook/wav2vec2-base   # 구조만 사용, 가중치는 init_from 으로 덮어씀
+  gradient_checkpointing: false
+  spec_augment: true
+  mask_time_prob: 0.05
+  mask_time_length: 10
+  mask_feature_prob: 0.008
+  mask_feature_length: 64
+  layerdrop: 0.05
+  hidden_dropout: 0.1
+  activation_dropout: 0.0
+  attention_dropout: 0.1
+  feat_proj_dropout: 0.0
+  final_dropout: 0.0
+
+data:
+  sample_rate: 16000
+  rebuild_cache: false
+  train:
+    min_duration: 1.0
+    max_duration: 16.0
+    epoch_size: 20000          # 에폭당 뽑을 샘플 수 (비율대로 나눔)
+    sources:
+      # TODO(USER): 섞는 비율. 원어민 데이터를 일부 남겨 두면 1단계 성능을 덜 잊는다
+      - adapter: librispeech
+        ratio: 0.5
+        args:
+          split: train-clean-100
+          root: ${paths.data_root}/LibriSpeech
+          max_hours: null
+      - adapter: aihub
+        ratio: 0.5
+        args:
+          split: train
+          label_root: ${paths.data_root}/aihub/VL   # TODO(USER): 라벨(JSON) 압축을 푼 위치
+          audio_root: ${paths.data_root}/aihub/VS   # TODO(USER): 음성(wav) 압축을 푼 위치
+          label_glob: "**/*.json"
+          split_seed: 0
+          valid_fraction: 0.1
+          test_fraction: 0.1
+          merge_er: true
+          max_hours: null
+  eval:
+    - name: aihub_valid
+      adapter: aihub
+      args: {split: valid, label_root: "${paths.data_root}/aihub/VL", audio_root: "${paths.data_root}/aihub/VS",
+             split_seed: 0, valid_fraction: 0.1, test_fraction: 0.1, merge_er: true}
+      periodic: true
+      periodic_max_samples: 600
+    - name: aihub_test             # 최종 보고용. 마지막에만
+      adapter: aihub
+      args: {split: test, label_root: "${paths.data_root}/aihub/VL", audio_root: "${paths.data_root}/aihub/VS",
+             split_seed: 0, valid_fraction: 0.1, test_fraction: 0.1, merge_er: true}
+      periodic: false
+    - name: librispeech_dev_clean
+      adapter: librispeech
+      args: {split: dev-clean, root: "${paths.data_root}/LibriSpeech"}
+      periodic: true
+      periodic_max_samples: 600
+    - name: librispeech_test_clean
+      adapter: librispeech
+      args: {split: test-clean, root: "${paths.data_root}/LibriSpeech"}
+      periodic: false
+
+train:
+  seed: 42
+  device: auto
+  fp16: true
+  batch_size: 8
+  grad_accum: 4
+  max_batch_seconds: 110
+  num_workers: 2
+  lr: 3.0e-5                 # 이어서 학습이므로 1단계보다 낮게
+  weight_decay: 0.005
+  warmup_ratio: 0.05
+  max_steps: 2000            # 시간 예산으로 축소, 원래 3000
+  epochs: 0
+  max_grad_norm: 1.0
+  freeze_base_steps: 0
+  log_every: 25
+  eval_every: 500
+  save_every: 500
+  keep_last: 3
+  eval_batch_size: 16
+  eval_max_batch_seconds: 200
+  best_metric_set: aihub_valid   # 한국인 학습자 발화 기준으로 best 선택
