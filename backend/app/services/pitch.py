@@ -1,7 +1,8 @@
 """F0(pitch) 곡선 추출과 정규화. 음소 모델과 독립.
 
 1. librosa.pyin 으로 F0 추출 (10ms 간격, 무성음은 NaN)
-2. 가짜 유성음 제거: 탐색 하한(PITCH_FMIN)에 붙은 F0(잡음·숨소리), PITCH_MIN_VOICED_RUN 보다 짧게 끊긴 유성 구간
+2. 가짜 유성음 제거: PITCH_MIN_VOICED_RUN 보다 짧게 끊긴 유성 구간, 긴 공백으로 떨어진 짧은 구간 중 평소 높이에서 크게
+   벗어난 것(잡음·숨소리). 실제 발화에 붙어 있는 낮은 목소리(문장 끝 하강 등)는 지우지 않는다
 3. 반음 단위로 변환 후 유성음 평균을 빼서 화자 간 목소리 높이 차이 제거 → 0 = 그 사람의 평균 높이
 4. 무성음 처리: interpolate(유성음 사이 선형 보간, 앞뒤 무성음은 잘라냄. PITCH_MAX_INTERP_GAP_SEC 보다 긴 공백은
    잇지 않고 잘라냄) 또는 drop(무성음 프레임 제외)
@@ -60,17 +61,33 @@ def extract_f0(waveform: np.ndarray, sample_rate: int = SAMPLE_RATE,
     return times, f0.astype(np.float64)
 
 
+def _runs(mask: np.ndarray) -> list[tuple[int, int]]:
+    """True 가 이어진 구간 [(시작, 끝), ...] (끝은 포함 안 함)."""
+    edges = np.flatnonzero(np.diff(np.concatenate(([0], mask.astype(np.int8), [0]))))
+    return list(zip(edges[0::2].tolist(), edges[1::2].tolist(), strict=True))
+
+
 def clean_voiced_mask(f0: np.ndarray, settings: Settings | None = None) -> np.ndarray:
-    """유성음 마스크. 탐색 하한에 붙은 F0 와 아주 짧은 유성 구간은 가짜 유성음으로 보고 뺀다."""
+    """유성음 마스크. 아주 짧은 유성 구간과, 떨어져 있으면서 평소 높이에서 크게 벗어난 짧은 구간을 뺀다."""
     s = settings or get_settings()
     voiced = np.isfinite(f0) & (f0 > 0)
-    if s.PITCH_FLOOR_MARGIN_HZ > 0:
-        voiced &= ~(f0 <= s.PITCH_FMIN + s.PITCH_FLOOR_MARGIN_HZ)
     if s.PITCH_MIN_VOICED_RUN > 1:
-        edges = np.flatnonzero(np.diff(np.concatenate(([0], voiced.astype(np.int8), [0]))))
-        for start, end in zip(edges[0::2], edges[1::2], strict=True):
+        for start, end in _runs(voiced):
             if end - start < s.PITCH_MIN_VOICED_RUN:
                 voiced[start:end] = False
+    gap = round(s.PITCH_MAX_INTERP_GAP_SEC / HOP_SEC) if s.PITCH_MAX_INTERP_GAP_SEC > 0 else 0
+    short = round(s.PITCH_ISOLATED_MAX_SEC / HOP_SEC)
+    runs = _runs(voiced)
+    if gap > 0 and short > 0 and len(runs) > 1:
+        semi = 12.0 * np.log2(np.where(voiced, f0, 1.0))
+        center = float(np.median(semi[voiced]))
+        for k, (start, end) in enumerate(runs):
+            left = start - runs[k - 1][1] if k > 0 else np.inf
+            right = runs[k + 1][0] - end if k + 1 < len(runs) else np.inf
+            isolated = left > gap and right > gap
+            if isolated and end - start < short:
+                if abs(float(np.median(semi[start:end])) - center) > s.PITCH_ISOLATED_OUTLIER_SEMITONES:
+                    voiced[start:end] = False
     return voiced
 
 
@@ -80,8 +97,7 @@ def _keep_short_gaps(voiced: np.ndarray, lo: int, hi: int, max_gap: int) -> np.n
     if max_gap <= 0:
         keep[:] = True
         return keep
-    gaps = np.flatnonzero(np.diff(np.concatenate(([0], (~keep).astype(np.int8), [0]))))
-    for start, end in zip(gaps[0::2], gaps[1::2], strict=True):
+    for start, end in _runs(~keep):
         if end - start <= max_gap:
             keep[start:end] = True
     return keep

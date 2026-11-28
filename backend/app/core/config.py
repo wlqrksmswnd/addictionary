@@ -172,12 +172,15 @@ class Settings(BaseSettings):
     PITCH_UNVOICED: Literal["interpolate", "drop"] = "interpolate"
     # 유성음 프레임 합계가 이 길이(초) 미만이면 사유 코드 too_short (전부 무성음이면 no_voiced)
     PITCH_MIN_VOICED_SEC: float = 0.3  # TODO(USER) 임시값
-    # 가짜 유성음 제거 (2026-11-28, 실제 녹음에서 잡음·숨소리가 탐색 하한 65Hz 로 잡혀 억양 점수 0 이 된 사례)
+    # 가짜 유성음 제거 (2026-11-28, 실제 녹음에서 잡음·숨소리가 유성음으로 잡혀 억양 점수 0 이 된 사례)
     # TODO(USER): 임시값. 실제 녹음을 더 모아 다시 볼 것
-    #   - F0 가 PITCH_FMIN + 이 값(Hz) 이하 = 탐색 하한에 붙은 값 → 무성음으로 본다 (0 이면 끔)
-    PITCH_FLOOR_MARGIN_HZ: float = 1.0
     #   - 이 프레임 수(10ms 단위)보다 짧게 끊긴 유성 구간은 무성음으로 본다 (1 이면 끔)
     PITCH_MIN_VOICED_RUN: int = Field(5, ge=1)
+    #   - 앞뒤가 긴 공백(PITCH_MAX_INTERP_GAP_SEC 초과) 또는 녹음 끝으로 떨어져 있는 이 길이(초) 미만의 유성 구간이
+    #     그 사람의 평소 높이(유성음 중앙값)에서 PITCH_ISOLATED_OUTLIER_SEMITONES 넘게 벗어나면 잡음으로 보고 뺀다.
+    #     (탐색 하한 65Hz 에 붙은 값을 일괄로 지우면 낮은 남성 목소리의 실제 문장 끝 하강까지 지워져서 이 방식을 쓴다)
+    PITCH_ISOLATED_MAX_SEC: float = 0.2
+    PITCH_ISOLATED_OUTLIER_SEMITONES: float = 6.0
     #   - interpolate 일 때 이 길이(초)보다 긴 무성음 공백은 보간하지 않고 잘라낸다 (말을 멈춘 구간을 가짜 곡선으로
     #     잇지 않도록). 0 이하면 모두 보간(예전 동작)
     PITCH_MAX_INTERP_GAP_SEC: float = 0.3

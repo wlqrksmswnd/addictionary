@@ -59,15 +59,35 @@ def _recording_like_f0():
     return times, f0
 
 
-def test_floor_pinned_f0_is_not_voiced():
+def test_isolated_low_noise_is_not_voiced():
     times, f0 = _recording_like_f0()
     c = curve_from_f0(times, f0)
     assert c.times[0] == pytest.approx(1.35)  # 실제 발화부터 시작 (가짜 구간과 1초 공백이 없음)
     assert np.all(np.diff(c.semitones) < 0)  # 가짜 상승 없이 내려가는 억양 그대로
 
 
-def test_floor_margin_zero_keeps_old_behavior(monkeypatch):
-    _set(monkeypatch, PITCH_FLOOR_MARGIN_HZ=0, PITCH_MAX_INTERP_GAP_SEC=0)
+def test_low_voice_attached_to_speech_is_kept():
+    """낮은 남성 목소리가 문장 끝에서 탐색 하한(65Hz)까지 내려가도 발화에 붙어 있으면 지우지 않는다."""
+    times = np.arange(150) * 0.01
+    f0 = np.full(150, np.nan)
+    f0[10:120] = np.linspace(120, 66, 110)
+    f0[120:140] = 65.0  # 하한에 붙은 실제 문장 끝 하강
+    c = curve_from_f0(times, f0)
+    assert c.times[-1] == pytest.approx(1.39) and len(c) == 130
+
+
+def test_isolated_short_word_near_usual_pitch_is_kept():
+    """쉼 뒤의 짧은 단어(평소 높이 근처)는 떨어져 있어도 지우지 않는다."""
+    times = np.arange(200) * 0.01
+    f0 = np.full(200, np.nan)
+    f0[0:15] = 115.0  # 짧은 단어 (0.15초)
+    f0[80:200] = 110.0
+    c = curve_from_f0(times, f0)
+    assert c.times[0] == pytest.approx(0.0)
+
+
+def test_isolation_off_keeps_old_behavior(monkeypatch):
+    _set(monkeypatch, PITCH_ISOLATED_MAX_SEC=0, PITCH_MAX_INTERP_GAP_SEC=0)
     times, f0 = _recording_like_f0()
     c = curve_from_f0(times, f0)
     assert c.times[0] == pytest.approx(0.30)  # 예전: 가짜 유성음부터 시작해
