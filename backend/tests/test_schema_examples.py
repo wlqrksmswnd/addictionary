@@ -17,6 +17,12 @@ def test_examples_validate(name):
     EvaluateResponse.model_validate_json((EXAMPLES / name).read_text(encoding="utf-8"))
 
 
+def test_game_speak_example_validates():
+    from app.schemas.game import GameSpeakResponse
+
+    GameSpeakResponse.model_validate_json((EXAMPLES / "game_speak_ok.json").read_text(encoding="utf-8"))
+
+
 def test_example_phonemes_are_valid():
     data = json.loads((EXAMPLES / "evaluate_ok.json").read_text(encoding="utf-8"))
     for w in data["words"]:

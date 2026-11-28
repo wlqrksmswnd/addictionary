@@ -1,0 +1,11 @@
+{
+  "status": "ok",
+  "retry_reason": null,
+  "heard": "target",
+  "target_score": 100.0,
+  "alternative_score": 41.4,
+  "meta": {
+    "model_backend": "mock",
+    "latency_ms": 42.0
+  }
+}
