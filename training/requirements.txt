@@ -1,0 +1,8 @@
+# torch / torchaudio 는 Colab 에 설치된 것을 그대로 쓴다 (백엔드는 torch 2.11 — 버전 차이는 README 참고)
+transformers>=4.40
+soundfile>=0.12
+g2p_en>=2.1.0
+nltk>=3.9
+pyyaml>=6.0
+numpy>=1.26
+pytest>=8.0

@@ -1,0 +1,9 @@
+{
+  "phonemes": [
+    {"phoneme": "TH", "count": 12, "error_count": 7, "error_rate": 0.583, "mean_gop": -3.42,
+     "mean_score": 41.2, "common_heard": "S", "tip": "혀끝을 윗니와 아랫니 사이에 살짝 내밀고, 그 틈으로 바람을 내보내세요."},
+    {"phoneme": "R", "count": 9, "error_count": 3, "error_rate": 0.333, "mean_gop": -1.87,
+     "mean_score": 66.0, "common_heard": "L", "tip": null}
+  ],
+  "evaluations_used": 18
+}

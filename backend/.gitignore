@@ -1,0 +1,37 @@
+# secrets
+.env
+.env.*
+!.env.example
+
+# python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+.venv/
+venv/
+
+# model checkpoints / TTS models
+checkpoints/
+*.pt
+*.pth
+*.ckpt
+*.onnx
+*.safetensors
+*.bin
+
+# raw datasets
+data/datasets/
+data/raw/
+
+# local sqlite
+*.db
+
+# generated TTS audio cache
+data/tts_cache/
+
+# generated sample audio (SAPI etc.)
+data/samples/generated/
+
+# local recordings for manual checks (personal voice data)
+samples_local/

@@ -1,0 +1,58 @@
+[project]
+name = "pronunciation-backend"
+version = "0.1.0"
+description = "영어 발음 교정 서비스 백엔드"
+requires-python = ">=3.10"
+dependencies = [
+    "fastapi>=0.110",
+    "uvicorn[standard]>=0.29",
+    "pydantic>=2.6",
+    "pydantic-settings>=2.2",
+    "numpy>=1.26",
+    # torchaudio 는 2.11 이 마지막 릴리스이고 torch 와 버전이 짝을 이뤄야 한다 → 함께 고정
+    "torch==2.11.0",
+    "torchaudio==2.11.0",
+    "pyyaml>=6.0",
+    "python-multipart>=0.0.9",
+    "aiofiles>=23.2",
+    "sqlalchemy>=2.0",
+    "alembic>=1.13",
+    "pymysql>=1.1",
+    "cryptography>=42",  # MySQL 8 caching_sha2_password 인증
+    # 원본 webrtcvad 는 Windows 에서 C 컴파일러 없이는 빌드 실패 → 미리 빌드된 휠 배포판 (import 이름은 webrtcvad)
+    "webrtcvad-wheels>=2.0.14",
+    "g2p_en>=2.1.0",
+    "nltk>=3.9",
+    "librosa>=0.10",  # pyin F0 추출
+    "fastdtw>=0.3.4",  # 억양 곡선 비교 (C 확장 빌드 실패 시 순수 Python 으로 동작)
+    "httpx>=0.27",  # 사전 API / Google TTS 호출
+    "PyJWT[crypto]>=2.8",  # 자체 JWT 발급, 구글 id_token 서명 검증
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "httpx>=0.27",
+]
+# MODEL_BACKEND=public (파이프라인 동작 확인용 공개 모델). Docker 이미지에는 넣지 않는다
+public = [
+    "transformers>=4.40",
+]
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+extend-exclude = [".venv", "migrations/versions"]  # 마이그레이션은 Alembic 자동 생성 형식 유지
+
+[tool.ruff.lint]
+# 오류(E/F/W), import 정렬(I), 버그 가능성(B), 최신 문법(UP), ruff 고유(RUF), 광범위 except(BLE)
+select = ["E", "F", "W", "I", "B", "UP", "RUF", "BLE"]
+# 한국어 주석·문자열의 '·', '–', 전각 괄호 등을 '헷갈리는 유니코드'로 잡지 않게
+ignore = ["RUF001", "RUF002", "RUF003"]

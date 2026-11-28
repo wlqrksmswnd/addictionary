@@ -1,0 +1,42 @@
+# 실행: cp .env.example .env  (MYSQL_* 값 채우기) → docker compose up --build
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-pronunciation}
+      MYSQL_USER: ${MYSQL_USER:-app}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?set MYSQL_PASSWORD in .env}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD in .env}
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    ports:
+      - "${MYSQL_PORT:-3307}:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u$$MYSQL_USER -p$$MYSQL_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+  api:
+    build: .
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: mysql+pymysql://${MYSQL_USER:-app}:${MYSQL_PASSWORD}@mysql:3306/${MYSQL_DATABASE:-pronunciation}?charset=utf8mb4
+    ports:
+      - "${API_PORT:-8000}:8000"
+    volumes:
+      - tts-cache:/app/data/tts_cache  # 생성한 TTS 음성 캐시 (재시작해도 다시 생성하지 않음)
+      # 학습 모델 (phoneme_model.pt, vocab.json, export_info.json …). 이미지에 넣지 않고(.dockerignore) 읽기 전용으로 연결.
+      # .env 에 MODEL_BACKEND=custom, MODEL_CHECKPOINT_PATH=checkpoints/phoneme_model.pt
+      - ./checkpoints:/app/checkpoints:ro
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+volumes:
+  mysql-data:
+  tts-cache:

@@ -1,0 +1,16 @@
+# 판정 임계값·기준값. 근거가 확정되기 전까지는 null 로 둔다.
+# 로더는 해당 기능 단계에서 구현한다.
+
+# 길이(AUDIO_MIN_SEC / AUDIO_MAX_SEC)와 VAD(VAD_*) 설정은 app/core/config.py(Settings, .env)로 옮겼다.
+retry:
+  min_snr_db: null          # TODO(USER): too_noisy 판정 SNR 기준
+  max_clipping_ratio: null  # TODO(USER): clipping 판정 비율
+
+# 음소 오류 판정 기준(SUBSTITUTION_*, DELETION_*, INSERTION_*)은 app/core/config.py(Settings, .env)에 있다.
+
+scoring:
+  word_highlight_error_prob: null  # TODO(USER): 단어 하이라이트 기준 (앱 팀과 협의)
+
+intonation:
+  # TTS 기준 억양은 총점에 반영하지 않는다 (확정, app/services/intonation.py counts_toward_total)
+  # 총점에서 억양 비중은 app/core/config.py 의 INTONATION_WEIGHT 로 옮겼다
