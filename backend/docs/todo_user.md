@@ -142,7 +142,7 @@
 |---|---|---|---|---|
 | 운영 CORS `CORS_ORIGINS` | **임시값** `["*"]` | `config.py` | 허용 origin | 배포 도메인 |
 | Docker MySQL 비밀번호 | `.env.example` 의 시연용 값 | `.env` | 운영 값 | 운영 환경 |
-| mock 개발용 입력 `mock_transcript` / `mock_substitutions` | 유지 (mock 일 때만, 앱 문서·Swagger 비노출) | `app/api/evaluate.py`, README 8절 | 실제 모델 연결 후 남길지 | 테스트·시연 필요성 |
+| mock 개발용 입력 `mock_transcript` / `mock_substitutions` | 유지 (mock 일 때만, 앱 문서·Swagger 비노출). `/game/speak` 도 `mock_transcript` 를 읽는다(들린 단어) | `app/api/evaluate.py`, `app/api/game.py`, README 8절 | 실제 모델 연결 후 남길지 | 테스트·시연 필요성 |
 | 단계별 처리 시간 응답 노출 | 서버 로그에만 (`meta` 는 전체 `latency_ms`) | `app/services/pipeline.py` | `meta` 에 추가할지(스키마 변경) | 앱 요구 |
 
 ## 11. 데이터
@@ -150,3 +150,11 @@
 | 항목 | 현재 | 위치 | 필요한 판단 | 결정에 필요한 정보 |
 |---|---|---|---|---|
 | 실제 발화 샘플 | **없음** (합성 신호 `demo_voiced.wav`, `tone_440hz_1s.wav` 와 생성용 SAPI 스크립트만) | `data/samples/` | 녹음 계획 | 원어민·한국인 학습자, 정상·오류 발음. 위 임시값 대부분이 이 녹음으로 확정된다 |
+
+## 12. 최소대립쌍 말하기 게임 (`POST /game/speak`)
+
+| 항목 | 현재 | 위치 | 필요한 판단 | 결정에 필요한 정보 |
+|---|---|---|---|---|
+| 같은 길이 쌍(ship/sheep) 판정 기준 `MINIMAL_PAIR_MIN_GOP_DIFF` | **임시값** 15점 (근거 없음, 2026-11-28 추가). 두 단어의 '다른 위치 음소' GOP 점수(0~100) 평균 차이가 이보다 작으면 `unclear` | `config.py`, `app/services/minimal_pair.py` | 기준값 | 쌍마다 양쪽 단어를 또렷하게 말한 녹음 + 애매하게 말한 녹음의 두 점수 차이 분포. mock 에서는 ship↔sheep 차이 약 59점 |
+| 다른 길이 쌍(card/car) 판정 기준 `MINIMAL_PAIR_MIN_CONFIDENCE_DIFF` | **임시값** 0.5점 (근거 없음, 2026-11-28 추가). 정렬 신뢰도를 GOP 환산 규칙으로 0~100 으로 바꾼 점수의 차이 | `config.py`, `app/services/minimal_pair.py` | 기준값. 방식 자체를 바꿀지 (예: 긴 단어의 끝 자음 GOP 만 보기) | 공통 음소 프레임이 섞여 차이가 작고, **짧은 단어로 들렸을 때 특히 작다**(mock: car 로 말함 → 차이 약 1점, card 로 말함 → 약 14점). 끝 자음 유무 쌍 실제 녹음으로 분포 확인 |
+| 게임 단어 하나의 재녹음 판정 | 정렬 불가 → `too_short`, 두 단어 모두 정렬 신뢰도가 `MIN_ALIGN_CONFIDENCE`(mock 은 `MOCK_MIN_ALIGN_CONFIDENCE`) 미만 → `text_mismatch`. 초/음소 길이 검사(`too_slow`)는 하지 않음 | `app/services/minimal_pair.py` | 이 규칙을 유지할지 | 다른 단어를 말한 녹음, 아주 길게 끈 녹음 |

@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 from pydantic import BaseModel
 
-from app.schemas import account, error, evaluate, words
+from app.schemas import account, error, evaluate, game, words
 
 DOC = (Path(__file__).resolve().parents[1] / "docs" / "api_schema.md").read_text(encoding="utf-8")
 
@@ -102,6 +102,7 @@ CASES = [
     ("`GET /me/sentences`", [account.SentenceList, account.SentenceOut]),
     ("`GET /me/history", [account.HistoryOut, account.HistoryItem]),
     ("`GET /me/weak-phonemes", [account.WeakPhonemesOut, account.WeakPhoneme]),
+    ("게임 응답 필드", [game.GameSpeakResponse]),
 ]
 
 
@@ -141,6 +142,12 @@ def test_evaluate_request_fields_match_openapi(client):
     spec = client.get("/openapi.json").json()
     body = next(v for k, v in spec["components"]["schemas"].items() if k.startswith("Body_evaluate"))
     assert doc_fields("0. 요청") == set(body["properties"])
+
+
+def test_game_speak_request_fields_match_openapi(client):
+    spec = client.get("/openapi.json").json()
+    body = next(v for k, v in spec["components"]["schemas"].items() if k.startswith("Body_game_speak"))
+    assert doc_fields("게임 요청 필드") == set(body["properties"])
 
 
 def test_documented_paths_exist(client):
@@ -186,6 +193,8 @@ def test_real_responses_only_use_documented_keys(client, login, tmp_path, mock_h
                                    data={"text": "I think so.", "mock_substitutions": "TH:S"}, headers=headers),
         "evaluate retry": client.post("/evaluate", files={"audio": ("r.wav", wav)},
                                       data={"text": "Walk down the street.", "mock_transcript": "Blue whales."}),
+        "game ok": client.post("/game/speak", files={"audio": ("r.wav", wav)},
+                               data={"target": "sheep", "alternative": "ship"}),
         "words": client.get("/words/hello"),
         "sentences post": client.post("/me/sentences", json={"text": "I think so."}, headers=headers),
         "sentences": client.get("/me/sentences", headers=headers),

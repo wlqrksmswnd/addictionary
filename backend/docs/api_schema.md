@@ -1,4 +1,4 @@
-# API 스키마 — `/evaluate`, `/words`, `/tts`, `/auth`, `/me` (초안 v0.12)
+# API 스키마 — `/evaluate`, `/words`, `/tts`, `/auth`, `/me`, `/game/speak` (초안 v0.13)
 
 > 앱 팀 전달용 문서. 백엔드의 모든 `/evaluate` 응답은 이 스키마를 따른다.
 > 스키마가 바뀌면 이 문서, 예시 JSON(`docs/examples/`), 서버 코드(`app/schemas/evaluate.py`)를 함께 수정한다.
@@ -16,6 +16,7 @@
 - 에러: [`examples/error_missing_audio.json`](examples/error_missing_audio.json)
 - 단어 사전: [`examples/word_hello.json`](examples/word_hello.json), TTS: [`examples/tts_response.json`](examples/tts_response.json)
 - 로그인: [`examples/login_response.json`](examples/login_response.json), 자주 틀리는 소리: [`examples/weak_phonemes.json`](examples/weak_phonemes.json)
+- 말하기 게임 판정: [`examples/game_speak_ok.json`](examples/game_speak_ok.json) (13절)
 
 ---
 
@@ -191,14 +192,14 @@ pitch(목소리 높낮이) 곡선을 기준 음성과 DTW로 비교한 결과. �
 | 400 | `missing_audio` | `audio` 파일 필드가 없음(파일이 아닌 문자열로 보낸 경우 포함). `audio`, `text` 둘 다 없으면 이 코드가 우선. |
 | 400 | `empty_audio` | `audio` 파일이 0바이트 |
 | 400 | `missing_text` | `text`가 없거나 공백뿐 (`/evaluate`, `/tts`) |
-| 400 | `invalid_request` | 그 밖의 요청 형식 오류 |
+| 400 | `invalid_request` | 그 밖의 요청 형식 오류. `/game/speak`: `target`·`alternative`가 없거나 영어 단어 하나가 아님, 두 단어 발음이 같음 |
 | 400 | `invalid_word` | `/words/{word}`: 영어 단어 하나가 아님(공백·숫자·특수문자, 64자 초과) |
 | 400 | `text_too_long` | `/tts`: 문장이 최대 단어 수(서버 설정 `MAX_SENTENCE_WORDS`, 현재 20) 초과 |
 | 404 | `word_not_found` | `/words/{word}`: 사전에 없는 단어 |
 | 429 | `tts_daily_limit` | `/tts`: 서버의 하루 음성 생성 한도 도달(과금 방지). 이미 만든 음성(캐시)은 계속 받을 수 있다 |
 | 502 | `tts_failed` | `/tts`: 음성 생성 서비스(Google) 호출 실패 |
 | 503 | `dictionary_unavailable` | `/words/{word}`: 사전 서비스에 연결할 수 없음(재시도 후에도 실패) |
-| 503 | `service_unavailable` | `/evaluate`: 서버 쪽 준비 문제(음성 변환 도구, 발음 사전, 음소 모델·점수 보정 모델 미준비). 원인은 서버 로그에 남는다 |
+| 503 | `service_unavailable` | `/evaluate`, `/game/speak`: 서버 쪽 준비 문제(음성 변환 도구, 발음 사전, 음소 모델·점수 보정 모델 미준비). 원인은 서버 로그에 남는다 |
 | 401 | `unauthorized` | 로그인 필요: `Authorization` 헤더가 없거나, 토큰이 잘못됨·만료됨·사용자 없음. 응답 헤더 `WWW-Authenticate: Bearer`. 앱은 다시 로그인한다 |
 | 401 | `login_failed` | `/auth/login`: 구글 토큰 검증 실패(만료, 다른 앱용 토큰, 위조 등) |
 | 503 | `auth_not_configured` | 서버에 로그인 설정(구글 클라이언트 ID, 토큰 서명 키)이 없음 |
@@ -413,6 +414,71 @@ curl -X POST http://localhost:8000/auth/login -H "Content-Type: application/json
 | `tip` | 가장 흔한 오류의 교정 문구 (없으면 null) |
 | `evaluations_used` | 집계에 쓴 평가 수 |
 
+## 13. `POST /game/speak` — 최소대립쌍 말하기 판정
+
+'말하고 맞히기' 게임용. 사용자가 제시 단어(`target`, 예: sheep)를 말한 녹음을 보내면, 서버가 그 녹음이 `target`과
+헷갈리는 짝(`alternative`, 예: ship) 중 **어느 쪽으로 들렸는지** 판정한다. 로그인과 무관하다(`Authorization` 헤더는
+보내도 무시하고, 기록도 남지 않는다). `/evaluate`처럼 녹음 문제는 에러가 아니라 200 + `status: "retry"`로 온다.
+
+```bash
+curl -F "audio=@sheep.m4a" -F "target=sheep" -F "alternative=ship" http://localhost:8000/game/speak
+```
+
+```js
+const form = new FormData();
+form.append("audio", { uri: fileUri, name: "recording.m4a", type: "audio/m4a" });
+form.append("target", "sheep");
+form.append("alternative", "ship");
+const res = await fetch(`${API}/game/speak`, { method: "POST", body: form });
+const body = await res.json();
+if (!res.ok) { /* body = { code, message } — 7절 */ }
+else if (body.status === "retry") { /* 재녹음 안내 (1절 retry_reason 코드) */ }
+else if (body.heard === "target") { /* 맞힘 */ }
+else { /* "alternative" = 짝 단어로 들림, "unclear" = 구별하기 어려움 */ }
+```
+
+### 게임 요청 필드 (`multipart/form-data`)
+
+| 필드 | 타입 | 필수 | 설명 |
+|---|---|---|---|
+| `audio` | file | 예 | 녹음 파일. 형식·길이 규칙은 `/evaluate`(0절)와 같다 |
+| `target` | string | 예 | 제시 단어. 영어 단어 하나(알파벳, 아포스트로피, 하이픈, 최대 64자). 아니면 400 `invalid_request` |
+| `alternative` | string | 예 | 헷갈리는 짝 단어. 규칙은 `target`과 같다. 두 단어의 발음(음소열)이 같으면 400 `invalid_request` |
+
+### 게임 응답 필드
+
+예시: [`examples/game_speak_ok.json`](examples/game_speak_ok.json)
+
+```json
+{
+  "status": "ok",
+  "retry_reason": null,
+  "heard": "target",
+  "target_score": 100.0,
+  "alternative_score": 41.4,
+  "meta": { "model_backend": "mock", "latency_ms": 42.0 }
+}
+```
+
+재녹음: `{"status": "retry", "retry_reason": "no_speech", "heard": null, "target_score": null, "alternative_score": null, "meta": {…}}`
+
+모든 키는 항상 존재한다.
+
+| 필드 | 타입 | 설명 |
+|---|---|---|
+| `status` | `"ok"` \| `"retry"` | `ok`: 판정함. `retry`: 녹음 문제로 판정 불가 → 재녹음 안내 |
+| `retry_reason` | string \| null | `retry`일 때만 값. 코드는 1절 표와 같다. 단어 하나라 `too_slow`는 나오지 않고, `text_mismatch`는 두 단어 어느 쪽과도 맞지 않을 때(다른 말을 함) |
+| `heard` | `"target"` \| `"alternative"` \| `"unclear"` \| null | 들린 단어. 두 점수 중 높은 쪽이며, 차이가 서버 기준값보다 작으면 `unclear`. `retry`이면 `null` |
+| `target_score` | number \| null | 녹음이 `target`처럼 들린 정도(0~100). `retry`이면 `null` |
+| `alternative_score` | number \| null | 녹음이 `alternative`처럼 들린 정도(0~100). `retry`이면 `null` |
+| `meta` | object | 6절과 같음 (`model_backend`, `latency_ms`) |
+
+점수 계산(참고, 값은 임시): 두 단어의 음소 수가 같으면(ship/sheep) 서로 다른 위치 음소의 발음 점수(4절 `score`와 같은 GOP
+환산), 다르면(card/car) 단어 전체의 정렬 신뢰도를 같은 규칙으로 0~100으로 바꾼 값이다. 앱은 `heard`로 정답 여부를
+판단하고, 점수는 보조 표시로만 쓰는 것을 권장한다.
+
+에러: `missing_audio`·`empty_audio`·`invalid_request`(400), `file_too_large`(413), `service_unavailable`(503). 형식은 7절.
+
 ## 억양 기준 음성 (참고)
 
 사용자가 직접 추가한 문장은 원어민 녹음이 없으므로 같은 문장의 TTS 음성을 억양 비교 기준으로 쓴다. 이때 `/evaluate` 응답의 `intonation.reference = "tts"`, `counts_toward_total = false`(총점에 반영 안 함).
@@ -433,3 +499,4 @@ curl -X POST http://localhost:8000/auth/login -H "Content-Type: application/json
 | v0.10 | 2026-11-26 | 형식 변경 없음, **값의 의미 변경**: `sentence.score`에 삽입 감점 반영(삽입이 있으면 100 불가) |
 | v0.11 | 2026-11-26 | 구글 로그인 `POST /auth/login`(11절), 로그인 필수 `/me/sentences`·`/me/history`·`/me/weak-phonemes`(12절) 추가. `/evaluate`에 선택 `Authorization` 헤더(로그인 시에만 기록 저장, 잘못된 토큰은 401). 에러 코드 `unauthorized`, `login_failed`, `auth_not_configured` 추가 |
 | v0.12 | 2026-11-26 | 회원 탈퇴 `DELETE /me`(12절) 추가 — 계정·내 문장·평가 기록 삭제. 다른 응답 형식 변경 없음 |
+| v0.13 | 2026-11-28 | 최소대립쌍 말하기 게임 판정 `POST /game/speak`(13절) 추가. 새 에러 코드 없음(`invalid_request` 재사용). 다른 응답 형식 변경 없음 |
