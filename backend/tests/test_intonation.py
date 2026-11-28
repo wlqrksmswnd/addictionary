@@ -19,6 +19,16 @@ SAME = 95.0  # 같은 억양이면 이 이상
 DIFFERENT = 60.0  # 다른 억양이면 이 이하
 
 
+@pytest.fixture(autouse=True)
+def _synthetic_score_range(monkeypatch):
+    """이 파일의 점수 컷(SAME 95, DIFFERENT 60 등)은 합성 신호 기준으로 잡은 값(BEST 0.2 / WORST 1.0)이다.
+    곡선 비교(pitch → DTW)가 같은 억양과 다른 억양을 구분하는지 보는 테스트라 그 기준을 고정한다.
+    실제 음성용 기본값(0.5 / 2.0)은 test_pitch.py · test_intonation_real_defaults 에서 따로 확인한다."""
+    monkeypatch.setenv("INTONATION_DIST_BEST", "0.2")
+    monkeypatch.setenv("INTONATION_DIST_WORST", "1.0")
+    get_settings.cache_clear()
+
+
 def _set(monkeypatch, **env):
     for k, v in env.items():
         monkeypatch.setenv(k, str(v))
@@ -200,3 +210,17 @@ def test_score_range_from_settings(monkeypatch, curves):
     _set(monkeypatch, INTONATION_DIST_BEST=0.0, INTONATION_DIST_WORST=10.0)
     out = compare_curves(curves["falling"], curves["ref"], "native")
     assert out.result.score == pytest.approx((10 - out.dtw.normalized) / 10 * 100, abs=0.05)
+
+
+# ---------------------------------------------------------------------------
+# 실제 음성용 기본 점수 환산 (BEST 0.5 / WORST 2.0) — 위의 합성 신호 기준 고정을 풀고 확인
+# ---------------------------------------------------------------------------
+def test_intonation_real_defaults(monkeypatch):
+    monkeypatch.delenv("INTONATION_DIST_BEST", raising=False)
+    monkeypatch.delenv("INTONATION_DIST_WORST", raising=False)
+    get_settings.cache_clear()
+    s = get_settings()
+    assert (s.INTONATION_DIST_BEST, s.INTONATION_DIST_WORST) == (0.5, 2.0)
+    # 측정값 (2026-11-28, TTS 기준과의 거리): 영어 합성 0.63 / 사용자 녹음 1.10 / 평평하게 읽은 녹음 1.45
+    scores = [distance_to_score(d, s.INTONATION_DIST_BEST, s.INTONATION_DIST_WORST) for d in (0.631, 1.099, 1.452)]
+    assert scores == pytest.approx([91.3, 60.1, 36.5], abs=0.1)
