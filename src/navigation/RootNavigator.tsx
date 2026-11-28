@@ -2,7 +2,8 @@ import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { TabIcon } from '../components/TabIcon';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppTopBar } from '../components/AppTopBar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, font, radius, weight } from '../constants/theme';
 import { useAuth } from '../auth/AuthProvider';
@@ -55,13 +56,14 @@ function MainTabs() {
         ),
         tabBarLabelStyle: styles.tabLabel,
         tabBarStyle: [styles.tabBar, { height: 66 + insets.bottom, paddingBottom: insets.bottom + 6 }],
-        ...HEADER_OPTIONS,
+        // 네 탭 공통 상단 바 — 제목은 탭 이름과 같게, 홈은 로고
+        header: () => <AppTopBar title={route.name === 'Home' ? undefined : TAB_LABELS[route.name]} />,
       })}
     >
-      <Tab.Screen name="Home" component={HomeScreen} options={{ headerShown: false }} />
-      <Tab.Screen name="Library" component={LibraryScreen} options={{ title: '학습', tabBarLabel: '학습' }} />
-      <Tab.Screen name="Game" component={GameHomeScreen} options={{ title: '발음 맞추기 게임', tabBarLabel: '게임' }} />
-      <Tab.Screen name="History" component={HistoryScreen} options={{ title: '학습 기록', tabBarLabel: '기록' }} />
+      <Tab.Screen name="Home" component={HomeScreen} />
+      <Tab.Screen name="Library" component={LibraryScreen} />
+      <Tab.Screen name="Game" component={GameHomeScreen} />
+      <Tab.Screen name="History" component={HistoryScreen} />
     </Tab.Navigator>
   );
 }
@@ -94,7 +96,16 @@ export function RootNavigator() {
             <Stack.Screen
               name="AddItem"
               component={AddItemScreen}
-              options={{ title: '단어·문장 추가', presentation: 'modal' }}
+              options={({ navigation }) => ({
+                title: '단어·문장 추가',
+                presentation: 'modal',
+                // 모달임이 분명하게 글자 "닫기"
+                headerRight: () => (
+                  <Pressable accessibilityRole="button" onPress={() => navigation.goBack()} hitSlop={8} style={({ pressed }) => pressed && styles.pressed}>
+                    <Text style={styles.closeText}>닫기</Text>
+                  </Pressable>
+                ),
+              })}
             />
             <Stack.Screen name="Settings" component={SettingsScreen} options={{ title: '설정' }} />
             {__DEV__ ? (
@@ -116,5 +127,7 @@ const styles = StyleSheet.create({
   tabIcon: { width: 48, height: 30, alignItems: 'center', justifyContent: 'center', borderRadius: radius.chip },
   tabIconActive: { backgroundColor: colors.track },
   headerBg: { flex: 1, backgroundColor: colors.background, borderBottomWidth: 2, borderBottomColor: colors.border },
+  pressed: { opacity: 0.6 },
+  closeText: { fontSize: font.body + 1, fontWeight: weight.heavy, color: colors.primaryText, paddingHorizontal: 4 },
   splash: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background },
 });

@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getHomeSummary } from '../api/home';
 import { onHistoryChange } from '../api/history';
 import { pronounce, soundsIn } from '../api/pronunciation';
@@ -14,10 +13,8 @@ import { EmptyState } from '../components/ui/EmptyState';
 import { FadeIn } from '../components/ui/FadeIn';
 import { GradientSurface } from '../components/ui/GradientSurface';
 import { Icon } from '../components/ui/Icon';
-import { LogoMark } from '../components/ui/LogoMark';
 import { ListenControls } from '../components/ui/ListenControls';
 import { ProgressBar } from '../components/ui/ProgressBar';
-import { StatPill } from '../components/ui/StatPill';
 import { SOUND_LABELS } from '../constants/sounds';
 import { colors, enFont, font, radius, scoreColors, spacing, weight } from '../constants/theme';
 import type { RootStackParamList } from '../navigation/types';
@@ -30,7 +27,6 @@ type LoadState =
 
 export function HomeScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const insets = useSafeAreaInsets();
   const [state, setState] = useState<LoadState>({ status: 'loading' });
   const [refreshing, setRefreshing] = useState(false);
 
@@ -71,36 +67,6 @@ export function HomeScreen() {
 
   return (
     <View style={styles.screen}>
-      {/* 상단 상태줄 */}
-      <View style={[styles.topBar, { paddingTop: insets.top + spacing.sm }]}>
-        <LogoMark size={36} />
-        {data && (
-          <View style={styles.stats}>
-            <StatPill
-              icon={<Icon name="flame" size={22} color={data.streakDays > 0 ? colors.yellow : colors.disabledDark} />}
-              value={String(data.streakDays)}
-              color={data.streakDays > 0 ? colors.yellowDark : colors.disabledText}
-              accessibilityLabel={`${data.streakDays}일 연속 연습`}
-            />
-            <StatPill
-              icon={<Icon name="target" size={22} color={colors.accent} />}
-              value={`${data.dailyGoal.done}/${data.dailyGoal.target}`}
-              color={colors.accentDark}
-              accessibilityLabel={`오늘 목표 ${data.dailyGoal.target}회 중 ${data.dailyGoal.done}회 완료`}
-            />
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="설정"
-              hitSlop={8}
-              onPress={() => navigation.navigate('Settings')}
-              style={({ pressed }) => [styles.gear, pressed && { opacity: 0.6 }]}
-            >
-              <Icon name="gear" size={24} color={colors.textSub} />
-            </Pressable>
-          </View>
-        )}
-      </View>
-
       <ScrollView
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
@@ -349,18 +315,6 @@ function RecentScoreHeader({ scores }: { scores: number[] }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.backgroundTint },
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.sm,
-    borderBottomWidth: 2,
-    borderBottomColor: colors.border,
-    backgroundColor: colors.background,
-  },
-  stats: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  gear: { marginLeft: spacing.xs, padding: spacing.xs },
   content: { paddingHorizontal: spacing.lg, paddingTop: spacing.lg, paddingBottom: spacing.xxl },
   greeting: { fontSize: font.title, fontWeight: weight.heavy, color: colors.text, marginBottom: spacing.sm },
   goalBar: { marginBottom: spacing.lg },
