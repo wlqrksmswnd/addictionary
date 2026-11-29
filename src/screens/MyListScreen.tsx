@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { deleteItem, listItems } from '../api/items';
 import { ListenControls } from '../components/ui/ListenControls';
 import { PhonemeText } from '../components/ui/PhonemeText';
@@ -21,6 +22,8 @@ const FILTERS: { key: Filter; label: string }[] = [
 /** 2.5 내 문장 — 클래스카드식 카드 목록 + 플로팅 추가 버튼 */
 export function MyListScreen() {
   const navigation = useNavigation();
+  // 스택 화면이라 하단 탭이 없음 → Android 시스템 내비게이션 바(edge-to-edge) 높이만큼 띄움
+  const { bottom: bottomInset } = useSafeAreaInsets();
   const [items, setItems] = useState<StudyItem[] | null>(null);
   const [filter, setFilter] = useState<Filter>('all');
 
@@ -93,7 +96,7 @@ export function MyListScreen() {
       <FlatList
         data={visible}
         keyExtractor={(i) => i.id}
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={[styles.listContent, { paddingBottom: 120 + bottomInset }]}
         ItemSeparatorComponent={() => <View style={{ height: spacing.md }} />}
         ListEmptyComponent={<ListEmpty filter={filter} onAdd={goAdd} />}
         ListFooterComponent={
@@ -103,9 +106,9 @@ export function MyListScreen() {
       />
 
       {/* 플로팅 추가 버튼 */}
-      <Pressable accessibilityRole="button" accessibilityLabel="단어·문장 추가" onPress={goAdd} style={styles.fabWrap}>
+      <Pressable accessibilityRole="button" accessibilityLabel="단어·문장 추가" onPress={goAdd} style={[styles.fabWrap, { bottom: spacing.xl + bottomInset }]}>
         {({ pressed }) => (
-          <View style={[styles.fab, pressed && { borderBottomWidth: 0, marginTop: DEPTH }]}>
+          <View style={[styles.fab, pressed && { backgroundColor: colors.primaryDark }]}>
             <Icon name="plus" size={28} color={colors.textOnColor} />
           </View>
         )}
@@ -183,7 +186,7 @@ const styles = StyleSheet.create({
   filterText: { fontSize: font.small, fontWeight: weight.heavy, color: colors.textSub },
   filterTextActive: { color: colors.primaryText },
 
-  listContent: { padding: spacing.lg, paddingBottom: 120 },
+  listContent: { padding: spacing.lg }, // paddingBottom은 하단 안전 영역을 더해 화면에서 지정
   card: { flexDirection: 'row', alignItems: 'center' },
   cardWithControls: { paddingRight: 112 },
   cardMain: { flex: 1, gap: spacing.xs },
@@ -217,7 +220,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.primary,
-    borderBottomWidth: DEPTH,
-    borderBottomColor: colors.primaryDark,
+    // 동그란 버튼은 아래 테두리 입체가 초승달처럼 보여서 평평한 원으로 둠 (누르면 진한 색)
   },
 });
