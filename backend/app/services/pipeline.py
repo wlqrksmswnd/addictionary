@@ -66,7 +66,10 @@ def parse_mock_substitutions(raw: str | None) -> dict[str, str] | None:
 # 단계
 # ---------------------------------------------------------------------------
 def preprocess(path: Path, work_dir: Path, s: Settings) -> AudioResult:
-    """전처리. 서버 쪽 문제(ffmpeg 없음 등)는 503, 녹음 문제는 AudioResult.retry_reason (/evaluate, /game/speak 공용)."""
+    """전처리. 서버 쪽 문제(ffmpeg 없음 등)는 503, 녹음 문제는 AudioResult.retry_reason.
+
+    /evaluate 와 /game/speak 가 함께 쓴다.
+    """
     try:
         return preprocess_audio(path, work_dir, s)
     except AudioProcessingError as e:

@@ -219,11 +219,12 @@ export function GameListenScreen({ navigation, route }: Props) {
   );
 }
 
-type Question = ReturnType<typeof buildQuestions>[number];
+export type Question = ReturnType<typeof buildQuestions>[number];
 
 /** 한 판 결과: 정답률·콤보 + 틀린 단어 다시 듣기 + 다음 할 일(이 소리 문장 연습) */
-function GameResult({
+export function GameResult({
   sound,
+  mode = 'listen',
   questions,
   answers,
   bestCombo,
@@ -233,6 +234,8 @@ function GameResult({
   onPractice,
 }: {
   sound: SoundPairId | 'MIXED';
+  /** 결과 문구용 */
+  mode?: 'listen' | 'speak';
   questions: Question[];
   answers: GameAnswer[];
   bestCombo: number;
@@ -276,8 +279,8 @@ function GameResult({
       }
     >
       <CelebrationView
-        title={accuracy >= 80 ? '귀가 트였어요!' : accuracy >= 50 ? '잘하고 있어요!' : '조금만 더 해봐요!'}
-        subtitle={`${sound === 'MIXED' ? '모든 소리 섞기' : `${SOUND_LABELS[sound]} 듣기 연습`} · ${answers.length}문제 중 ${correct}개 맞혔어요`}
+        title={accuracy >= 80 ? (mode === 'speak' ? '발음이 또렷해요!' : '귀가 트였어요!') : accuracy >= 50 ? '잘하고 있어요!' : '조금만 더 해봐요!'}
+        subtitle={`${sound === 'MIXED' ? '모든 소리 섞기' : `${SOUND_LABELS[sound]} ${mode === 'speak' ? '말하기' : '듣기'} 연습`} · ${answers.length}문제 중 ${correct}개 맞혔어요`}
         stats={[
           { icon: 'target', label: '정답률', value: accuracy, unit: '%', color: c.fg, soft: c.bg },
           { icon: 'bolt', label: '최고 콤보', value: bestCombo, color: colors.yellowDark, soft: colors.yellowSoft },
@@ -286,7 +289,7 @@ function GameResult({
 
       {missed.length > 0 ? (
         <View style={styles.missed}>
-          <Text style={styles.missedTitle}>틀린 단어 다시 듣기</Text>
+          <Text style={styles.missedTitle}>{mode === 'speak' ? '다르게 들린 단어 다시 듣기' : '틀린 단어 다시 듣기'}</Text>
           {missed.map((m, i) => {
             const right = m.choices[m.answer];
             const wrong = m.choices[m.answer === 0 ? 1 : 0];

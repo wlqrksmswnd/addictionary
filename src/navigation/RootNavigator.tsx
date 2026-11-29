@@ -16,9 +16,11 @@ import { LoginScreen } from '../screens/LoginScreen';
 import { MyListScreen } from '../screens/MyListScreen';
 import { GameHomeScreen } from '../screens/GameHomeScreen';
 import { GameListenScreen } from '../screens/GameListenScreen';
+import { GameSpeakScreen } from '../screens/GameSpeakScreen';
 import { HistoryScreen } from '../screens/HistoryScreen';
 import { PracticeScreen } from '../screens/PracticeScreen';
 import { ResultScreen } from '../screens/ResultScreen';
+import { SessionDetailScreen } from '../screens/SessionDetailScreen';
 import { SettingsScreen } from '../screens/SettingsScreen';
 import type { MainTabParamList, RootStackParamList } from './types';
 
@@ -92,7 +94,9 @@ export function RootNavigator() {
             <Stack.Screen name="Category" component={CategoryScreen} options={{ title: '카테고리' }} />
             <Stack.Screen name="MyList" component={MyListScreen} options={{ title: '내 문장' }} />
             <Stack.Screen name="Result" component={ResultScreen} options={{ title: '발음 검사 결과' }} />
+            <Stack.Screen name="SessionDetail" component={SessionDetailScreen} options={{ title: '지난 발음 검사' }} />
             <Stack.Screen name="GameListen" component={GameListenScreen} options={{ headerShown: false, title: '듣고 고르기' }} />
+            <Stack.Screen name="GameSpeak" component={GameSpeakScreen} options={{ headerShown: false, title: '말하고 맞히기' }} />
             <Stack.Screen
               name="AddItem"
               component={AddItemScreen}

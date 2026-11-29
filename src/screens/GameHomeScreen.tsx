@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
+import { hasBackend } from '../api/client';
 import { listHistory, onHistoryChange, soundStats, type SoundStat } from '../api/history';
 import { Card } from '../components/ui/Card';
 import { GradientSurface } from '../components/ui/GradientSurface';
@@ -47,10 +48,16 @@ export function GameHomeScreen({ route }: BottomTabScreenProps<MainTabParamList,
         icon={<Icon name="headphones" size={24} color={colors.textOnColor} />}
         onPress={() => start(highlight ?? 'MIXED')}
       />
-      <View style={styles.lockedRow} accessible accessibilityLabel="말하고 맞히기 모드는 AI 채점이 준비되면 열려요">
-        <Icon name="mic" size={16} color={colors.textSub} />
-        <Text style={styles.lockedText}>말하고 맞히기 모드는 AI 채점이 준비되면 열려요</Text>
-      </View>
+      <Button3D
+        style={styles.speakMode}
+        size="lg"
+        variant="secondary"
+        disabled={!hasBackend()}
+        title="말하고 맞히기"
+        subtitle={hasBackend() ? (highlight ? `${SOUND_LABELS[highlight]} 소리 말해 보기` : '단어를 말하면 어떻게 들렸는지 알려줘요') : '서버 주소를 설정하면 열려요'}
+        icon={<Icon name="mic" size={24} color={hasBackend() ? colors.primaryText : colors.disabledText} />}
+        onPress={() => navigation.navigate('GameSpeak', { sound: highlight ?? 'MIXED' })}
+      />
       </GradientSurface>
 
       <Text style={styles.section}>소리 골라서 연습</Text>
@@ -105,8 +112,7 @@ const styles = StyleSheet.create({
   sub: { marginTop: spacing.xs, fontSize: font.small, color: colors.textSub },
   intro: { padding: spacing.lg },
   modes: { marginTop: spacing.lg },
-  lockedRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: spacing.md },
-  lockedText: { flex: 1, fontSize: font.caption, fontWeight: weight.bold, color: colors.textSub },
+  speakMode: { marginTop: spacing.md },
   section: { marginTop: spacing.xl, marginBottom: spacing.md, fontSize: font.title, fontWeight: weight.heavy, color: colors.text },
   list: { gap: spacing.md },
   setCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md },

@@ -12,9 +12,11 @@ export type Settings = {
   slowRate: number;
   /** 버튼 누를 때 진동 */
   haptics: boolean;
+  /** 백엔드 서버 주소. 비우면 빌드할 때 넣은 EXPO_PUBLIC_API_BASE_URL (src/api/client.ts) */
+  serverUrl: string;
 };
 
-export const DEFAULT_SETTINGS: Settings = { dailyGoal: 3, slowRate: 0.7, haptics: true };
+export const DEFAULT_SETTINGS: Settings = { dailyGoal: 3, slowRate: 0.7, haptics: true, serverUrl: '' };
 
 export const DAILY_GOAL_RANGE = { min: 1, max: 10 } as const;
 export const SLOW_RATE_OPTIONS = [0.5, 0.7, 0.85] as const;
@@ -54,7 +56,8 @@ export async function updateSettings(patch: Partial<Settings>) {
 }
 
 export async function resetSettings() {
-  await updateSettings(DEFAULT_SETTINGS);
+  // 서버 주소는 학습 설정이 아니라서 유지
+  await updateSettings({ ...DEFAULT_SETTINGS, serverUrl: settings.serverUrl });
 }
 
 function subscribe(listener: () => void) {

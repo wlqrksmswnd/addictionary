@@ -118,6 +118,8 @@ src/
 ```
 
 ## 6. 백엔드와 맞춰야 할 API 응답 (유성우 님과 합의 필요)
+
+> **2026-11-28 결정: 앱이 백엔드 실제 API에 맞춘다.** 아래 6·6-1·6-2는 초안 기록으로 남겨 두고, 실제 형식은 [backend/docs/api_schema.md](../backend/docs/api_schema.md), 앱 쪽 연결은 PROGRESS.md "백엔드 연결"을 따른다. "참고 결과"(`isReference`)는 쓰지 않는다.
 ```ts
 // POST /assess
 type AssessResult = {

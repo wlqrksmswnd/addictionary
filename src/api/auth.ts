@@ -1,24 +1,23 @@
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as Linking from 'expo-linking';
 import * as SecureStore from 'expo-secure-store';
-import * as WebBrowser from 'expo-web-browser';
-import { API_BASE_URL, apiFetch, ApiError, hasBackend, setAuthToken } from './client';
+import { apiFetch, ApiError, hasBackend, setAuthToken } from './client';
 
 /**
- * 로그인 = Google OAuth (백엔드가 처리). 회원가입은 따로 없고, 처음 로그인하면 서버가 계정을 만든다.
+ * 로그인 = Google 로그인 → 백엔드 `POST /auth/login` (backend/docs/api_schema.md 11절).
+ * 회원가입은 따로 없고, 처음 로그인하면 서버가 계정을 만든다.
  *
- * 백엔드와 맞출 흐름 (docs/frontend-plan.md 6-2):
- *  1. 앱이 브라우저로 `GET {API}/auth/google/login?redirect_uri={앱 주소}` 를 연다
- *  2. 서버가 Google 로그인 → 사용자 조회/생성 → `{redirect_uri}?token={JWT}&is_new=1|0` 으로 돌려보냄
- *  3. 앱이 토큰을 기기에 저장하고 `GET {API}/auth/me` 로 사용자 정보를 받음
- *  - 로그아웃 `POST /auth/logout`, 회원 탈퇴 `DELETE /users/me`
+ *  1. 앱이 기기의 Google 로그인(@react-native-google-signin)으로 **ID 토큰**을 받는다
+ *     - ID 토큰의 대상(aud)은 EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID (웹 OAuth 클라이언트). 서버 GOOGLE_CLIENT_IDS 에도 같은 ID가 있어야 함
+ *     - Android OAuth 클라이언트(패키지 com.addictionary.app + APK 서명 SHA-1)가 Google Cloud에 등록돼 있어야 함
+ *  2. `POST /auth/login {provider:'google', id_token}` → 서버 전용 토큰(access_token, 7일) + user
+ *  3. 이후 모든 요청에 `Authorization: Bearer {access_token}`. 만료(401)되면 다시 로그인
+ *  - 서버에 로그아웃·내 정보 API는 없음: 로그아웃은 기기에서 토큰을 지우고, 사용자 정보는 로그인 응답을 저장
+ *  - 회원 탈퇴 `DELETE /me`
  *
- * 서버 주소(EXPO_PUBLIC_API_BASE_URL)가 없으면 데모 계정으로 로그인된다 (시연·개발용).
+ * Google 로그인은 네이티브 모듈이라 **APK(개발 빌드)에서만** 동작한다.
+ * Expo Go·웹이거나 서버·클라이언트 ID가 없으면 데모 계정으로 로그인된다 (개발·시연 예비용).
  */
-
-// 웹에서 로그인 팝업이 돌아왔을 때 창을 닫아 줌 (앱에서는 아무 일도 안 함)
-WebBrowser.maybeCompleteAuthSession();
 
 export type AuthProvider = 'google' | 'guest';
 
@@ -77,54 +76,117 @@ export class LoginCancelledError extends Error {
   }
 }
 
+const WEB_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID?.trim() || '';
+
+type GoogleModule = typeof import('@react-native-google-signin/google-signin');
+let google: GoogleModule | null | undefined;
+
+/** Expo Go·웹에는 네이티브 모듈이 없어서 불러오기만 해도 오류가 남 → 필요할 때 시도 */
+function loadGoogle(): GoogleModule | null {
+  if (google !== undefined) return google;
+  if (Platform.OS === 'web' || !WEB_CLIENT_ID) return (google = null);
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const mod = require('@react-native-google-signin/google-signin') as GoogleModule;
+    mod.GoogleSignin.configure({ webClientId: WEB_CLIENT_ID });
+    google = mod;
+  } catch {
+    google = null;
+  }
+  return google;
+}
+
+/** 실제 Google 로그인을 쓸 수 있는지 (로그인 화면 안내용) */
+export function canUseGoogleSignIn() {
+  return hasBackend() && !!loadGoogle();
+}
+
+type LoginResponse = {
+  access_token: string;
+  token_type: 'bearer';
+  expires_in: number;
+  user: { id: number; nickname: string; email: string | null; provider: 'google' };
+  is_new_user: boolean;
+};
+
+async function signInDemo() {
+  await new Promise((r) => setTimeout(r, 500));
+  const session = await saveSession({
+    token: null,
+    user: { id: 'demo-user', name: '데모 사용자', email: 'demo@addictionary.app', provider: 'google', demo: true },
+  });
+  return { session, isNewUser: false };
+}
+
 export async function signInWithGoogle(): Promise<{ session: Session; isNewUser: boolean }> {
-  if (!hasBackend) {
-    // 서버가 없는 동안: 데모 계정
-    await new Promise((r) => setTimeout(r, 500));
-    const session = await saveSession({
-      token: null,
-      user: { id: 'demo-user', name: '데모 사용자', email: 'demo@addictionary.app', provider: 'google', demo: true },
+  const mod = hasBackend() ? loadGoogle() : null;
+  if (!mod) return signInDemo();
+  const { GoogleSignin, isErrorWithCode, statusCodes } = mod;
+
+  let idToken: string | null = null;
+  let photo: string | undefined;
+  try {
+    await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+    const res = await GoogleSignin.signIn();
+    if (res.type !== 'success') throw new LoginCancelledError();
+    idToken = res.data.idToken;
+    photo = res.data.user.photo ?? undefined;
+  } catch (e) {
+    if (e instanceof LoginCancelledError) throw e;
+    if (isErrorWithCode(e) && (e.code === statusCodes.SIGN_IN_CANCELLED || e.code === statusCodes.IN_PROGRESS)) {
+      throw new LoginCancelledError();
+    }
+    console.warn('[auth] Google 로그인 실패:', isErrorWithCode(e) ? e.code : e);
+    throw new Error('Google 로그인에 실패했어요. 잠시 후 다시 시도해 주세요.');
+  }
+  if (!idToken) throw new Error('Google 로그인 정보를 받지 못했어요. 다시 시도해 주세요.');
+
+  let login: LoginResponse;
+  try {
+    login = await apiFetch<LoginResponse>('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ provider: 'google', id_token: idToken }),
     });
-    return { session, isNewUser: false };
+  } catch (e) {
+    await GoogleSignin.signOut().catch(() => {});
+    if (e instanceof ApiError && e.code === 'auth_not_configured') throw new Error('서버에 로그인 설정이 아직 없어요.');
+    throw e;
   }
 
-  const redirectUri = Linking.createURL('auth/callback');
-  const loginUrl = `${API_BASE_URL}/auth/google/login?redirect_uri=${encodeURIComponent(redirectUri)}`;
-
-  const result = await WebBrowser.openAuthSessionAsync(loginUrl, redirectUri);
-  if (result.type !== 'success') throw new LoginCancelledError();
-
-  const { queryParams } = Linking.parse(result.url);
-  const token = typeof queryParams?.token === 'string' ? queryParams.token : null;
-  if (!token) throw new Error('로그인 정보를 받지 못했어요. 다시 시도해 주세요.');
-
-  setAuthToken(token);
-  const me = await apiFetch<Omit<User, 'provider'>>('/auth/me');
-  const session = await saveSession({ token, user: { ...me, provider: 'google' } });
-  return { session, isNewUser: queryParams?.is_new === '1' };
+  const session = await saveSession({
+    token: login.access_token,
+    user: {
+      id: String(login.user.id),
+      name: login.user.nickname,
+      email: login.user.email ?? undefined,
+      avatarUrl: photo,
+      provider: 'google',
+    },
+  });
+  return { session, isNewUser: login.is_new_user };
 }
 
 export async function continueAsGuest(): Promise<Session> {
   return saveSession({ token: null, user: { id: 'guest', name: '게스트', provider: 'guest' } });
 }
 
-export async function signOut(session: Session | null) {
-  if (hasBackend && session?.token) {
-    await apiFetch('/auth/logout', { method: 'POST' }).catch(() => {}); // 서버 실패해도 기기에서는 로그아웃
-  }
+export async function signOut(_session: Session | null) {
+  // 서버에 로그아웃 API가 없음 → 기기 토큰만 지움. 다음 로그인 때 계정을 다시 고를 수 있게 Google 쪽도 로그아웃
+  await loadGoogle()?.GoogleSignin.signOut().catch(() => {});
   await writeSession(null);
   setAuthToken(null);
 }
 
-/** 회원 탈퇴. 서버 계정 삭제 후 기기 세션도 지움 */
+/** 회원 탈퇴. 서버 계정(문장·기록 모두) 삭제 후 기기 세션도 지움 */
 export async function deleteAccount(session: Session) {
-  if (hasBackend && session.token) {
+  if (hasBackend() && session.token) {
     try {
-      await apiFetch('/users/me', { method: 'DELETE' });
+      await apiFetch('/me', { method: 'DELETE' });
     } catch (e) {
       throw new Error(e instanceof ApiError ? `탈퇴하지 못했어요. ${e.message}` : '탈퇴하지 못했어요.');
     }
   }
+  await loadGoogle()?.GoogleSignin.revokeAccess().catch(() => {});
   await writeSession(null);
   setAuthToken(null);
 }

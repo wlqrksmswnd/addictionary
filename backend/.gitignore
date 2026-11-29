@@ -12,7 +12,8 @@ __pycache__/
 venv/
 
 # model checkpoints / TTS models
-checkpoints/
+checkpoints/*
+!checkpoints/README.md
 *.pt
 *.pth
 *.ckpt

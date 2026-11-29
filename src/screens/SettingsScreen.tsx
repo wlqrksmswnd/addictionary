@@ -3,11 +3,11 @@ import { Image, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 're
 import Constants from 'expo-constants';
 import { useNavigation } from '@react-navigation/native';
 import { LoginCancelledError } from '../api/auth';
-import { hasBackend } from '../api/client';
 import { clearHistory } from '../api/history';
 import { clearItems } from '../api/items';
 import { DAILY_GOAL_RANGE, resetSettings, SLOW_RATE_OPTIONS, updateSettings, useSettings } from '../api/settings';
-import { speak, stopSpeaking, TTS_PROVIDER_NAME, TTS_SOURCE_LABEL } from '../api/tts';
+import { speak, stopSpeaking, ttsProviderName, ttsSourceLabel } from '../api/tts';
+import { ServerAddressRow } from '../components/ServerAddressRow';
 import { useAuth } from '../auth/AuthProvider';
 import { Button3D } from '../components/ui/Button3D';
 import { Card } from '../components/ui/Card';
@@ -16,7 +16,7 @@ import { Toast } from '../components/ui/Toast';
 import { colors, font, radius, spacing, weight } from '../constants/theme';
 import { confirm } from '../utils/confirm';
 
-/** 개발용 화면(컴포넌트 미리보기)은 .env.local에 EXPO_PUBLIC_SHOW_DEV_TOOLS=1일 때만 — 시연(Expo Go)은 개발 모드라 __DEV__로는 못 숨김 */
+/** 개발용 화면(컴포넌트 미리보기)은 .env에 EXPO_PUBLIC_SHOW_DEV_TOOLS=1일 때만 — 시연(Expo Go)은 개발 모드라 __DEV__로는 못 숨김 */
 const SHOW_DEV_TOOLS = process.env.EXPO_PUBLIC_SHOW_DEV_TOOLS === '1';
 /** 느리게 듣기 속도 들어보기 예문 */
 const SLOW_PREVIEW_TEXT = 'think, sink';
@@ -172,8 +172,8 @@ export function SettingsScreen() {
           />
         </Row>
         <Divider />
-        {/* TTS_SOURCE_LABEL('기계 음성'·'AI 음성')은 받침으로 끝나서 '으로' */}
-        <Row label="느리게 듣기 속도" hint={`${TTS_SOURCE_LABEL}으로 천천히 읽어줘요`} vertical>
+        {/* ttsSourceLabel()('기계 음성'·'AI 음성')은 받침으로 끝나서 '으로' */}
+        <Row label="느리게 듣기 속도" hint={`${ttsSourceLabel()}으로 천천히 읽어줘요`} vertical>
           <View style={styles.segment}>
             {SLOW_RATE_OPTIONS.map((rate) => {
               const active = settings.slowRate === rate;
@@ -229,9 +229,7 @@ export function SettingsScreen() {
           <Text style={styles.value}>{Constants.expoConfig?.version ?? '-'}</Text>
         </Row>
         <Divider />
-        <Row label="서버 연결">
-          <Text style={styles.value}>{hasBackend ? '연결됨' : '연결 전 (데모)'}</Text>
-        </Row>
+        <ServerAddressRow />
         {SHOW_DEV_TOOLS ? (
           <>
             <Divider />
@@ -242,9 +240,9 @@ export function SettingsScreen() {
         <View style={styles.credits}>
           <Text style={styles.creditTitle}>데이터 출처</Text>
           <Text style={styles.creditText}>발음기호: CMU 발음 사전</Text>
-          <Text style={styles.creditText}>원어민 음성: Wikimedia Commons (CC BY-SA)</Text>
+          <Text style={styles.creditText}>원어민 음성: Wiktionary (CC BY-SA)</Text>
           <Text style={styles.creditText}>사전 정보: Free Dictionary API (Wiktionary)</Text>
-          <Text style={styles.creditText}>읽어주기: {TTS_PROVIDER_NAME}</Text>
+          <Text style={styles.creditText}>읽어주기: {ttsProviderName()}</Text>
         </View>
       </Section>
 
