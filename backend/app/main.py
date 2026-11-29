@@ -9,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.account import router as account_router
 from app.api.errors import UTF8JSONResponse, register_error_handlers
 from app.api.evaluate import router as evaluate_router
+from app.api.game import router as game_router
 from app.api.health import router as health_router
 from app.api.words import router as words_router
 from app.core.config import get_settings
@@ -44,6 +45,7 @@ def create_app() -> FastAPI:
     register_error_handlers(app)
     app.include_router(health_router)
     app.include_router(evaluate_router)
+    app.include_router(game_router)
     app.include_router(words_router)
     app.include_router(account_router)
     return app

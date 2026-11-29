@@ -1,13 +1,44 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { StudyItem, StudyItemType } from '../types/api';
+import { apiFetch, getAuthToken, hasBackend } from './client';
 
 /**
  * 내 단어·문장 저장소.
- * 서버 전까지는 기기 안(AsyncStorage, 웹은 localStorage)에 저장.
- * 서버 연동 시 같은 함수 이름으로 `GET/POST/DELETE /items` 호출로 교체.
+ * - Google 로그인(서버 토큰 있음): 백엔드 `GET/POST/DELETE /me/sentences` (backend/docs/api_schema.md 12절)
+ *   서버는 글자만 저장하므로 단어의 발음기호·음성 주소는 기기에 따로 저장(META_KEY)
+ * - 게스트·데모: 기기 안(AsyncStorage, 웹은 localStorage)
  */
 // v2: 예시 데이터의 음성 주소를 Commons mp3로 교체 (v1 주소는 404)
 const STORAGE_KEY = 'addictionary.items.v2';
+/** 서버 문장의 단어 정보 (소문자 글자 → 발음기호·음성) */
+const META_KEY = 'addictionary.itemMeta.v1';
+
+const useServer = () => hasBackend() && !!getAuthToken();
+
+type SentenceOut = { id: number; text: string; created_at: string };
+
+type Meta = Record<string, { ipa?: string; audioUrl?: string }>;
+async function readMeta(): Promise<Meta> {
+  try {
+    return JSON.parse((await AsyncStorage.getItem(META_KEY)) ?? '{}') as Meta;
+  } catch {
+    return {};
+  }
+}
+
+function fromServer(s: SentenceOut, meta: Meta): StudyItem {
+  const type = detectType(s.text);
+  const m = type === 'word' ? meta[s.text.toLowerCase()] : undefined;
+  return {
+    id: String(s.id),
+    type,
+    text: type === 'word' ? s.text.toLowerCase() : s.text,
+    ipa: m?.ipa,
+    audioUrl: m?.audioUrl,
+    // 서버 시각은 UTC인데 Z가 없음
+    createdAt: /[zZ]|[+-]dd:?dd$/.test(s.created_at) ? s.created_at : `${s.created_at}Z`,
+  };
+}
 
 export const MAX_WORDS = 20;
 export const MAX_CHARS = 150;
@@ -60,6 +91,10 @@ async function writeAll(items: StudyItem[]) {
 
 /** 최신순 */
 export async function listItems(): Promise<StudyItem[]> {
+  if (useServer()) {
+    const [{ sentences }, meta] = await Promise.all([apiFetch<{ sentences: SentenceOut[] }>('/me/sentences'), readMeta()]);
+    return sentences.map((s) => fromServer(s, meta));
+  }
   const items = await readAll();
   return [...items].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
@@ -83,10 +118,20 @@ export type NewItem = { text: string; ipa?: string; audioUrl?: string };
 export async function addItem(input: NewItem): Promise<StudyItem> {
   const text = normalizeText(input.text);
   const type = detectType(text);
-  const items = await readAll();
+  const items = useServer() ? await listItems() : await readAll();
 
   const dup = items.find((i) => i.text.toLowerCase() === text.toLowerCase());
   if (dup) throw new Error('이미 추가한 단어·문장이에요.');
+
+  if (useServer()) {
+    const saved = await apiFetch<SentenceOut>('/me/sentences', { method: 'POST', body: JSON.stringify({ text }) });
+    const meta = await readMeta();
+    if (type === 'word' && (input.ipa || input.audioUrl)) {
+      meta[text.toLowerCase()] = { ipa: input.ipa, audioUrl: input.audioUrl };
+      await AsyncStorage.setItem(META_KEY, JSON.stringify(meta));
+    }
+    return fromServer(saved, meta);
+  }
 
   const item: StudyItem = {
     id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
@@ -101,11 +146,20 @@ export async function addItem(input: NewItem): Promise<StudyItem> {
 }
 
 export async function deleteItem(id: string) {
+  if (useServer()) {
+    await apiFetch(`/me/sentences/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    return;
+  }
   const items = await readAll();
   await writeAll(items.filter((i) => i.id !== id));
 }
 
 /** 모두 지우기 (설정 화면). 예시 데이터도 다시 넣지 않음 */
 export async function clearItems() {
+  if (useServer()) {
+    const items = await listItems();
+    await Promise.all(items.map((i) => deleteItem(i.id)));
+    return;
+  }
   await writeAll([]);
 }

@@ -100,24 +100,33 @@
 - 참고: 웹에서 `ScoreGauge`의 Animated 원이 `collapsable` 경고를 냄 (웹 개발 모드 경고, 앱 동작과 무관)
 - 개발용: 설정 → 컴포넌트 미리보기에 "결과 화면 / 다시 녹음 안내" 버튼 (녹음 없이 예시 결과 열기)
 
-### 백엔드 전환 (서버 완성 후) — 상세: frontend-plan.md 6-1
-지금은 앱이 외부 API를 직접 호출하는 임시 구조. 서버가 나오면 `src/api` 파일 안쪽만 서버 호출로 교체(화면 수정 없음)
-- [ ] `src/api/client.ts` 공통 요청 함수 + `EXPO_PUBLIC_API_BASE_URL`
-- [ ] 내 단어·문장: AsyncStorage → `GET/POST/DELETE /items` (`items.ts`)
-- [ ] 단어 발음 정보: Free Dictionary + Commons 직접 호출 → `GET /dictionary/{word}` (`dictionary.ts`)
-- [ ] 음소: 앱 내 CMU 사전 → `/dictionary`의 `arpabet`(서버 g2p_en) (`pronunciation.ts`), 이후 `cmudict.json`·관련 패키지·스크립트 삭제
-- [ ] TTS: Google TTS 직접 호출(앱에 키) → `POST /tts` (`tts.ts`), 이후 `EXPO_PUBLIC_GOOGLE_TTS_API_KEY` 삭제
-- [ ] 홈 요약·기록: 기기 기록(`history.ts`) → `POST/GET /history`, 추천 문장 → `GET /recommend` (`home.ts`)
-- [ ] 발음 검사: 예시 결과(`assess.ts`) → `POST /assess` (녹음 파일 업로드)
-- [ ] 로그인: 데모 계정 → 실제 Google OAuth (`auth.ts`는 서버 주소만 넣으면 동작하도록 구현됨, 흐름은 frontend-plan.md 6-2). 백엔드에 `redirect_uri` 허용 목록 필요
+### 백엔드 연결 (2026-11-28, `integrate-backend` 브랜치) — 실행: docs/run-and-build.md
+앱이 백엔드 형식(backend/docs/api_schema.md)에 맞춰 서버만 호출. 화면은 `src/api`만 사용
+- [x] `client.ts`: 서버 주소(설정 → 서버 주소 → `EXPO_PUBLIC_API_BASE_URL`), FormData, 요청별 timeout, `{code, message}` 오류, 401이면 로그인 화면
+- [x] 발음 검사 `POST /evaluate` (`assess.ts`): ARPAbet → 학습자용 발음기호·목표 소리, 초 → 밀리초, `retry_reason` 문구, `error_type`·`tip`, 억양. mock 모델일 때만 "예시 결과" 표시
+- [x] 사전 `GET /words/{word}` (`dictionary.ts`), TTS `POST /tts` (`tts.ts`, 느리게는 재생 속도). 앱의 Google TTS 키·Free Dictionary·Commons 직접 호출 삭제. 발음기호는 서버가 ARPAbet을 안 줘서 **앱 CMU 사전 유지**
+- [x] 로그인 `POST /auth/login` (Google ID 토큰, `@react-native-google-signin`, **APK에서만**). Expo Go·웹은 데모 계정. 탈퇴 `DELETE /me`
+- [x] 내 문장: 로그인이면 `/me/sentences`, 게스트·데모는 기기
+- [x] "참고 결과" 배지 삭제 (사용자 결정)
+- [x] 구간 재생(단어·음소, `useSegmentPlayer`), 억양 그래프(`PitchChart`), 기록 상세(`SessionDetailScreen`, 결과 전체·녹음 보관)
+- [x] 말하고 맞히기(`GameSpeakScreen`, `POST /game/speak`) — 백엔드 엔드포인트는 `feat/game-speak` 브랜치
+- [x] 최상위 `.env` 하나 + `npm run dev` / `npm run server` / `npm run dev:stop` (`scripts/dev.mjs`), `.env` gitignore
+- [x] APK 준비: `eas.json`(preview = apk), `usesCleartextTraffic`, google-signin 플러그인
+- 그대로: 카테고리·게임 기록·홈 요약은 기기 (백엔드에 API 없음)
+- [ ] **Docker Desktop 설치 (사용자)** → `npm run dev -- --mock`로 서버·앱 연결 확인
+- [ ] **모델 파일 `backend/checkpoints/` (사용자)** → `npm run dev`, `/health` `model_backend: custom`
+- [ ] **APK 빌드·Google 로그인 등록 (사용자)** — docs/run-and-build.md 2장
+- [ ] 실기기: 녹음 → 실제 채점 → 구간 재생, 말하기 게임 한 판, 기록 → 상세, 설정 → 서버 주소 변경
 
 ## 다음 할 일
-1. 디자인 수정 (실기기 확인 후 사용자 판단)
-2. 교정법·최소대립쌍·추천 문장 데이터 팀 검토
-3. 발음 모델이 나오면 `src/api/assess.ts`를 `POST /assess`로 교체 → 2.2~2.4 실제 채점, 예시 결과 표시 제거, 발음 점수를 기록·홈에 반영
-4. 서버가 나오면 백엔드 전환 (체크리스트 "백엔드 전환", frontend-plan.md 6-1 순서대로)
+1. Docker Desktop 설치 → `npm run dev -- --mock`으로 연결 확인 → 모델 파일 넣고 `npm run dev`
+2. `feat/game-speak`(백엔드 /game/speak) 머지 후 말하기 게임 확인
+3. APK 빌드 + Google 로그인 등록 (docs/run-and-build.md)
+4. 실기기 확인 후 디자인 수정, 교정법·최소대립쌍·추천 문장 데이터 팀 검토
 
 ## 결정 사항
+- **2026-11-28 API는 백엔드 형식에 앱이 맞춤** (사용자). 앱 기획서의 `/assess`·`/dictionary`·`/items` 등 초안 대신 백엔드 실제 API 사용. "참고 결과" 배지는 뺌. 말하고 맞히기 판정은 우리가 백엔드에 `/game/speak` 추가. 시연은 APK(실제 Google 로그인)
+- **2026-11-28 설정은 최상위 `.env` 하나**, 백엔드는 Docker. 모델 파일은 `backend/checkpoints/`(git 제외, 사용자가 전달)
 - **2026-11-26 서브 컬러 보라 3단계** (`#C9B2FC`·`#A682F9`·`#7038F0`): 하늘색(듣기·게임)을 대체해 앱 전체를 보라 톤으로. 탭 화면 바탕은 아주 옅은 보라(`#F8F5FF`), 주요 화면 상단은 보라 그라데이션(`GradientSurface`). 연보라·중간 보라는 대비가 낮아 글자에 쓰지 않음 — 상세는 docs/design-plan.md 2장
 - **2026-11-26 학습 방식 혼합안**: 미리 만든 카테고리(소리별·상황별)를 기본 학습 경로로, 커스텀 문장 추가(내 문장)는 유지. 카테고리는 지금 앱 안 임시 데이터, **나중에 백엔드에서 관리·제공**(`GET /categories`). 서비스 기획서 1.1·1.2 수정 제안: "내 문장으로 하는" → "상황별 문장과 내 문장으로 하는", 핵심 기능 표에 "학습 카테고리(소리별·상황별)" 행 추가 (팀 문서라 직접 수정하지 않음)
 - **2026-11-25 브랜드색은 연보라 `#8B5CF6`** (Dark `#6D3FD9`, Soft `#F3EEFF`). 후보였던 `#54D300`은 듀오링고 고유색(#58CC02)과 거의 같고 흰 글자 대비 약 2:1이라 제외. 연보라도 흰 글자 대비 4.2:1이라 **색 면 위 흰 글자는 크고 굵게만**, 흰 배경 위 작은 브랜드색 글자는 `primaryText`(6.2:1)
@@ -173,3 +182,8 @@
 - **2026-11-28**: 오늘 작업(문서·로고·5개 화면 크리틱 반영) 커밋 `5fc73c8`, `origin/frontend`에 push
 - **2026-11-28**: 헤더 크리틱 21/32 (`.impeccable/critique/`, 5·9번 해당 없음). P1: 홈 상단 숫자("0", "0/3") 단위·설명 없음·눌러도 반응 없음, 탭 이름과 헤더 제목 다름("게임"/"발음 맞추기 게임", "기록"/"학습 기록"). P2: 설정·연속·목표가 홈에만 있음, 홈과 다른 탭 머리 모양·높이 다름. 사용자 결정: 전부 고치기, 네 탭 공통 상단 바부터, 로그인 후 이름 글자 없이 아이콘만 유지
 - **2026-11-28**: 헤더 크리틱 반영 — 네 탭 공통 `AppTopBar`(src/components, `useTodayStats` 훅): 왼쪽 제목(학습·게임·기록, 홈은 로고), 오른쪽 연속 "N일"(누르면 기록 탭)·목표 "N/M회"(다 채우면 초록, 누르면 설정)·설정. 탭 헤더 제목이 탭 이름과 같아짐, 홈의 자체 상단 바 삭제, 단어·문장 추가 모달에 "닫기". `tsc` 통과, 웹 375px에서 네 탭 상단 알약 위치 동일(위 12px·높이 36px)·불꽃 → 기록·목표 → 설정·닫기 동작 확인
+- **2026-11-28**: 백엔드 연결 — 앱 `src/api`를 백엔드 API에 맞춤(/evaluate·/words·/tts·/auth/login·/me/sentences), 참고 결과 배지 삭제, 구간 재생·억양 그래프·기록 상세·말하고 맞히기 추가, 서버 주소 설정, `npm run dev` 한 번에 실행, `.env` gitignore, APK 빌드 설정. `tsc` 통과. Docker가 없어 서버 연동은 실행 확인 못 함
+- **2026-11-29**: 최종 발표자료 Figma Slides 15장 작성 (서비스 소개 6 · 모델 학습 과정 6 · 추후 개선 사항 3). 수치는 training/MODEL_OVERVIEW.md·results 리포트 기준(AI Hub 테스트 PER 16.8% 등), 목표 소리별 인식 오류율은 final_aihub_test.json에서 뽑음. 발표자 노트는 없음
+- **2026-11-29**: 발표자료 개선 사항 슬라이드(13·14장)를 배포·로그인 테스트 완료 기준으로 수정 — 완료 줄(APK 빌드·배포, 서버 배포, Google 로그인 테스트), 실기기 검증 항목 삭제, 기준값 재조정은 "배포한 앱의 실제 녹음으로". 배포·로그인 완료는 사용자 전달 기준이라 위 체크리스트(APK 빌드·Google 로그인 등록)는 아직 갱신하지 않음
+- **2026-11-29**: 발표 대본 작성 — `docs/presentation-script.md`(슬라이드별, 약 11분) + Figma 각 슬라이드 발표자 노트에 같은 내용
+- **2026-11-29**: 백엔드 연결 작업(integrate-backend) 전체 커밋 후 `main`에 병합 (push 안 함). 모델 파일 `backend/checkpoints/*.pt`는 git 제외

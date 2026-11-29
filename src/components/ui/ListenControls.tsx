@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { useSettings } from '../../api/settings';
-import { speak, stopSpeaking, TTS_RATE, TTS_SOURCE_LABEL } from '../../api/tts';
+import { speak, stopSpeaking, TTS_RATE, ttsSourceLabel } from '../../api/tts';
 import { colors, DEPTH, font, spacing, weight } from '../../constants/theme';
 import { Icon } from './Icon';
 
@@ -79,7 +79,7 @@ export function ListenControls({ text, audioUrl, showSlow = true, showSource = f
   }, [autoPlay, audioUrl, status.isLoaded]);
 
   const normalActive = status.playing || ttsPlaying === 'normal';
-  const source = audioUrl ? '원어민 음성' : TTS_SOURCE_LABEL;
+  const source = audioUrl ? '원어민 음성' : ttsSourceLabel();
 
   return (
     <View style={styles.row}>
@@ -96,7 +96,7 @@ export function ListenControls({ text, audioUrl, showSlow = true, showSource = f
             active={ttsPlaying === 'slow'}
             onColor={onColor}
             onPress={() => playTts('slow')}
-            label={`${text} 느리게 듣기, ${TTS_SOURCE_LABEL}`}
+            label={`${text} 느리게 듣기, ${ttsSourceLabel()}`}
           >
             <Text style={[styles.slowText, { fontSize: size * 0.28 }, ttsPlaying === 'slow' && { color: colors.textOnColor }]}>
               {slowRate}x

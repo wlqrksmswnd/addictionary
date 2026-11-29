@@ -20,8 +20,12 @@ export type RootStackParamList = {
   AddItem: undefined;
   /** 2.6 게임 듣기 모드 (소리 하나 또는 섞어서) */
   GameListen: { sound: SoundPairId | 'MIXED' };
-  /** 2.3 발음 검사 결과 (지금은 예시 결과 — AI 모델 연결 전) */
+  /** 2.6 게임 말하기 모드 — 단어를 말하면 서버가 어느 쪽으로 들렸는지 판정 */
+  GameSpeak: { sound: SoundPairId | 'MIXED' };
+  /** 2.3 발음 검사 결과 (서버 채점) */
   Result: { text: string; sentenceId?: string; categoryId?: string; audioUri: string | null; result: AssessResult };
+  /** 2.7 기록 상세 — 지난 발음 검사 결과를 읽기 전용으로 */
+  SessionDetail: { attemptId: string };
   /** 설정 (홈 상단 톱니바퀴) */
   Settings: undefined;
   /** 개발용 공통 컴포넌트 미리보기 (설정 → __DEV__) */

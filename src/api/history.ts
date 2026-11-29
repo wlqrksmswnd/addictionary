@@ -1,11 +1,14 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SOUND_LABELS, SOUND_ORDER } from '../constants/sounds';
 import { MINIMAL_PAIRS } from '../data/minimalPairs';
-import type { Category, ScorePoint, SoundPairId, WeakSound } from '../types/api';
+import type { AssessResult, Category, ScorePoint, SoundPairId, WeakSound } from '../types/api';
+import { clearRecordings, keepRecording } from './recordings';
 
 /**
  * 학습 기록 (기기 안 저장). 게임 결과와 발음 검사 시도를 쌓아서 홈·기록 화면이 계산한다.
- * 서버 연동 후에는 POST /history (기록 저장) + GET /history (조회)로 교체.
+ * - 백엔드에는 게임 기록 API가 없어서 기기에 둔다.
+ * - 발음 검사는 로그인(서버 토큰) 상태면 서버도 /evaluate 때 자동으로 기록(/me/history)하지만,
+ *   기록 상세(결과 전체·녹음 구간 재생)는 서버가 돌려주지 않아서 기기 기록을 쓴다.
  */
 
 export type GameAnswer = { sound: SoundPairId; word: string; correct: boolean };
@@ -15,7 +18,8 @@ export type GameSession = {
   id: string;
   /** ISO 시각 */
   at: string;
-  mode: 'listen';
+  /** listen = 듣고 고르기, speak = 말하고 맞히기 */
+  mode: 'listen' | 'speak';
   sound: SoundPairId | 'MIXED';
   total: number;
   correct: number;
@@ -34,6 +38,10 @@ export type PracticeAttempt = {
   /** 발음 점수. mock(예시 결과)이면 통계에서 제외 */
   score: number | null;
   isMock: boolean;
+  /** 결과 전체 (기록 상세용). 2026-11-28 이전 기록에는 없음 */
+  result?: AssessResult;
+  /** 보관한 녹음 파일 주소 (recordings.ts) */
+  audioUri?: string | null;
 };
 
 export type HistoryEntry = GameSession | PracticeAttempt;
@@ -64,8 +72,17 @@ export async function addGameSession(s: Omit<GameSession, 'kind' | 'id' | 'at'>)
   await append({ kind: 'game', id: newId(), at: new Date().toISOString(), ...s });
 }
 
+/** 저장하고 기록 id를 돌려줌. 녹음은 문서 폴더로 복사해 보관 */
 export async function addPracticeAttempt(p: Omit<PracticeAttempt, 'kind' | 'id' | 'at'>) {
-  await append({ kind: 'practice', id: newId(), at: new Date().toISOString(), ...p });
+  const id = newId();
+  const audioUri = p.audioUri !== undefined ? keepRecording(p.audioUri, id) : undefined;
+  await append({ kind: 'practice', id, at: new Date().toISOString(), ...p, audioUri });
+  return id;
+}
+
+export async function getPracticeAttempt(id: string): Promise<PracticeAttempt | null> {
+  const found = (await readAll()).find((e) => e.id === id);
+  return found?.kind === 'practice' ? found : null;
 }
 
 export async function listHistory(): Promise<HistoryEntry[]> {
@@ -74,6 +91,7 @@ export async function listHistory(): Promise<HistoryEntry[]> {
 
 export async function clearHistory() {
   await AsyncStorage.removeItem(STORAGE_KEY);
+  clearRecordings();
   listeners.forEach((l) => l());
 }
 

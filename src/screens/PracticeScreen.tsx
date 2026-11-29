@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { assessPronunciation } from '../api/assess';
+import { hasBackend } from '../api/client';
 import { addPracticeAttempt } from '../api/history';
 import { EmptyState } from '../components/ui/EmptyState';
 import { FlipCard } from '../components/ui/FlipCard';
@@ -21,7 +22,8 @@ const MAX_MS = 15000;
 const STEPS = ['녹음 올리는 중', '소리 나누는 중', '채점하는 중'];
 
 /**
- * 2.2 발음 검사 — 녹음·다시 듣기는 실제로 동작, 채점은 예시 결과 (AI 모델 연결 전).
+ * 2.2 발음 검사 — 녹음 → 서버 채점(POST /evaluate, src/api/assess.ts) → 결과.
+ * 채점 결과 전체와 녹음은 기기 기록에 남겨 기록 탭에서 다시 볼 수 있다.
  */
 export function PracticeScreen({ navigation, route }: Props) {
   const text = route.params?.text;
@@ -30,15 +32,34 @@ export function PracticeScreen({ navigation, route }: Props) {
   const [analyzing, setAnalyzing] = useState(false);
   const [step, setStep] = useState(0);
   const [last, setLast] = useState<{ uri: string | null; durationMs: number } | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   const analyze = async (rec: { uri: string | null; durationMs: number }) => {
     if (!text) return;
     setLast(rec);
+    setError(null);
     setAnalyzing(true);
     setStep(0);
-    const result = await assessPronunciation({ text, audioUri: rec.uri, durationMs: rec.durationMs });
+    let result;
+    try {
+      result = await assessPronunciation({ text, audioUri: rec.uri, durationMs: rec.durationMs });
+    } catch (e) {
+      console.warn('[practice] 채점 실패', e);
+      setError(e instanceof Error ? e.message : '채점하지 못했어요. 잠시 후 다시 시도해 주세요.');
+      setAnalyzing(false);
+      recorder.reset();
+      return;
+    }
     if (result.status === 'ok') {
-      await addPracticeAttempt({ text, itemId: sentenceId, categoryId, score: result.score, isMock: result.isMock });
+      await addPracticeAttempt({
+        text,
+        itemId: sentenceId,
+        categoryId,
+        score: result.score,
+        isMock: result.isMock,
+        result,
+        audioUri: rec.uri,
+      });
     }
     setAnalyzing(false);
     recorder.reset();
@@ -53,10 +74,10 @@ export function PracticeScreen({ navigation, route }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [text]);
 
-  // 분석 단계 표시 (예시 결과 동안 0.9초마다 다음 단계)
+  // 분석 단계 표시 (서버 응답을 기다리는 동안 1.2초마다 다음 단계, 마지막 단계에서 멈춤)
   useEffect(() => {
     if (!analyzing) return;
-    const id = setInterval(() => setStep((s) => Math.min(s + 1, STEPS.length - 1)), 900);
+    const id = setInterval(() => setStep((s) => Math.min(s + 1, STEPS.length - 1)), 1200);
     return () => clearInterval(id);
   }, [analyzing]);
 
@@ -103,10 +124,12 @@ export function PracticeScreen({ navigation, route }: Props) {
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <View style={styles.mockBadge}>
-        <Icon name="sparkle" size={14} color={colors.fairText} />
-        <Text style={styles.mockText}>AI 채점 준비 중 · 지금은 예시 결과를 보여줘요</Text>
-      </View>
+      {!hasBackend() ? (
+        <View style={styles.mockBadge}>
+          <Icon name="sparkle" size={14} color={colors.fairText} />
+          <Text style={styles.mockText}>서버 주소가 없어 채점할 수 없어요 · 설정 → 서버 주소</Text>
+        </View>
+      ) : null}
 
       <FlipCard
         key={text}
@@ -143,6 +166,16 @@ export function PracticeScreen({ navigation, route }: Props) {
           maxMs={MAX_MS}
         />
         {recorder.error ? <Text style={styles.error}>{recorder.error}</Text> : null}
+        {error && !analyzing ? (
+          <View style={styles.errorBox}>
+            <Text style={styles.error}>{error}</Text>
+            {last ? (
+              <Pressable accessibilityRole="button" onPress={() => analyze(last)} style={({ pressed }) => [styles.retryBtn, pressed && { opacity: 0.7 }]}>
+                <Text style={styles.retryText}>같은 녹음으로 다시 채점</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
         {analyzing ? (
           <View style={styles.steps}>
             <LoadingSteps steps={STEPS} current={step} />
@@ -182,4 +215,7 @@ const styles = StyleSheet.create({
   steps: { alignSelf: 'stretch', paddingHorizontal: spacing.xl },
   hint: { fontSize: font.small, color: colors.textSub, textAlign: 'center', paddingHorizontal: spacing.lg },
   error: { fontSize: font.small, fontWeight: weight.bold, color: colors.poorText, textAlign: 'center' },
+  errorBox: { alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.lg },
+  retryBtn: { minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.lg, borderRadius: radius.pill, backgroundColor: colors.poorSoft },
+  retryText: { fontSize: font.small, fontWeight: weight.heavy, color: colors.poorText },
 });

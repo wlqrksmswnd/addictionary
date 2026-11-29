@@ -4,8 +4,30 @@
     {
       "name": "expo-web",
       "runtimeExecutable": "npx",
-      "runtimeArgs": ["expo", "start", "--web", "--port", "8081"],
+      "runtimeArgs": [
+        "expo",
+        "start",
+        "--web",
+        "--port",
+        "8081"
+      ],
       "port": 8081
+    },
+    {
+      "name": "expo-web-devtools",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "expo",
+        "start",
+        "--web",
+        "--port",
+        "8082"
+      ],
+      "port": 8082,
+      "env": {
+        "EXPO_PUBLIC_SHOW_DEV_TOOLS": "1",
+        "EXPO_PUBLIC_API_BASE_URL": "http://localhost:8000"
+      }
     }
   ]
 }

@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { assessPronunciation } from '../api/assess';
+import { fromEvaluateResponse, mockAssessment } from '../api/assess';
+import { addPracticeAttempt } from '../api/history';
 import { Button3D } from '../components/ui/Button3D';
 import { CelebrationView } from '../components/ui/CelebrationView';
 import { ChoiceButton, type ChoiceState } from '../components/ui/ChoiceButton';
@@ -89,7 +90,7 @@ export function DesignPreviewScreen() {
             variant="secondary"
             onPress={async () => {
               const text = 'I think three of them are thirsty.';
-              const result = await assessPronunciation({ text, audioUri: null, durationMs: 3200 });
+              const result = await mockAssessment({ text, audioUri: null, durationMs: 3200 });
               // TH 카테고리 첫 문장으로 열어서 "다음 문장" 버튼까지 확인
               navigation.navigate('Result', { text, sentenceId: 'th-s1', categoryId: 'th', audioUri: null, result });
             }}
@@ -100,8 +101,36 @@ export function DesignPreviewScreen() {
             variant="secondary"
             onPress={async () => {
               const text = 'Very good.';
-              const result = await assessPronunciation({ text, audioUri: null, durationMs: 300 });
+              const result = await mockAssessment({ text, audioUri: null, durationMs: 300 });
               navigation.navigate('Result', { text, audioUri: null, result });
+            }}
+          />
+        </View>
+      </Section>
+
+      <Section title="서버 응답 변환 · 기록 상세 (개발용)">
+        <View style={styles.row}>
+          <Button3D
+            style={styles.flex1}
+            title="서버 예시 응답"
+            variant="secondary"
+            onPress={() => {
+              // 백엔드 문서의 /evaluate 예시 응답을 앱 변환(fromEvaluateResponse)으로 그대로 그려 봄
+              // eslint-disable-next-line @typescript-eslint/no-require-imports
+              const raw = require('../../backend/docs/examples/evaluate_ok.json');
+              const result = fromEvaluateResponse(raw);
+              navigation.navigate('Result', { text: raw.sentence.text, audioUri: null, result });
+            }}
+          />
+          <Button3D
+            style={styles.flex1}
+            title="기록 상세"
+            variant="secondary"
+            onPress={async () => {
+              const text = 'I think three of them are thirsty.';
+              const result = await mockAssessment({ text, audioUri: null, durationMs: 3200 });
+              const attemptId = await addPracticeAttempt({ text, score: result.score, isMock: true, result, audioUri: null });
+              navigation.navigate('SessionDetail', { attemptId });
             }}
           />
         </View>
@@ -119,7 +148,7 @@ export function DesignPreviewScreen() {
           <ScoreGauge score={92} size={100} caption="훌륭해요" />
           <ScoreGauge score={64} size={100} caption="좋아요" />
           <ScoreGauge score={38} size={100} caption="다시 해봐요" />
-          <ScoreGauge score={71} size={100} isReference />
+          <ScoreGauge score={null} size={100} />
         </View>
         <Button3D title="다시 재생" variant="secondary" onPress={() => setGaugeKey((k) => k + 1)} />
       </Section>

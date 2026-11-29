@@ -148,7 +148,7 @@ export function HistoryScreen() {
       <ActivityList entries={entries.slice(0, ACTIVITY_LIMIT)} />
       {entries.length > ACTIVITY_LIMIT ? <Text style={styles.note}>최근 {ACTIVITY_LIMIT}개만 보여줘요</Text> : null}
       {entries.some((e) => e.kind === 'practice') ? (
-        <Text style={styles.note}>발음 검사 점수는 AI 채점이 연결되면 기록에 반영돼요.</Text>
+        <Text style={styles.note}>발음 검사를 누르면 그때 결과와 내 녹음을 다시 볼 수 있어요.</Text>
       ) : null}
     </ScrollView>
   );
@@ -228,17 +228,30 @@ function ActivityList({ entries }: { entries: HistoryEntry[] }) {
 }
 
 function ActivityRow({ entry: e, first }: { entry: HistoryEntry; first: boolean }) {
+  const navigation = useNavigation();
   const game = e.kind === 'game';
   const pct = game ? Math.round((e.correct / e.total) * 100) : null;
+  const practiceScore = !game && e.result && e.score !== null ? e.score : null;
+  // 발음 검사 → 기록 상세(결과 저장된 기록만), 게임 → 같은 게임 다시
+  const open = game
+    ? () => navigation.navigate(e.mode === 'speak' ? 'GameSpeak' : 'GameListen', { sound: e.sound })
+    : e.result
+      ? () => navigation.navigate('SessionDetail', { attemptId: e.id })
+      : undefined;
   return (
-    <View style={[styles.activityRow, !first && styles.divider]}>
+    <Pressable
+      accessibilityRole={open ? 'button' : undefined}
+      disabled={!open}
+      onPress={open}
+      style={({ pressed }) => [styles.activityRow, !first && styles.divider, pressed && { opacity: 0.6 }]}
+    >
       <View style={[styles.activityIcon, { backgroundColor: game ? colors.accentSoft : colors.primarySoft }]}>
         <Icon name={game ? 'headphones' : 'mic'} size={18} color={game ? colors.accentDark : colors.primaryText} />
       </View>
       <View style={styles.flex1}>
         {game ? (
           <Text style={styles.activityTitle} numberOfLines={1}>
-            {e.sound === 'MIXED' ? '섞어서 듣기' : `${SOUND_LABELS[e.sound]} 듣기`}
+            {e.sound === 'MIXED' ? '섞어서' : SOUND_LABELS[e.sound]} {e.mode === 'speak' ? '말하기' : '듣기'}
           </Text>
         ) : (
           <Text style={styles.activitySentence} numberOfLines={1}>
@@ -250,7 +263,11 @@ function ActivityRow({ entry: e, first }: { entry: HistoryEntry; first: boolean 
         </Text>
       </View>
       {pct !== null ? <Text style={[styles.activityScore, { color: scoreColors(pct).text }]}>{pct}%</Text> : null}
-    </View>
+      {practiceScore !== null ? (
+        <Text style={[styles.activityScore, { color: scoreColors(practiceScore).text }]}>{practiceScore}점</Text>
+      ) : null}
+      {open ? <Icon name="chevronRight" size={16} color={colors.borderDark} /> : null}
+    </Pressable>
   );
 }
 

@@ -22,7 +22,8 @@ services:
   api:
     build: .
     env_file:
-      - path: .env
+      # 저장소 최상위에서 `npm run dev` 로 띄우면 ENV_FILE=최상위 .env (scripts/dev.mjs). 백엔드만 따로 띄우면 backend/.env
+      - path: ${ENV_FILE:-.env}
         required: false
     environment:
       DATABASE_URL: mysql+pymysql://${MYSQL_USER:-app}:${MYSQL_PASSWORD}@mysql:3306/${MYSQL_DATABASE:-pronunciation}?charset=utf8mb4

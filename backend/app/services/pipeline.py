@@ -65,7 +65,11 @@ def parse_mock_substitutions(raw: str | None) -> dict[str, str] | None:
 # ---------------------------------------------------------------------------
 # 단계
 # ---------------------------------------------------------------------------
-def _preprocess(path: Path, work_dir: Path, s: Settings) -> AudioResult:
+def preprocess(path: Path, work_dir: Path, s: Settings) -> AudioResult:
+    """전처리. 서버 쪽 문제(ffmpeg 없음 등)는 503, 녹음 문제는 AudioResult.retry_reason.
+
+    /evaluate 와 /game/speak 가 함께 쓴다.
+    """
     try:
         return preprocess_audio(path, work_dir, s)
     except AudioProcessingError as e:
@@ -85,11 +89,14 @@ def _g2p(text: str) -> G2PResult:
     return g2p
 
 
-def _model(g2p: G2PResult, inp: EvaluateInput, s: Settings):
+def load_phoneme_model(expected: list[str], s: Settings, mock_transcript: str | None = None,
+                       mock_substitutions: dict[str, str] | None = None):
+    """설정의 음소 모델. mock 이면 '들었다고 가정할' 음소열을 넣어 만든다: 기본은 expected(정확히 읽음),
+    mock_transcript 가 있으면 그 문장의 음소열. 모델 미준비는 503 (/evaluate, /game/speak 공용)."""
     kwargs = {}
     if s.MODEL_BACKEND == "mock":
-        heard = sentence_to_phonemes(inp.mock_transcript).phonemes if inp.mock_transcript else g2p.phonemes
-        kwargs = {"phonemes": heard or g2p.phonemes, "substitutions": _valid_subs(inp.mock_substitutions, heard)}
+        heard = sentence_to_phonemes(mock_transcript).phonemes if mock_transcript else expected
+        kwargs = {"phonemes": heard or expected, "substitutions": _valid_subs(mock_substitutions, heard)}
     try:
         return get_phoneme_model(**kwargs)
     except (ModelLoadError, NotImplementedError) as e:
@@ -99,7 +106,7 @@ def _model(g2p: G2PResult, inp: EvaluateInput, s: Settings):
         raise ApiError(400, "invalid_request", f"mock 입력이 올바르지 않습니다: {e}") from e
 
 
-def _infer(model, mel, audio: AudioResult):
+def infer_log_probs(model, mel, audio: AudioResult):
     """멜 규약 모델은 predict(mel), 파형이 필요한 모델(public)은 predict_waveform. 출력 규약 위반은 503."""
     try:
         if getattr(model, "requires_waveform", False):
@@ -205,7 +212,7 @@ def run_evaluation(inp: EvaluateInput, db: Session, timer: StageTimer | None = N
         return resp
 
     with timer.stage("preprocess"):
-        audio = _preprocess(inp.audio_path, inp.work_dir, s)
+        audio = preprocess(inp.audio_path, inp.work_dir, s)
     if not audio.ok:
         return respond("retry", audio.retry_reason)
 
@@ -214,7 +221,8 @@ def run_evaluation(inp: EvaluateInput, db: Session, timer: StageTimer | None = N
     with timer.stage("features"):
         mel = log_mel(audio.waveform, settings=s)
     with timer.stage("model"):
-        log_probs = _infer(_model(g2p, inp, s), mel, audio)
+        model = load_phoneme_model(g2p.phonemes, s, inp.mock_transcript, inp.mock_substitutions)
+        log_probs = infer_log_probs(model, mel, audio)
 
     result = evaluate_phonemes(log_probs, g2p, speech_sec=audio.speech_sec,
                                time_offset_sec=audio.trim_start_sec, settings=s, timer=timer)

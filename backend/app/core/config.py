@@ -297,6 +297,17 @@ class Settings(BaseSettings):
     MIN_SEC_PER_PHONEME: float = 0.03  # TODO(USER) 임시값. 미만 → too_short (문장을 다 읽지 않음)
     MAX_SEC_PER_PHONEME: float = 0.5  # TODO(USER) 임시값. 초과 → too_slow
 
+    # ------------------------------------------------------------------
+    # 최소대립쌍 말하기 게임 판정 (app/services/minimal_pair.py, POST /game/speak)
+    # 두 단어(target/alternative) 점수 차이가 기준보다 작으면 heard='unclear'. 점수가 높은 쪽이 들린 단어
+    # ------------------------------------------------------------------
+    # 음소 수가 같은 쌍(ship/sheep): 서로 다른 위치 음소의 GOP 점수(0~100) 평균 차이
+    MINIMAL_PAIR_MIN_GOP_DIFF: float = Field(15.0, ge=0.0, le=100.0)  # TODO(USER) 임시값. 실제 녹음으로 조정
+    # 음소 수가 다른 쌍(card/car): 정렬 신뢰도(평균 로그확률)를 GOP 와 같은 규칙으로 0~100 환산한 점수 차이.
+    # 공통 음소 프레임이 많아 차이가 작게 나오고, 짧은 단어로 들렸을 때(긴 단어의 끝 음소가 1프레임만 억지로
+    # 정렬됨) 특히 작다 → GOP 기준과 따로 둔다
+    MINIMAL_PAIR_MIN_CONFIDENCE_DIFF: float = Field(0.5, ge=0.0, le=100.0)  # TODO(USER) 임시값. 실제 녹음으로 조정
+
 
 @lru_cache
 def get_settings() -> Settings:

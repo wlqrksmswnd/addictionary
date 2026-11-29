@@ -12,6 +12,8 @@
 
 ## 1. 빠른 시작 (Docker, 한 줄)
 
+> 앱과 함께 띄우려면 저장소 최상위에서 `npm run dev` (최상위 `.env` 하나로 백엔드·앱 설정, [docs/run-and-build.md](../docs/run-and-build.md)). 아래는 백엔드만 따로 띄울 때.
+
 필요한 것: [Docker Desktop](https://www.docker.com/products/docker-desktop/) (Compose 포함). `backend/` 폴더에서:
 
 ```bash
@@ -23,7 +25,7 @@ copy .env.example .env; docker compose up --build -d          # Windows PowerShe
 
 - API 서버(8000)와 MySQL(3307)이 뜨고, 시작할 때 DB 마이그레이션이 자동으로 적용된다.
 - 처음 빌드는 PyTorch·FFmpeg 등을 받느라 **수 분** 걸린다.
-- 확인: `curl localhost:8000/health` → `{"status":"ok","version":"0.12.0","model_backend":"mock",...}` · 브라우저 `http://localhost:8000/docs`
+- 확인: `curl localhost:8000/health` → `{"status":"ok","version":"0.13.0","model_backend":"mock",...}` · 브라우저 `http://localhost:8000/docs`
 
 **시연 스크립트** (정상 발음 / TH→S 오류 / 다른 문장, 3가지를 호출해 요약):
 

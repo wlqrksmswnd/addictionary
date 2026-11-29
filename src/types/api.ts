@@ -61,16 +61,25 @@ export type WordLookup = {
   audioUrl?: string;
 };
 
-/** 2.3 발음 검사 결과 — POST /assess 응답 (frontend-plan.md 6장). 지금은 src/api/assess.ts의 예시 결과 */
+/**
+ * 2.3 발음 검사 결과. 서버 `POST /evaluate` 응답(backend/docs/api_schema.md)을 src/api/assess.ts가 이 형태로 바꾼다.
+ * 시간은 녹음 시작 기준 밀리초.
+ */
+export type PhonemeErrorType = 'substitution' | 'deletion' | 'insertion';
+
 export type PhonemeScore = {
-  /** CMU 음소 (예: 'TH') */
+  /** CMU 음소 (예: 'TH'). 덧붙인 소리(insertion)는 들린 음소 */
   symbol: string;
   /** 학습자용 발음기호 (예: 'θ') */
   ipa: string;
   /** 0~100 */
   score: number;
-  /** 실제로 들린 소리 (틀렸을 때) */
+  /** 실제로 들린 소리 (틀렸을 때). 빠뜨린 소리는 '(빠짐)' */
   heard?: string;
+  /** 서버가 판정한 오류 유형. 없으면 오류로 판정하지 않음(점수는 낮을 수 있음) */
+  errorType?: PhonemeErrorType;
+  /** 서버가 준 한국어 교정 팁 */
+  tip?: string;
   /** 우선 대상 소리면 그 소리 → 교정법 연결 */
   sound?: SoundPairId;
   startMs: number;
@@ -86,15 +95,31 @@ export type WordScore = {
   phonemes: PhonemeScore[];
 };
 
+/** 억양 곡선의 한 점: 시각(초) · 반음 */
+export type PitchPoint = { t: number; semitone: number };
+
+export type Intonation = {
+  /** 0~100 */
+  score: number;
+  /** native = 원어민 녹음 기준(총점 반영), tts = AI 음성 기준(참고용) */
+  reference: 'native' | 'tts';
+  countsTowardTotal: boolean;
+  /** 같은 길이, i번째 점끼리 대응 */
+  userCurve: PitchPoint[];
+  refCurve: PitchPoint[];
+};
+
 export type AssessResult = {
-  /** retry = 녹음이 너무 짧거나 정렬 신뢰도 낮음 → 다시 녹음 안내 */
+  /** retry = 녹음 품질 문제로 채점 불가 → 다시 녹음 안내 */
   status: 'ok' | 'retry';
+  /** retry일 때 이유 코드 (no_speech, too_short …). 화면 문구는 assess.ts의 retryMessage() */
+  retryReason?: string | null;
   score: number | null;
-  /** 처음 보는 문장이라 참고용 점수 */
-  isReference: boolean;
-  /** AI 모델 연결 전 예시 결과 */
+  /** 실제 AI 모델이 아닌 결과 (서버 mock 모델 또는 개발용 예시) */
   isMock: boolean;
   words: WordScore[];
+  /** 억양 비교. 분석할 수 없으면 null */
+  intonation: Intonation | null;
 };
 
 /**
