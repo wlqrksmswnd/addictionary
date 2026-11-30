@@ -7,7 +7,7 @@ import { SHOW_DEV_TOOLS } from '../utils/devTools';
  * 우리 백엔드(FastAPI, backend/) 공통 요청 함수. API 형식은 backend/docs/api_schema.md.
  * 서버 주소는 빌드할 때 들어간 EXPO_PUBLIC_API_BASE_URL 하나 (APK = ngrok 고정 주소, docs/run-and-build.md).
  * - `npm run dev` 는 이 값을 이 PC의 Wi-Fi 주소로 채워 Expo 개발 서버를 띄운다.
- * - 개발용 기능을 켠 빌드(EXPO_PUBLIC_SHOW_DEV_TOOLS=1)에서만 설정 → 서버 주소로 바꿀 수 있다.
+ * - 개발 모드(Expo Go)나 개발용 기능을 켠 빌드(EXPO_PUBLIC_SHOW_DEV_TOOLS=1)에서만 설정 → 서버 주소로 바꿀 수 있다.
  */
 const ENV_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL?.trim() || '';
 
@@ -17,8 +17,14 @@ export function normalizeBaseUrl(url: string) {
   return /^https?:\/\//i.test(trimmed) ? trimmed : `http://${trimmed}`;
 }
 
+/**
+ * 설정에 저장한 서버 주소를 쓰는 경우: 개발 모드(Expo Go — 데모 계정도 여기서만 있음) 또는 개발용 빌드.
+ * 릴리스 APK는 __DEV__가 false라 빌드에 들어간 주소만 쓴다. 설정 화면이 주소 칸을 보여주는 조건과 맞출 것
+ */
+const ALLOW_SERVER_OVERRIDE = __DEV__ || SHOW_DEV_TOOLS;
+
 export function getApiBaseUrl(): string | null {
-  const override = SHOW_DEV_TOOLS ? normalizeBaseUrl(getSettings().serverUrl) : '';
+  const override = ALLOW_SERVER_OVERRIDE ? normalizeBaseUrl(getSettings().serverUrl) : '';
   return override || normalizeBaseUrl(ENV_BASE_URL) || null;
 }
 
