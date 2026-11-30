@@ -8,6 +8,7 @@ import { clearItems } from '../api/items';
 import { DAILY_GOAL_RANGE, resetSettings, SLOW_RATE_OPTIONS, updateSettings, useSettings } from '../api/settings';
 import { speak, stopSpeaking, ttsProviderName, ttsSourceLabel } from '../api/tts';
 import { ServerAddressRow } from '../components/ServerAddressRow';
+import { SHOW_DEV_TOOLS } from '../utils/devTools';
 import { useAuth } from '../auth/AuthProvider';
 import { Button3D } from '../components/ui/Button3D';
 import { Card } from '../components/ui/Card';
@@ -16,8 +17,6 @@ import { Toast } from '../components/ui/Toast';
 import { colors, font, radius, spacing, weight } from '../constants/theme';
 import { confirm } from '../utils/confirm';
 
-/** 개발용 화면(컴포넌트 미리보기)은 .env에 EXPO_PUBLIC_SHOW_DEV_TOOLS=1일 때만 — 시연(Expo Go)은 개발 모드라 __DEV__로는 못 숨김 */
-const SHOW_DEV_TOOLS = process.env.EXPO_PUBLIC_SHOW_DEV_TOOLS === '1';
 /** 느리게 듣기 속도 들어보기 예문 */
 const SLOW_PREVIEW_TEXT = 'think, sink';
 
@@ -173,7 +172,7 @@ export function SettingsScreen() {
         </Row>
         <Divider />
         {/* ttsSourceLabel()('기계 음성'·'AI 음성')은 받침으로 끝나서 '으로' */}
-        <Row label="느리게 듣기 속도" hint={`${ttsSourceLabel()}으로 천천히 읽어줘요`} vertical>
+        <Row label="느리게 듣기 속도" hint={`${ttsSourceLabel()}으로 천천히 읽어줘요. 게임은 이 속도로 시작해요`} vertical>
           <View style={styles.segment}>
             {SLOW_RATE_OPTIONS.map((rate) => {
               const active = settings.slowRate === rate;
@@ -228,8 +227,8 @@ export function SettingsScreen() {
         <Row label="버전">
           <Text style={styles.value}>{Constants.expoConfig?.version ?? '-'}</Text>
         </Row>
-        {/* 서버 주소는 빌드에 들어가 있어서 일반 사용자에겐 숨김. 데모 계정(Expo Go·개발용)에서만 바꿀 수 있게 */}
-        {user.demo ? (
+        {/* 서버 주소 칸: 빌드에 들어간 주소를 쓰는 일반 사용자에겐 숨김. 데모 계정(Expo Go)이나 개발용 빌드에서만 */}
+        {user.demo || SHOW_DEV_TOOLS ? (
           <>
             <Divider />
             <ServerAddressRow />
@@ -237,6 +236,8 @@ export function SettingsScreen() {
         ) : null}
         {SHOW_DEV_TOOLS ? (
           <>
+            <Divider />
+            <ServerAddressRow />
             <Divider />
             <LinkRow label="컴포넌트 미리보기 (개발용)" onPress={() => navigation.navigate('DesignPreview')} />
           </>

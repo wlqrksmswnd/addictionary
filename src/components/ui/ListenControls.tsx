@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
-import { useSettings } from '../../api/settings';
+import { nextGameSpeed, useSettings } from '../../api/settings';
 import { speak, stopSpeaking, TTS_RATE, ttsSourceLabel } from '../../api/tts';
 import { colors, font, spacing, weight } from '../../constants/theme';
 import { Icon } from './Icon';
@@ -20,6 +20,12 @@ type Props = {
   onColor?: boolean;
   /** 처음 나타날 때 한 번 자동 재생 (게임 문제). 원어민 음성은 불러온 뒤 재생 */
   autoPlay?: boolean;
+  /**
+   * 게임용 속도 단계. 주면 "느리게" 대신 속도 버튼이 나오고, 누를 때마다 onRateChange(다음 단계)만 부른다(재생 안 함).
+   * "듣기"는 이 속도로 재생. 문제가 바뀌어도 속도가 유지되게 값은 화면이 들고 있는다.
+   */
+  rate?: number;
+  onRateChange?: (rate: number) => void;
 };
 
 type Playing = 'normal' | 'slow' | null;
@@ -28,8 +34,20 @@ type Playing = 'normal' | 'slow' | null;
  * 듣기 / 느리게 버튼.
  * - 듣기: 원어민 음성(audioUrl)이 있으면 그것, 없거나 문장이면 기기 TTS
  * - 느리게: 항상 TTS (설정의 slowRate배) — 원어민 음성을 느리게 틀면 음질이 나빠짐
+ * - rate를 주면(게임) 듣기는 그 속도로 재생하고, 두 번째 버튼은 속도 단계 전환 버튼이 된다.
+ *   1배가 아니면 원어민 음성 대신 AI 음성을 그 속도로 재생
  */
-export function ListenControls({ text, audioUrl, showSlow = true, showSource = false, size = 44, onColor = false, autoPlay = false }: Props) {
+export function ListenControls({
+  text,
+  audioUrl,
+  showSlow = true,
+  showSource = false,
+  size = 44,
+  onColor = false,
+  autoPlay = false,
+  rate,
+  onRateChange,
+}: Props) {
   const player = useAudioPlayer(audioUrl ?? null);
   const status = useAudioPlayerStatus(player);
   const [ttsPlaying, setTtsPlaying] = useState<Playing>(null);
@@ -44,10 +62,14 @@ export function ListenControls({ text, audioUrl, showSlow = true, showSource = f
     [],
   );
 
+  const listenRate = rate ?? TTS_RATE.normal; // "듣기" 버튼 속도
+  // 원어민 음성은 1배일 때만 (느리게 틀면 음질이 나빠짐)
+  const useNative = !!audioUrl && listenRate === TTS_RATE.normal;
+
   const playTts = (mode: 'normal' | 'slow') => {
     if (audioUrl) player.pause();
     ownsSpeech.current = true;
-    speak(text, mode === 'slow' ? slowRate : TTS_RATE.normal, {
+    speak(text, mode === 'slow' ? slowRate : listenRate, {
       onStart: () => setTtsPlaying(mode),
       onEnd: () => {
         ownsSpeech.current = false;
@@ -58,7 +80,7 @@ export function ListenControls({ text, audioUrl, showSlow = true, showSource = f
   };
 
   const playNormal = async () => {
-    if (!audioUrl) return playTts('normal');
+    if (!useNative) return playTts('normal');
     stopSpeaking();
     try {
       await player.seekTo(0);
@@ -79,7 +101,8 @@ export function ListenControls({ text, audioUrl, showSlow = true, showSource = f
   }, [autoPlay, audioUrl, status.isLoaded]);
 
   const normalActive = status.playing || ttsPlaying === 'normal';
-  const source = audioUrl ? '원어민 음성' : ttsSourceLabel();
+  const source = useNative ? '원어민 음성' : ttsSourceLabel();
+  const speedMode = rate !== undefined && !!onRateChange;
 
   return (
     <View style={styles.row}>
@@ -89,7 +112,20 @@ export function ListenControls({ text, audioUrl, showSlow = true, showSource = f
         </RoundButton>
         {showSource ? <Text style={[styles.caption, onColor && styles.captionOnColor]}>{source}</Text> : null}
       </View>
-      {showSlow ? (
+      {speedMode ? (
+        <View style={styles.item}>
+          <RoundButton
+            size={size}
+            active={false}
+            onColor={onColor}
+            onPress={() => onRateChange(nextGameSpeed(rate))}
+            label={`말하기 속도 ${rate}배, 눌러서 바꾸기`}
+          >
+            <Text style={[styles.slowText, { fontSize: size * 0.28 }]}>{rate}x</Text>
+          </RoundButton>
+          {showSource ? <Text style={[styles.caption, onColor && styles.captionOnColor]}>속도</Text> : null}
+        </View>
+      ) : showSlow ? (
         <View style={styles.item}>
           <RoundButton
             size={size}

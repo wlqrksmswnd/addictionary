@@ -5,6 +5,7 @@ import { retryMessage } from '../api/assess';
 import { lookupWord } from '../api/dictionary';
 import { judgeSpoken } from '../api/game';
 import { addGameSession, type GameAnswer } from '../api/history';
+import { getSettings } from '../api/settings';
 import { EmptyState } from '../components/ui/EmptyState';
 import { FeedbackSheet } from '../components/ui/FeedbackSheet';
 import { Icon } from '../components/ui/Icon';
@@ -37,6 +38,8 @@ export function GameSpeakScreen({ navigation, route }: Props) {
   const { sound } = route.params;
   const [round, setRound] = useState(0);
   const questions = useMemo(() => buildQuestions(sound), [sound, round]);
+  // AI 음성 말하기 속도: 설정의 느리게 속도에서 시작, 속도 버튼으로 한 단계씩 (문제가 바뀌어도 유지)
+  const [speed, setSpeed] = useState(() => getSettings().slowRate);
 
   const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState<GameAnswer[]>([]);
@@ -212,7 +215,15 @@ export function GameSpeakScreen({ navigation, route }: Props) {
           <Text style={styles.vs}>
             헷갈리는 짝 <Text style={styles.vsWord}>{alternative}</Text>
           </Text>
-          <ListenControls key={`${round}-${index}`} text={target} audioUrl={audio[target]} size={48} showSource />
+          <ListenControls
+            key={`${round}-${index}`}
+            text={target}
+            audioUrl={audio[target]}
+            size={48}
+            showSource
+            rate={speed}
+            onRateChange={setSpeed}
+          />
         </View>
 
         <View style={styles.record}>

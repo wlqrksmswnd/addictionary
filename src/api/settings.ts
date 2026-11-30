@@ -21,6 +21,15 @@ export const DEFAULT_SETTINGS: Settings = { dailyGoal: 3, slowRate: 0.7, haptics
 export const DAILY_GOAL_RANGE = { min: 1, max: 10 } as const;
 export const SLOW_RATE_OPTIONS = [0.5, 0.7, 0.85] as const;
 
+/** 게임 화면 속도 버튼의 단계 (느리게 속도들 + 보통). 시작 단계는 설정의 slowRate */
+export const GAME_SPEED_STEPS: readonly number[] = [...SLOW_RATE_OPTIONS, 1];
+
+/** 속도 버튼을 한 번 누르면 다음 단계로 (끝이면 처음으로). 단계에 없는 값이면 처음 단계 */
+export function nextGameSpeed(rate: number) {
+  const i = GAME_SPEED_STEPS.indexOf(rate);
+  return GAME_SPEED_STEPS[(i + 1) % GAME_SPEED_STEPS.length];
+}
+
 const STORAGE_KEY = 'addictionary.settings.v1';
 
 let settings: Settings = DEFAULT_SETTINGS;
