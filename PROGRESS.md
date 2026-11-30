@@ -119,11 +119,38 @@
 - [ ] **APK 빌드·Google 로그인 등록 (사용자)** — docs/run-and-build.md 2장
 - [ ] 실기기: 녹음 → 실제 채점 → 구간 재생, 말하기 게임 한 판, 기록 → 상세, 설정 → 서버 주소 변경
 
+### 심사용 배포 — PC 서버 + ngrok (2026-11-30 결정)
+심사위원이 **각자 자기 폰에서 APK를 실행**하므로 같은 Wi-Fi 방식(`192.168.x.x`)은 안 됨 → PC에서 서버를 켜 두고 ngrok 고정 도메인으로 공개.
+Hugging Face Spaces는 Docker Space가 유료(PRO 월 $9)로 바뀌어 제외, Cloud Run은 설정이 많아 제외.
+
+**서버 (시연 PC, 처음 한 번)**
+1. Docker Desktop 설치·실행, `.env`·`backend/checkpoints/` 확인, `npm install`
+2. ngrok 가입(무료: 고정 dev 도메인 1개, 월 1GB, 분당 4,000요청) → 설치(`winget install ngrok.ngrok`) → `ngrok config add-authtoken <토큰>` (토큰은 문서·커밋에 쓰지 말 것)
+3. 대시보드 → Domains에서 내 고정 도메인 확인 (`xxxx.ngrok-free.app` 또는 `.dev`)
+
+**서버 켜기 (재부팅할 때마다 다시)**
+1. `npm run server` (백엔드 Docker — 코드가 바뀌었으면 이미지 다시 빌드됨)
+2. 다른 창에서 `ngrok http --url=https://<내 도메인> 8000` (예전 버전은 `--domain=`) — **창을 닫지 말 것**
+3. 폰 **모바일 데이터**로 `https://<내 도메인>/health` → `model_backend: "custom"`, `ready: true` (브라우저는 ngrok 안내 페이지가 한 번 뜰 수 있음 → Visit Site)
+- 방화벽 8000 포트는 열 필요 없음 (터널은 바깥으로 나가는 연결)
+- `backend/Dockerfile` uvicorn에 `--proxy-headers --forwarded-allow-ips='*'` → 프록시 뒤에서 `audio_url`이 https로 만들어짐
+- 심사 기간 내내: PC 절전 "안 함", Windows 업데이트 미루기, Docker Desktop·ngrok 창 유지. compose에 자동 재시작이 없어서 재부팅 후 위 1·2를 다시 해야 함
+
+**APK (EAS)**
+1. `npx eas-cli login`
+2. EAS 환경 변수(preview): `EXPO_PUBLIC_API_BASE_URL=https://<내 도메인>`, `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID=<웹 클라이언트 ID>` — 서버 주소가 없으면 로그인 버튼이 **오류 없이 데모 계정으로 로그인**됨(로그인 화면엔 서버 주소 칸이 없음). `eas.json` preview에 `"environment": "preview"` 권장
+3. `npx eas-cli build -p android --profile preview` → APK 링크
+4. Google 로그인: `npx eas-cli credentials`로 SHA-1 → Google Cloud에 Android OAuth 클라이언트(`com.addictionary.app` + SHA-1). 서버 `.env`의 `GOOGLE_CLIENT_IDS`에 웹·Android ID, `JWT_SECRET` → `npm run server` 재시작
+5. **OAuth 동의 화면을 "앱 게시"(프로덕션)로** — 테스트 상태면 등록한 테스트 사용자만 로그인돼서 심사위원 계정이 막힘. 제출 안내에 "로그인이 안 되면 둘러보기로" 한 줄
+
+- [ ] Docker Desktop 설치 → `npm run server` (TTS 속도·프록시 수정 들어간 이미지로 재빌드)
+- [ ] ngrok 가입·토큰·도메인 → 모바일 데이터로 `/health` 확인
+- [ ] EAS 환경 변수 등록 → APK 빌드 → Android OAuth 클라이언트 등록 → 동의 화면 게시
+- [ ] APK로 바깥망 확인: Google 로그인, 녹음 채점, AI 음성·느리게 듣기, 말하기 게임
+
 ## 다음 할 일
-1. Docker Desktop 설치 → `npm run dev -- --mock`으로 연결 확인 → 모델 파일 넣고 `npm run dev`
-2. `feat/game-speak`(백엔드 /game/speak) 머지 후 말하기 게임 확인
-3. APK 빌드 + Google 로그인 등록 (docs/run-and-build.md)
-4. 실기기 확인 후 디자인 수정, 교정법·최소대립쌍·추천 문장 데이터 팀 검토
+1. 위 "심사용 배포" 체크리스트 (서버 → ngrok → APK → 바깥망 확인)
+2. 실기기 확인 후 디자인 수정, 교정법·최소대립쌍·추천 문장 데이터 팀 검토
 
 ## 결정 사항
 - **2026-11-28 API는 백엔드 형식에 앱이 맞춤** (사용자). 앱 기획서의 `/assess`·`/dictionary`·`/items` 등 초안 대신 백엔드 실제 API 사용. "참고 결과" 배지는 뺌. 말하고 맞히기 판정은 우리가 백엔드에 `/game/speak` 추가. 시연은 APK(실제 Google 로그인)
@@ -194,3 +221,4 @@
 - **2026-11-30**: 백엔드 `/tts`에 말하기 속도 `speed` 추가 (api_schema v0.14, 응답에 `speed`, 속도마다 캐시 따로·하루 한도도 따로 셈). 앱 `tts.ts`는 느리게를 재생 속도 대신 서버 속도로 받음(캐시 키 = 속도 + 문장). 테스트 3개 추가
 - **2026-11-30**: 듣기·느리게 버튼(`ListenControls`)이 배경 없이 아래 테두리만 보이던 문제 — `accentSoft`(#F4EFFF)가 흰·옅은 보라 바탕과 거의 같았음. 평평한 원 + 면 `primaryEdgeOnWhite`(#DCD0FA), 아이콘·0.7x 글자 `accentDeep`(5.4:1), 누르면 `lilac`, 재생 중 `accentDark`, 아래 테두리 제거(사용자 결정, Bottom-Edge Rule 예외). 설정 들어보기 버튼도 같은 면. `tsc` 통과, 웹 미리보기는 브라우저 창이 막혀 **확인 못 함**
 - **2026-11-30**: 심사위원이 각자 APK로 쓰도록 PC 서버 + ngrok 고정 도메인으로 공개하기로 함(HF Spaces Docker는 무료 불가). `backend/Dockerfile` uvicorn에 `--proxy-headers --forwarded-allow-ips='*'` 추가 — 프록시 뒤에서 `audio_url`이 http로 나가던 문제. 임시 앱으로 LAN 주소에서 X-Forwarded-Proto: https 요청 시 옵션 없으면 http, 있으면 https 확인. **Docker 미설치라 이미지 재빌드는 못 함** (`npm run server` 필요)
+- **2026-11-30**: PROGRESS.md에 심사용 배포 절차(PC 서버 + ngrok + APK) 정리, 다음 할 일 갱신
