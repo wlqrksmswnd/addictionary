@@ -47,18 +47,19 @@ src/
   auth/AuthProvider.tsx      로그인 상태(useAuth). RootNavigator가 로그인 여부로 화면 묶음을 바꿈
   utils/confirm.ts           확인 창 (웹 confirm / 앱 Alert)
   utils/haptics.ts           tapHaptic()/feedbackHaptic() — 설정의 진동 여부를 따름
+  utils/devTools.ts          SHOW_DEV_TOOLS (EXPO_PUBLIC_SHOW_DEV_TOOLS=1): 설정의 서버 주소 입력·컴포넌트 미리보기. APK에는 안 넣음
   screens/PlaceholderScreen.tsx  "준비 중" 공통 화면
   components/ui/              공통 UI: Button3D(입체 버튼), Card(입체 카드, tone="tint"), GradientSurface(보라 그라데이션 면 + 장식 원 — 화면 상단 강조), ProgressBar, StatPill, Icon(svg 아이콘), ListenControls(듣기/느리게: 원어민 음성 또는 TTS), PhonemeText(CMU 발음기호 + 목표 소리 강조),
                              EmptyState(빈·준비 중·오류), FadeIn, LessonLayout(X + 진행 바 + 하단 버튼), ChoiceButton(2지선다), FeedbackSheet(정답/오답 바),
                              FlipCard, ScoreGauge(원형 점수 카운트업), ModeTile(모드 타일), CelebrationView(완료 화면), RecordButton(녹음 버튼 모양만), LoadingSteps, useCountUp
-  components/ScoreSparkline.tsx  최근 점수 꺾은선 (svg, y축은 최저점 기준) / PitchChart.tsx 억양 비교 그래프 / ServerAddressRow.tsx 설정의 서버 주소
+  components/ScoreSparkline.tsx  최근 점수 꺾은선 (svg, y축은 최저점 기준) / PitchChart.tsx 억양 비교 그래프 / ServerAddressRow.tsx 설정의 서버 주소(개발용만)
   components/TabIcon.tsx     탭 아이콘 (svg, 아이콘 라이브러리 없음)
   api/home.ts                getHomeSummary() — 학습 기록으로 홈 요약 계산 (추천 문장·약한 소리·목표)
   api/items.ts               내 단어·문장 — 로그인이면 서버 /me/sentences, 게스트·데모는 기기(AsyncStorage)
   api/dictionary.ts          lookupWord(): 서버 GET /words/{word} (발음기호·원어민 음성). 뜻은 쓰지 않음
   api/pronunciation.ts       pronounce(): CMU 사전 음소 → 학습자용 발음기호 + 목표 소리 표시 (사전은 처음 조회 때 로드)
-  api/client.ts              우리 서버 공통 요청(apiFetch, 토큰 헤더, {code,message} 오류). 주소 = 설정의 서버 주소 → EXPO_PUBLIC_API_BASE_URL. getHealth()
-  api/auth.ts                Google 로그인(@react-native-google-signin, APK만) → 서버 POST /auth/login, Expo Go·웹은 데모 계정 / 게스트. 세션은 SecureStore(웹 localStorage)
+  api/client.ts              우리 서버 공통 요청(apiFetch, 토큰 헤더, {code,message} 오류). 주소 = 빌드에 든 EXPO_PUBLIC_API_BASE_URL(APK는 ngrok 고정 주소; 개발용 빌드만 설정에서 바꿈). getHealth()
+  api/auth.ts                Google 로그인(@react-native-google-signin, APK만) → 서버 POST /auth/login. 데모 계정은 개발 모드(Expo Go)·웹만, 릴리스 APK는 실패 시 오류 / 게스트. 세션은 SecureStore(웹 localStorage)
   api/history.ts             학습 기록(기기 저장) + 연속 일수·오늘 횟수·소리별 정답률·카테고리 진행률 계산
   api/categories.ts          학습 카테고리 조회 — 지금은 data/categories.ts, 백엔드 완성 후 GET /categories로 교체 (화면은 이 파일만 사용)
   api/assess.ts              발음 채점 — 서버 POST /evaluate → AssessResult(단어·음소·억양). retryMessage(). mockAssessment()는 개발용 미리보기만
@@ -80,7 +81,7 @@ docs/frontend-plan.md        프론트 기획서
 ## 실행 (자세히: [docs/run-and-build.md](docs/run-and-build.md))
 ```bash
 npm run dev             # 백엔드(Docker) + Expo 개발 서버 한 번에. 모델 없이: npm run dev -- --mock
-npm run server          # 백엔드만 (APK 시연 — 앱 설정 → 서버 주소에 출력된 주소)
+npm run server          # 백엔드 + 공개 주소(ngrok, https://<NGROK_DOMAIN>) — APK 시연. 이 PC가 켜져 있어야 함
 npm run dev:stop        # 백엔드 끄기
 npx expo start          # 앱만 (Expo Go로 QR 스캔)
 npx expo start --web    # 브라우저 미리보기 (localhost:8081)

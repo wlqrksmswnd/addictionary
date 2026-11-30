@@ -15,8 +15,9 @@ import { apiFetch, ApiError, hasBackend, setAuthToken } from './client';
  *  - 서버에 로그아웃·내 정보 API는 없음: 로그아웃은 기기에서 토큰을 지우고, 사용자 정보는 로그인 응답을 저장
  *  - 회원 탈퇴 `DELETE /me`
  *
- * Google 로그인은 네이티브 모듈이라 **APK(개발 빌드)에서만** 동작한다.
- * Expo Go·웹이거나 서버·클라이언트 ID가 없으면 데모 계정으로 로그인된다 (개발·시연 예비용).
+ * Google 로그인은 네이티브 모듈이라 **APK에서만** 동작한다.
+ * 개발 모드(Expo Go)·웹에서는 Google 로그인을 쓸 수 없으면 데모 계정으로 로그인된다.
+ * APK(릴리스)에서는 데모로 넘어가지 않고 오류를 보여 준다 — 서버 주소·웹 클라이언트 ID가 빌드에 빠졌는지 확인.
  */
 
 export type AuthProvider = 'google' | 'guest';
@@ -96,9 +97,17 @@ function loadGoogle(): GoogleModule | null {
   return google;
 }
 
-/** 실제 Google 로그인을 쓸 수 있는지 (로그인 화면 안내용) */
+/** 실제 Google 로그인을 쓸 수 있는지 */
 export function canUseGoogleSignIn() {
   return hasBackend() && !!loadGoogle();
+}
+
+/** 데모 계정은 개발 모드(Expo Go)·웹에서만. 릴리스 APK는 실제 Google 로그인만 */
+const DEMO_LOGIN_ALLOWED = __DEV__ || Platform.OS === 'web';
+
+/** Google 버튼을 누르면 데모 계정으로 로그인되는지 (로그인 화면 안내용) */
+export function willUseDemoLogin() {
+  return DEMO_LOGIN_ALLOWED && !canUseGoogleSignIn();
 }
 
 type LoginResponse = {
@@ -120,7 +129,11 @@ async function signInDemo() {
 
 export async function signInWithGoogle(): Promise<{ session: Session; isNewUser: boolean }> {
   const mod = hasBackend() ? loadGoogle() : null;
-  if (!mod) return signInDemo();
+  if (!mod) {
+    if (DEMO_LOGIN_ALLOWED) return signInDemo();
+    console.warn('[auth] Google 로그인 불가 — 서버 주소 있음:', hasBackend(), '웹 클라이언트 ID 있음:', !!WEB_CLIENT_ID);
+    throw new Error('지금은 Google 로그인을 쓸 수 없어요. 앱을 최신 버전으로 다시 설치해 주세요.');
+  }
   const { GoogleSignin, isErrorWithCode, statusCodes } = mod;
 
   let idToken: string | null = null;
@@ -136,8 +149,11 @@ export async function signInWithGoogle(): Promise<{ session: Session; isNewUser:
     if (isErrorWithCode(e) && (e.code === statusCodes.SIGN_IN_CANCELLED || e.code === statusCodes.IN_PROGRESS)) {
       throw new LoginCancelledError();
     }
-    console.warn('[auth] Google 로그인 실패:', isErrorWithCode(e) ? e.code : e);
-    throw new Error('Google 로그인에 실패했어요. 잠시 후 다시 시도해 주세요.');
+    const code = isErrorWithCode(e) ? e.code : null;
+    console.warn('[auth] Google 로그인 실패:', code ?? e);
+    if (code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) throw new Error('이 기기에서 Google Play 서비스를 쓸 수 없어요.');
+    // 코드를 함께 보여 줌 — DEVELOPER_ERROR(10)는 Google Cloud의 Android 클라이언트(패키지·SHA-1) 등록 문제
+    throw new Error(`Google 로그인에 실패했어요. 잠시 후 다시 시도해 주세요.${code ? ` (${code})` : ''}`);
   }
   if (!idToken) throw new Error('Google 로그인 정보를 받지 못했어요. 다시 시도해 주세요.');
 

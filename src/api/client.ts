@@ -1,11 +1,13 @@
 import { Platform } from 'react-native';
 import { File, UploadType } from 'expo-file-system';
 import { getSettings } from './settings';
+import { SHOW_DEV_TOOLS } from '../utils/devTools';
 
 /**
  * 우리 백엔드(FastAPI, backend/) 공통 요청 함수. API 형식은 backend/docs/api_schema.md.
- * 서버 주소: 설정 화면의 "서버 주소"(APK에서 시연장 IP가 바뀔 때) → .env 의 EXPO_PUBLIC_API_BASE_URL 순.
- * `npm run dev` 가 EXPO_PUBLIC_API_BASE_URL 을 이 PC의 Wi-Fi 주소로 자동으로 채운다.
+ * 서버 주소는 빌드할 때 들어간 EXPO_PUBLIC_API_BASE_URL 하나 (APK = ngrok 고정 주소, docs/run-and-build.md).
+ * - `npm run dev` 는 이 값을 이 PC의 Wi-Fi 주소로 채워 Expo 개발 서버를 띄운다.
+ * - 개발용 기능을 켠 빌드(EXPO_PUBLIC_SHOW_DEV_TOOLS=1)에서만 설정 → 서버 주소로 바꿀 수 있다.
  */
 const ENV_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL?.trim() || '';
 
@@ -16,7 +18,8 @@ export function normalizeBaseUrl(url: string) {
 }
 
 export function getApiBaseUrl(): string | null {
-  return normalizeBaseUrl(getSettings().serverUrl) || normalizeBaseUrl(ENV_BASE_URL) || null;
+  const override = SHOW_DEV_TOOLS ? normalizeBaseUrl(getSettings().serverUrl) : '';
+  return override || normalizeBaseUrl(ENV_BASE_URL) || null;
 }
 
 /** 빌드할 때 들어간 기본 주소 (설정 화면 안내용) */
@@ -27,6 +30,12 @@ export function hasBackend() {
 }
 
 const DEFAULT_TIMEOUT_MS = 10000;
+
+/** ngrok 무료 주소는 브라우저처럼 보이는 요청에 안내 페이지를 끼워 넣음 → 이 헤더로 건너뜀 (다른 서버에는 영향 없음) */
+const BASE_HEADERS = { Accept: 'application/json', 'ngrok-skip-browser-warning': '1' };
+
+const NO_SERVER_MESSAGE = '서버 주소가 없어요. 앱을 다시 설치하거나 관리자에게 알려 주세요.';
+const NETWORK_MESSAGE = '서버에 연결할 수 없어요. 인터넷 연결을 확인하고 잠시 후 다시 시도해 주세요.';
 
 /** 로그인 후 auth.ts가 설정. 모든 요청에 Authorization 헤더로 붙음 */
 let authToken: string | null = null;
@@ -69,7 +78,7 @@ type ApiInit = RequestInit & { timeoutMs?: number };
 
 export async function apiFetch<T>(path: string, init: ApiInit = {}): Promise<T> {
   const base = getApiBaseUrl();
-  if (!base) throw new ApiError(0, '서버 주소가 설정되지 않았어요. 설정 → 서버 주소를 확인해 주세요.', 'no_server');
+  if (!base) throw new ApiError(0, NO_SERVER_MESSAGE, 'no_server');
   const { timeoutMs = DEFAULT_TIMEOUT_MS, ...rest } = init;
   const isForm = typeof FormData !== 'undefined' && rest.body instanceof FormData;
 
@@ -80,7 +89,7 @@ export async function apiFetch<T>(path: string, init: ApiInit = {}): Promise<T> 
     res = await fetch(base + path, {
       ...rest,
       headers: {
-        Accept: 'application/json',
+        ...BASE_HEADERS,
         // FormData는 fetch가 boundary를 붙인 Content-Type을 직접 넣어야 함
         ...(isForm || rest.body == null ? {} : { 'Content-Type': 'application/json' }),
         ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
@@ -90,7 +99,7 @@ export async function apiFetch<T>(path: string, init: ApiInit = {}): Promise<T> 
     });
   } catch (e) {
     console.warn(`[api] 요청 실패 ${path}:`, e instanceof Error ? e.message : e);
-    throw new ApiError(0, '서버에 연결할 수 없어요. 폰과 PC가 같은 Wi-Fi인지, 서버 주소가 맞는지 확인해 주세요.', 'network');
+    throw new ApiError(0, NETWORK_MESSAGE, 'network');
   } finally {
     clearTimeout(timer);
   }
@@ -123,8 +132,8 @@ export async function apiUpload<T>(
   timeoutMs = 60000,
 ): Promise<T> {
   const base = getApiBaseUrl();
-  if (!base) throw new ApiError(0, '서버 주소가 설정되지 않았어요. 설정 → 서버 주소를 확인해 주세요.', 'no_server');
-  const headers: Record<string, string> = { Accept: 'application/json' };
+  if (!base) throw new ApiError(0, NO_SERVER_MESSAGE, 'no_server');
+  const headers: Record<string, string> = { ...BASE_HEADERS };
   if (authToken) headers.Authorization = `Bearer ${authToken}`;
 
   let status: number;
@@ -167,7 +176,7 @@ export async function apiUpload<T>(
     }
   } catch (e) {
     console.warn(`[api] 업로드 실패 ${path}:`, e instanceof Error ? e.message : e);
-    throw new ApiError(0, '서버에 녹음을 보내지 못했어요. 폰과 PC가 같은 Wi-Fi인지, 서버 주소가 맞는지 확인해 주세요.', 'network');
+    throw new ApiError(0, '서버에 녹음을 보내지 못했어요. 인터넷 연결을 확인하고 잠시 후 다시 시도해 주세요.', 'network');
   }
 
   let body: unknown = null;
