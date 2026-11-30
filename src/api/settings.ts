@@ -8,7 +8,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 export type Settings = {
   /** 오늘 목표 문장 수 */
   dailyGoal: number;
-  /** "느리게" 듣기 속도 */
+  /** 기본 말하기 속도 (듣기·속도 버튼이 이 값에서 시작). 이름은 예전 "느리게 속도" 저장값과 호환하려고 유지 */
   slowRate: number;
   /** 버튼 누를 때 진동 */
   haptics: boolean;
@@ -16,18 +16,16 @@ export type Settings = {
   serverUrl: string;
 };
 
-export const DEFAULT_SETTINGS: Settings = { dailyGoal: 3, slowRate: 0.7, haptics: true, serverUrl: '' };
+export const DEFAULT_SETTINGS: Settings = { dailyGoal: 3, slowRate: 1, haptics: true, serverUrl: '' };
 
 export const DAILY_GOAL_RANGE = { min: 1, max: 10 } as const;
-export const SLOW_RATE_OPTIONS = [0.5, 0.7, 0.85] as const;
-
-/** 게임 화면 속도 버튼의 단계 (느리게 속도들 + 보통). 시작 단계는 설정의 slowRate */
-export const GAME_SPEED_STEPS: readonly number[] = [...SLOW_RATE_OPTIONS, 1];
+/** 말하기 속도 단계 — 설정의 기본 속도 선택지이자 듣기 옆 속도 버튼이 도는 순서 */
+export const SPEED_STEPS: readonly number[] = [0.5, 0.7, 0.85, 1];
 
 /** 속도 버튼을 한 번 누르면 다음 단계로 (끝이면 처음으로). 단계에 없는 값이면 처음 단계 */
-export function nextGameSpeed(rate: number) {
-  const i = GAME_SPEED_STEPS.indexOf(rate);
-  return GAME_SPEED_STEPS[(i + 1) % GAME_SPEED_STEPS.length];
+export function nextSpeed(rate: number) {
+  const i = SPEED_STEPS.indexOf(rate);
+  return SPEED_STEPS[(i + 1) % SPEED_STEPS.length];
 }
 
 const STORAGE_KEY = 'addictionary.settings.v1';

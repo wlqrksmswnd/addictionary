@@ -5,7 +5,7 @@ import { useNavigation } from '@react-navigation/native';
 import { LoginCancelledError } from '../api/auth';
 import { clearHistory } from '../api/history';
 import { clearItems } from '../api/items';
-import { DAILY_GOAL_RANGE, resetSettings, SLOW_RATE_OPTIONS, updateSettings, useSettings } from '../api/settings';
+import { DAILY_GOAL_RANGE, resetSettings, SPEED_STEPS, updateSettings, useSettings } from '../api/settings';
 import { speak, stopSpeaking, ttsProviderName, ttsSourceLabel } from '../api/tts';
 import { ServerAddressRow } from '../components/ServerAddressRow';
 import { SHOW_DEV_TOOLS } from '../utils/devTools';
@@ -17,7 +17,7 @@ import { Toast } from '../components/ui/Toast';
 import { colors, font, radius, spacing, weight } from '../constants/theme';
 import { confirm } from '../utils/confirm';
 
-/** 느리게 듣기 속도 들어보기 예문 */
+/** 기본 말하기 속도 들어보기 예문 */
 const SLOW_PREVIEW_TEXT = 'think, sink';
 
 /** 설정 — 계정, 학습, 데이터, 정보 */
@@ -172,9 +172,9 @@ export function SettingsScreen() {
         </Row>
         <Divider />
         {/* ttsSourceLabel()('기계 음성'·'AI 음성')은 받침으로 끝나서 '으로' */}
-        <Row label="느리게 듣기 속도" hint={`${ttsSourceLabel()}으로 천천히 읽어줘요. 게임은 이 속도로 시작해요`} vertical>
+        <Row label="기본 말하기 속도" hint={`${ttsSourceLabel()}이 이 속도로 읽어줘요. 연습·게임에서 속도 버튼으로 바꿀 수 있어요`} vertical>
           <View style={styles.segment}>
-            {SLOW_RATE_OPTIONS.map((rate) => {
+            {SPEED_STEPS.map((rate) => {
               const active = settings.slowRate === rate;
               return (
                 <Pressable

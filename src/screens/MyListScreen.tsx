@@ -148,7 +148,7 @@ function ItemCard({ item, onPress, onDelete }: { item: StudyItem; onPress: () =>
 
       <View style={styles.cardSide} pointerEvents="box-none">
         {/* 단어는 원어민 음성(없으면 TTS), 문장은 TTS */}
-        <ListenControls text={item.text} audioUrl={isWord ? item.audioUrl : undefined} showSlow={false} size={40} />
+        <ListenControls text={item.text} audioUrl={isWord ? item.audioUrl : undefined} showSpeed={false} size={40} />
         <Pressable accessibilityRole="button" accessibilityLabel={`${item.text} 삭제`} onPress={onDelete} hitSlop={8} style={styles.trash}>
           <Icon name="trash" size={20} color={colors.textSub} />
         </Pressable>

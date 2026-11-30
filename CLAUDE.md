@@ -49,7 +49,7 @@ src/
   utils/haptics.ts           tapHaptic()/feedbackHaptic() — 설정의 진동 여부를 따름
   utils/devTools.ts          SHOW_DEV_TOOLS (EXPO_PUBLIC_SHOW_DEV_TOOLS=1): 설정의 서버 주소 입력·컴포넌트 미리보기. APK에는 안 넣음
   screens/PlaceholderScreen.tsx  "준비 중" 공통 화면
-  components/ui/              공통 UI: Button3D(입체 버튼), Card(입체 카드, tone="tint"), GradientSurface(보라 그라데이션 면 + 장식 원 — 화면 상단 강조), ProgressBar, StatPill, Icon(svg 아이콘), ListenControls(듣기/느리게: 원어민 음성 또는 TTS), PhonemeText(CMU 발음기호 + 목표 소리 강조),
+  components/ui/              공통 UI: Button3D(입체 버튼), Card(입체 카드, tone="tint"), GradientSurface(보라 그라데이션 면 + 장식 원 — 화면 상단 강조), ProgressBar, StatPill, Icon(svg 아이콘), ListenControls(듣기 + 말하기 속도 버튼 0.5~1배: 1배는 원어민 음성 또는 TTS), PhonemeText(CMU 발음기호 + 목표 소리 강조),
                              EmptyState(빈·준비 중·오류), FadeIn, LessonLayout(X + 진행 바 + 하단 버튼), ChoiceButton(2지선다), FeedbackSheet(정답/오답 바),
                              FlipCard, ScoreGauge(원형 점수 카운트업), ModeTile(모드 타일), CelebrationView(완료 화면), RecordButton(녹음 버튼 모양만), LoadingSteps, useCountUp
   components/ScoreSparkline.tsx  최근 점수 꺾은선 (svg, y축은 최저점 기준) / PitchChart.tsx 억양 비교 그래프 / ServerAddressRow.tsx 설정의 서버 주소(개발용만)
@@ -65,8 +65,8 @@ src/
   api/assess.ts              발음 채점 — 서버 POST /evaluate → AssessResult(단어·음소·억양). retryMessage(). mockAssessment()는 개발용 미리보기만
   api/game.ts                말하고 맞히기 판정 — 서버 POST /game/speak
   api/recordings.ts          발음 검사 녹음을 문서 폴더에 보관 (기록 상세 재생용)
-  api/settings.ts            기기 설정(오늘 목표, 느리게 속도, 진동). useSettings()/getSettings()
-  api/tts.ts                 speak()/stopSpeaking() — 서버 POST /tts(wav) + 재생 속도로 느리게, 실패 시 기기 TTS. ttsAudioUrl()
+  api/settings.ts            기기 설정(오늘 목표, 기본 말하기 속도 SPEED_STEPS, 진동). useSettings()/getSettings()
+  api/tts.ts                 speak()/stopSpeaking() — 서버 POST /tts(wav, 속도는 서버 speed), 실패 시 기기 TTS. ttsAudioUrl()
   data/cmudict.json          CMU 발음 사전 (npm run build:cmudict 로 생성, 직접 수정 금지)
   constants/sounds.ts        목표 소리 6가지 표시 이름
   data/minimalPairs.ts       게임 최소대립쌍 (소리별 10쌍) / data/tips.ts 교정법 / data/recommendations.ts 추천 문장(소리별 카테고리 문장 사용)
