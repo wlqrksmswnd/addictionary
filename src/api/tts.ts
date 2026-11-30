@@ -6,7 +6,7 @@ import { apiFetch, hasBackend } from './client';
  * 문장·단어 읽어주기.
  * 1순위: 백엔드 `POST /tts` (backend/docs/api_schema.md 9절) — 서버가 Google Cloud TTS로 만든 wav 주소를 준다.
  *        같은 문장은 서버가 캐시. API 키는 서버(.env 의 GOOGLE_TTS_API_KEY)에만 있다.
- *        서버에는 속도 값이 없어서 "느리게"는 재생 속도(setPlaybackRate, 음높이 보정)로 낮춘다.
+ *        "느리게"는 서버에 speed를 보내 Google TTS가 처음부터 느리게 만든 음성을 받는다(속도마다 따로 캐시).
  * 2순위: 기기 내장 TTS (expo-speech) — 서버가 없거나 TTS 호출이 실패할 때. 미국 영어 음성을 직접 골라서 사용
  */
 /** 보통 속도. 느리게 속도는 설정(src/api/settings.ts의 slowRate) */
@@ -45,22 +45,25 @@ function getPlayer() {
 }
 
 // ---- 서버 TTS ----
-const cache = new Map<string, string>(); // 문장 → wav 주소 (같은 문장은 다시 요청하지 않음)
+const cache = new Map<string, string>(); // 문장 + 속도 → wav 주소 (같은 요청은 다시 보내지 않음)
 
-type TtsResponse = { text: string; voice: 'male' | 'female'; audio_url: string; cached: boolean };
+type TtsResponse = { text: string; voice: 'male' | 'female'; speed: number; audio_url: string; cached: boolean };
 
 /**
  * 문장의 서버 TTS 음성 주소.
- * voice를 생략하면 서버 기본 목소리 — /evaluate 가 억양 기준으로 쓰는 것과 같은 캐시 파일이라
+ * voice를 생략하면 서버 기본 목소리 — 보통 속도(1.0)는 /evaluate 가 억양 기준으로 쓰는 것과 같은 캐시 파일이라
  * 결과 화면의 "AI 음성" 비교도 이 주소를 쓴다.
+ * speed(서버 범위 0.25~2.0)가 1이 아닐 때만 서버에 보낸다.
  */
-export async function ttsAudioUrl(text: string): Promise<string> {
-  const key = text.trim().replace(/\s+/g, ' ');
+export async function ttsAudioUrl(text: string, speed: number = TTS_RATE.normal): Promise<string> {
+  const clean = text.trim().replace(/\s+/g, ' ');
+  const rate = Math.round(speed * 100) / 100;
+  const key = `${rate}|${clean}`;
   const hit = cache.get(key);
   if (hit) return hit;
   const res = await apiFetch<TtsResponse>('/tts', {
     method: 'POST',
-    body: JSON.stringify({ text: key }),
+    body: JSON.stringify(rate === 1 ? { text: clean } : { text: clean, speed: rate }),
     timeoutMs: 15000,
   });
   cache.set(key, res.audio_url);
@@ -114,12 +117,12 @@ export function speak(text: string, rate: number = TTS_RATE.normal, handlers: Ha
     return;
   }
 
-  ttsAudioUrl(text)
+  ttsAudioUrl(text, rate)
     .then((uri) => {
       if (seq !== requestSeq) return; // 그 사이 다른 재생을 눌렀음
       const p = getPlayer();
       p.replace(uri);
-      p.setPlaybackRate(rate, 'high');
+      p.setPlaybackRate(1); // 속도는 서버 음성에 이미 들어 있음 (재생 속도까지 낮추면 두 번 느려짐)
       p.play();
       handlers.onStart?.();
     })

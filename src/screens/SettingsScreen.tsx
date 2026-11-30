@@ -196,7 +196,7 @@ export function SettingsScreen() {
               onPress={previewSlow}
               style={({ pressed }) => [styles.previewBtn, previewing && styles.previewActive, pressed && styles.pressed]}
             >
-              <Icon name="speaker" size={20} color={previewing ? colors.textOnColor : colors.accentDark} />
+              <Icon name="speaker" size={20} color={previewing ? colors.textOnColor : colors.accentDeep} />
             </Pressable>
           </View>
         </Row>
@@ -389,7 +389,7 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.accentSoft,
+    backgroundColor: colors.primaryEdgeOnWhite, // 듣기 버튼(ListenControls)과 같은 면
   },
   previewActive: { backgroundColor: colors.accentDark },
   segmentItem: {

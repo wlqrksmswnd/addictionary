@@ -112,6 +112,7 @@
 - [x] 말하고 맞히기(`GameSpeakScreen`, `POST /game/speak`) — 백엔드 엔드포인트는 `feat/game-speak` 브랜치
 - [x] 최상위 `.env` 하나 + `npm run dev` / `npm run server` / `npm run dev:stop` (`scripts/dev.mjs`), `.env` gitignore
 - [x] APK 준비: `eas.json`(preview = apk), `usesCleartextTraffic`, google-signin 플러그인
+- [x] 느리게 듣기를 서버 속도로 (2026-11-30) — 백엔드 `POST /tts`에 `speed`(0.25~2.0, Google `speakingRate`) 추가, 앱은 1이 아닐 때만 보내고 재생 속도는 1. 보통 속도 캐시 이름은 그대로(/evaluate 억양 기준과 같은 파일)
 - 그대로: 카테고리·게임 기록·홈 요약은 기기 (백엔드에 API 없음)
 - [ ] **Docker Desktop 설치 (사용자)** → `npm run dev -- --mock`로 서버·앱 연결 확인
 - [ ] **모델 파일 `backend/checkpoints/` (사용자)** → `npm run dev`, `/health` `model_backend: custom`
@@ -190,3 +191,5 @@
 - **2026-11-29**: 버그 수정 — 내 문장 목록의 + 버튼이 Android 시스템 내비게이션 바와 겹치던 문제. MyList는 하단 탭 없는 스택 화면이라 edge-to-edge에서 화면 맨 아래까지 내려감 → `useSafeAreaInsets()` 하단 값만큼 버튼·목록 아래 여백을 올림. `tsc` 통과, 웹 375px 렌더 확인(웹은 안전 영역 0이라 겹침 해소는 **실기기 확인 필요**)
 - **2026-11-29**: 버그 수정 — 내 문장 + 버튼의 + 아이콘이 원 중심보다 2px 위에 있던 문제. 아래 입체 테두리(DEPTH 4px)가 안쪽 공간을 줄였기 때문 → 위에 같은 만큼 `paddingTop`(누르면 0). `tsc` 통과, 웹 375px에서 아이콘 중심 = 원 중심(가로·세로) 측정 확인
 - **2026-11-29**: 내 문장 + 버튼만 아래 진한 테두리(입체) 제거 (사용자 결정) — 동그란 버튼에서는 초승달 얼룩처럼 보임. 평평한 원, 누르면 `primaryDark` 색. 앞의 paddingTop 보정도 함께 없앰. 다른 입체 버튼·카드는 그대로. `tsc` 통과, 웹 375px 확인
+- **2026-11-30**: 백엔드 `/tts`에 말하기 속도 `speed` 추가 (api_schema v0.14, 응답에 `speed`, 속도마다 캐시 따로·하루 한도도 따로 셈). 앱 `tts.ts`는 느리게를 재생 속도 대신 서버 속도로 받음(캐시 키 = 속도 + 문장). 테스트 3개 추가
+- **2026-11-30**: 듣기·느리게 버튼(`ListenControls`)이 배경 없이 아래 테두리만 보이던 문제 — `accentSoft`(#F4EFFF)가 흰·옅은 보라 바탕과 거의 같았음. 평평한 원 + 면 `primaryEdgeOnWhite`(#DCD0FA), 아이콘·0.7x 글자 `accentDeep`(5.4:1), 누르면 `lilac`, 재생 중 `accentDark`, 아래 테두리 제거(사용자 결정, Bottom-Edge Rule 예외). 설정 들어보기 버튼도 같은 면. `tsc` 통과, 웹 미리보기는 브라우저 창이 막혀 **확인 못 함**

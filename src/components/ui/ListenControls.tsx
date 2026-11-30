@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { useSettings } from '../../api/settings';
 import { speak, stopSpeaking, TTS_RATE, ttsSourceLabel } from '../../api/tts';
-import { colors, DEPTH, font, spacing, weight } from '../../constants/theme';
+import { colors, font, spacing, weight } from '../../constants/theme';
 import { Icon } from './Icon';
 
 type Props = {
@@ -85,7 +85,7 @@ export function ListenControls({ text, audioUrl, showSlow = true, showSource = f
     <View style={styles.row}>
       <View style={styles.item}>
         <RoundButton size={size} active={normalActive} onColor={onColor} onPress={playNormal} label={`${text} 듣기, ${source}`}>
-          <Icon name="speaker" size={size * 0.5} color={normalActive ? colors.textOnColor : colors.accentDark} />
+          <Icon name="speaker" size={size * 0.5} color={normalActive ? colors.textOnColor : colors.accentDeep} />
         </RoundButton>
         {showSource ? <Text style={[styles.caption, onColor && styles.captionOnColor]}>{source}</Text> : null}
       </View>
@@ -124,25 +124,18 @@ function RoundButton({
   label: string;
   children: ReactNode;
 }) {
-  const face = active ? colors.accentDark : onColor ? colors.surface : colors.accentSoft;
-  const edge = active ? colors.accentDeep : onColor ? colors.primaryEdgeOnWhite : colors.accentEdgeSoft;
+  // 평평한 원 (아래 진한 테두리 없음). 누르면 면 색만 한 단계 진해짐.
+  // 글자·아이콘은 accentDeep — 기본 면(#DCD0FA) 대비 5.4:1
+  const face = (pressed: boolean) =>
+    active
+      ? pressed ? colors.accentDeep : colors.accentDark
+      : onColor
+        ? pressed ? colors.primarySoft : colors.surface
+        : pressed ? colors.lilac : colors.primaryEdgeOnWhite;
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={6}>
       {({ pressed }) => (
-        <View
-          style={[
-            styles.btn,
-            {
-              width: size,
-              height: size,
-              borderRadius: size / 2,
-              backgroundColor: face,
-              borderBottomColor: edge,
-              borderBottomWidth: pressed ? 0 : DEPTH - 1,
-              marginTop: pressed ? DEPTH - 1 : 0,
-            },
-          ]}
-        >
+        <View style={[styles.btn, { width: size, height: size, borderRadius: size / 2, backgroundColor: face(pressed) }]}>
           {children}
         </View>
       )}
@@ -154,7 +147,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
   item: { alignItems: 'center', gap: spacing.xs },
   btn: { alignItems: 'center', justifyContent: 'center' },
-  slowText: { fontWeight: weight.heavy, color: colors.accentDark },
+  slowText: { fontWeight: weight.heavy, color: colors.accentDeep },
   caption: { fontSize: font.caption - 1, fontWeight: weight.bold, color: colors.textSub },
   captionOnColor: { color: colors.textOnColor, opacity: 0.85 },
 });
