@@ -4,6 +4,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { listCategories } from '../api/categories';
 import { lookupWord } from '../api/dictionary';
 import { addGameSession, type GameAnswer } from '../api/history';
+import { getSettings } from '../api/settings';
 import { Button3D } from '../components/ui/Button3D';
 import { CelebrationView } from '../components/ui/CelebrationView';
 import { ChoiceButton, type ChoiceState } from '../components/ui/ChoiceButton';
@@ -31,6 +32,8 @@ export function GameListenScreen({ navigation, route }: Props) {
   const { sound } = route.params;
   const [round, setRound] = useState(0); // "다시 하기"마다 새 문제
   const questions = useMemo(() => buildQuestions(sound), [sound, round]);
+  // AI 음성 말하기 속도: 설정의 기본 속도에서 시작, 속도 버튼으로 한 단계씩 (문제가 바뀌어도 유지)
+  const [speed, setSpeed] = useState(() => getSettings().slowRate);
 
   const [index, setIndex] = useState(0);
   const [picked, setPicked] = useState<0 | 1 | null>(null);
@@ -165,7 +168,16 @@ export function GameListenScreen({ navigation, route }: Props) {
           {audioReady ? (
             <>
               {/* 문제마다 새로 만들어 이전 음성이 남지 않게 + 처음 한 번 자동 재생 */}
-              <ListenControls key={`${round}-${index}`} text={answerWord} audioUrl={audio[answerWord]} size={72} showSource autoPlay />
+              <ListenControls
+                key={`${round}-${index}`}
+                text={answerWord}
+                audioUrl={audio[answerWord]}
+                size={72}
+                showSource
+                autoPlay
+                rate={speed}
+                onRateChange={setSpeed}
+              />
               <Text style={styles.listenHint}>다시 들으려면 스피커를 누르세요</Text>
             </>
           ) : (
@@ -303,7 +315,7 @@ export function GameResult({
                   </Text>
                   <PhonemeText word={right} only={m.sound} />
                 </View>
-                <ListenControls text={right} audioUrl={audio[right]} size={44} showSlow={false} />
+                <ListenControls text={right} audioUrl={audio[right]} size={44} showSpeed={false} />
               </View>
             );
           })}

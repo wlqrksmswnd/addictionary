@@ -1,6 +1,6 @@
 # addictionary 진행 상황
 
-> 최종 갱신: 2026-11-28 · 제출 마감: **2026-11-30** (11-27에서 연장, 남은 기간 2일)
+> 최종 갱신: 2026-11-30 · 제출 마감: **2026-11-30** (11-27에서 연장, 남은 기간 2일)
 > 작업을 시작하기 전에 이 파일을 읽고, 작업이 끝나면 체크리스트·다음 할 일·로그를 갱신할 것.
 
 ## 문서 지도
@@ -113,10 +113,15 @@
 - [x] 최상위 `.env` 하나 + `npm run dev` / `npm run server` / `npm run dev:stop` (`scripts/dev.mjs`), `.env` gitignore
 - [x] APK 준비: `eas.json`(preview = apk), `usesCleartextTraffic`, google-signin 플러그인
 - [x] 느리게 듣기를 서버 속도로 (2026-11-30) — 백엔드 `POST /tts`에 `speed`(0.25~2.0, Google `speakingRate`) 추가, 앱은 1이 아닐 때만 보내고 재생 속도는 1. 보통 속도 캐시 이름은 그대로(/evaluate 억양 기준과 같은 파일)
+- [x] 게임·연습·홈 속도 버튼 단계 전환 (2026-11-30) — 듣고 고르기·말하고 맞히기·발음 검사(연습)·홈 추천 카드의 두 번째 버튼이 말하기 속도 버튼: 설정의 느리게 속도에서 시작, 누를 때마다 0.5→0.7→0.85→1배 순환(재생은 안 함), 듣기 버튼이 그 속도로 재생(1배가 아니면 원어민 음성 대신 AI 음성). 문제가 바뀌어도 속도 유지
+- [x] 설정 "기본 말하기 속도"에 1배 추가 (2026-11-30) — 선택지와 속도 버튼 단계를 `SPEED_STEPS`(0.5/0.7/0.85/1) 하나로 통일. 예전 "느리게" 버튼은 모두 속도 버튼으로(결과·단어 추가 포함), 목록의 작은 듣기 버튼은 1배 그대로
 - 그대로: 카테고리·게임 기록·홈 요약은 기기 (백엔드에 API 없음)
 - [ ] **Docker Desktop 설치 (사용자)** → `npm run dev -- --mock`로 서버·앱 연결 확인
 - [ ] **모델 파일 `backend/checkpoints/` (사용자)** → `npm run dev`, `/health` `model_backend: custom`
-- [ ] **APK 빌드·Google 로그인 등록 (사용자)** — docs/run-and-build.md 2장
+- [x] **실제 서비스처럼 (2026-11-29)** — APK는 빌드에 든 공개 주소(ngrok 고정 도메인, https) 하나로 접속, 설정의 서버 주소 입력은 개발용(`EXPO_PUBLIC_SHOW_DEV_TOOLS=1`)만, 릴리스 APK는 데모 로그인 없이 실제 Google 로그인만(실패 시 오류 코드 표시). `npm run server`가 ngrok 컨테이너도 띄움, 백엔드 `--proxy-headers`
+- [ ] **ngrok 가입·고정 도메인 → `.env`의 `NGROK_AUTHTOKEN`·`NGROK_DOMAIN` (사용자)** → `npm run server`로 공개 주소 확인 — docs/run-and-build.md 2-1
+- [ ] **EAS 환경 변수 2개 등록 (사용자)** — `EXPO_PUBLIC_API_BASE_URL`(https://도메인), `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` — 2-2
+- [ ] **APK 빌드 → SHA-1로 Android OAuth 클라이언트 등록 (사용자)** — 2-3·2-4
 - [ ] 실기기: 녹음 → 실제 채점 → 구간 재생, 말하기 게임 한 판, 기록 → 상세, 설정 → 서버 주소 변경
 
 ### 심사용 배포 — PC 서버 + ngrok (2026-11-30 결정)
@@ -224,3 +229,8 @@ Hugging Face Spaces는 Docker Space가 유료(PRO 월 $9)로 바뀌어 제외, C
 - **2026-11-30**: 심사위원이 각자 APK로 쓰도록 PC 서버 + ngrok 고정 도메인으로 공개하기로 함(HF Spaces Docker는 무료 불가). `backend/Dockerfile` uvicorn에 `--proxy-headers --forwarded-allow-ips='*'` 추가 — 프록시 뒤에서 `audio_url`이 http로 나가던 문제. 임시 앱으로 LAN 주소에서 X-Forwarded-Proto: https 요청 시 옵션 없으면 http, 있으면 https 확인. **Docker 미설치라 이미지 재빌드는 못 함** (`npm run server` 필요)
 - **2026-11-30**: PROGRESS.md에 심사용 배포 절차(PC 서버 + ngrok + APK) 정리, 다음 할 일 갱신
 - **2026-11-30**: APK 데모 로그인 원인 = EAS preview에 `EXPO_PUBLIC_API_BASE_URL` 없음(다른 EAS 프로젝트에 등록됨). 등록 + `eas.json` preview `environment` + `.easignore` 후 재빌드, APK 번들에 서버 주소·웹 클라이언트 ID, 서명 SHA-1이 등록값과 같음 확인. 설정 → 정보의 서버 주소 칸은 **데모 계정에서만** 보이게(일반 사용자는 빌드에 들어간 주소 사용). `tsc` 통과, 실기기 확인 전
+- **2026-11-29**: 실제 서비스처럼 바꿈 (사용자 결정: 서버는 이 PC + ngrok 고정 주소, 서버 주소 입력은 개발용만, APK는 데모 로그인 끔). `utils/devTools.ts`(SHOW_DEV_TOOLS 공용), `client.ts` 저장된 주소는 개발용일 때만·ngrok 안내 페이지 건너뛰는 헤더·오류 문구에서 Wi-Fi 안내 삭제, `auth.ts` 릴리스에서 데모 대신 오류(Google 오류 코드 표시, DEVELOPER_ERROR = SHA-1 등록 문제), `docker-compose.yml`에 ngrok(profile tunnel), `dev.mjs`가 NGROK 값 있으면 터널을 띄우고 공개 주소 /health 확인, Dockerfile uvicorn `--proxy-headers`(음성 주소 https), `eas.json` preview `environment`, run-and-build.md 2장 다시 씀. `tsc` 통과, 웹에서 설정의 서버 주소 줄 숨김 확인, 로컬 서버에 ngrok 헤더(Host·X-Forwarded-Proto https)를 흉내 내 `/tts`·`/words` 음성 주소가 `https://공개주소/...`로 나오는 것과 CORS(ngrok 헤더) 확인, compose 설정의 ngrok `--url` 확인. **실제 ngrok 연결·EAS 빌드·APK 로그인은 미확인**(가입·빌드 필요). 단어·AI 음성은 기기 플레이어가 직접 받아서 ngrok 헤더가 없음 → 실기기에서 재생 먼저 확인
+- **2026-11-30**: 게임 말하기 속도 버튼이 동작하지 않던 문제 — 버튼이 설정의 느리게 속도로 읽기만 하고 단계 전환이 없었음(기획: 설정 = 기본값, 게임에서 누를 때마다 한 단계). `settings.ts` `GAME_SPEED_STEPS`·`nextGameSpeed()`, `ListenControls`에 `rate`·`onRateChange`(주면 속도 버튼 모드), 두 게임 화면이 속도를 들고 있음(문제 바뀌어도 유지). 설정 힌트에 "게임은 이 속도로 시작해요". 이 작업 전에 main(서버 TTS speed 등)을 integrate-backend에 합침 — 충돌 3곳(PROGRESS, Dockerfile, 설정의 서버 주소 줄 = 데모 계정 또는 개발용 빌드에서 표시) 정리. `tsc` 통과, 웹(서버 없음·기기 TTS)에서 0.7→0.85→1→0.5→0.7 순환, 듣기 재생 속도가 단계와 같음, 속도 버튼은 재생 안 함, 다음 문제에서 속도 유지 확인. **서버 TTS(speed) 경로와 실기기는 미확인**
+- **2026-11-30**: Expo Go에서 설정의 서버 주소가 무시되던 문제 — main 병합 때 설정 화면은 데모 계정이면 칸을 보여주는데 `client.ts`는 `SHOW_DEV_TOOLS`일 때만 저장 주소를 씀. `__DEV__ || SHOW_DEV_TOOLS`면 저장 주소 사용(릴리스 APK는 그대로 빌드 주소). PC 백엔드를 ngrok 없이 띄울 때는 `ENV_FILE=<최상위 .env 절대경로>`가 있어야 모델·TTS 키가 들어감(`npm run dev`는 자동). `tsc` 통과
+- **2026-11-30**: 연습(발음 검사, `PracticeScreen`)에도 속도 단계 버튼 적용 — 게임과 같은 방식(설정값에서 시작, 누를 때마다 한 단계, 듣기가 그 속도로 재생). 홈 추천 카드도 같은 방식(탭이라 설정 기본값을 바꾸면 그 값으로 다시 시작). 결과·카테고리·내 문장·단어 추가의 듣기/느리게 버튼은 그대로. `tsc` 통과, 웹(기기 TTS)에서 0.7→0.85→1→0.5 순환과 듣기 재생 속도 일치 확인(연습·홈)
+- **2026-11-30**: 설정 기본 속도에 1배가 없는데 연습·게임 속도 버튼에는 1배가 있던 불일치 — 설정 이름을 "느리게 듣기 속도" → "기본 말하기 속도"로, 선택지에 1x 추가(`SPEED_STEPS`, 기본값은 0.7 → 1배로 바꿈(0.7이면 듣기가 처음부터 AI 음성이라 단어 원어민 음성이 안 나옴, 이미 저장된 값은 그대로), 저장 필드 이름 `slowRate`는 호환 때문에 유지). 1배를 고르면 "느리게" 버튼이 1배로 읽게 되므로 `ListenControls`의 느리게 모드를 없애고 속도 버튼으로 통일: `rate`를 안 주면 컴포넌트가 속도를 직접 보관(설정 기본값에서 시작·설정 바뀌면 따라감), 게임만 화면이 들고 있음. `showSlow` → `showSpeed`. 홈·연습의 화면 상태는 삭제. `tsc` 통과, 웹 375px에서 설정 줄(0.5x/0.7x/0.85x/1x + 들어보기)이 한 줄에 들어감, 1x 선택 → 홈 속도 버튼 1배·재생 1배 → 누르면 0.5배 확인

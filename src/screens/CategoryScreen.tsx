@@ -142,7 +142,7 @@ function ItemRow({ item, index, done, showSounds, onPress }: { item: CategoryIte
         </View>
       </Card>
       <View style={styles.side} pointerEvents="box-none">
-        <ListenControls text={item.text} showSlow={false} size={40} />
+        <ListenControls text={item.text} showSpeed={false} size={40} />
       </View>
     </View>
   );

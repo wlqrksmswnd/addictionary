@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { LogoMark } from '../components/ui/LogoMark';
-import { canUseGoogleSignIn, LoginCancelledError } from '../api/auth';
+import { LoginCancelledError, willUseDemoLogin } from '../api/auth';
 import { useAuth } from '../auth/AuthProvider';
 import { GradientSurface } from '../components/ui/GradientSurface';
 import { Icon, type IconName } from '../components/ui/Icon';
@@ -66,7 +66,7 @@ export function LoginScreen() {
       </ScrollView>
 
       <View style={styles.actions}>
-        {!canUseGoogleSignIn() ? (
+        {willUseDemoLogin() ? (
           <Text style={styles.demoNote}>이 환경에서는 Google 로그인 대신 데모 계정으로 로그인돼요 (APK에서 실제 로그인)</Text>
         ) : null}
 

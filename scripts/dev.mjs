@@ -4,8 +4,11 @@
  *
  *   npm run dev            백엔드 + 앱 (Expo 개발 서버)
  *   npm run dev -- --mock  모델 파일 없이 mock 모델로
- *   npm run server         백엔드만 (APK 시연 때)
+ *   npm run server         백엔드 + 공개 주소(ngrok)만 (APK 시연 때)
  *   npm run dev:stop       백엔드 끄기
+ *
+ * .env 에 NGROK_AUTHTOKEN·NGROK_DOMAIN 이 있으면 ngrok 컨테이너도 띄워 https://<NGROK_DOMAIN> 으로 공개한다.
+ * APK에는 이 주소가 빌드할 때 들어간다(EAS 환경 변수 EXPO_PUBLIC_API_BASE_URL, docs/run-and-build.md).
  *
  * 설정은 저장소 최상위 .env 하나 (형식은 .env.example).
  * 백엔드 비밀값은 Docker 컨테이너로만 가고, 앱에는 EXPO_PUBLIC_* 값만 들어간다.
@@ -61,8 +64,10 @@ function parseEnv(text) {
   return out;
 }
 
-function compose(envFile, ...rest) {
-  return spawnSync('docker', ['compose', '-f', COMPOSE, '--env-file', envFile, ...rest], {
+// down 은 tunnel 설정과 상관없이 ngrok 까지 끄도록 항상 profile 을 붙인다
+function compose(envFile, { tunnel = false } = {}, ...rest) {
+  const profile = tunnel ? ['--profile', 'tunnel'] : [];
+  return spawnSync('docker', ['compose', '-f', COMPOSE, '--env-file', envFile, ...profile, ...rest], {
     stdio: 'inherit',
     env: { ...process.env, ENV_FILE: envFile },
   });
@@ -73,6 +78,9 @@ if (!existsSync(ENV_PATH)) {
   fail('.env 가 없어요. .env.example 을 복사해 .env 로 만들고 값을 채워 주세요.');
 }
 const env = parseEnv(readFileSync(ENV_PATH, 'utf8'));
+const ngrokDomain = (env.NGROK_DOMAIN ?? '').trim().replace(/^https?:\/\//, '').replace(/\/+$/, '');
+const useTunnel = !!(ngrokDomain && (env.NGROK_AUTHTOKEN ?? '').trim());
+const publicUrl = useTunnel ? `https://${ngrokDomain}` : null;
 
 // ── 2. Docker ────────────────────────────────────────────────
 const docker = spawnSync('docker', ['info', '--format', '{{.ServerVersion}}'], { encoding: 'utf8' });
@@ -84,7 +92,7 @@ if (docker.status !== 0) {
 }
 
 if (stop) {
-  compose(ENV_PATH, 'down');
+  compose(ENV_PATH, { tunnel: true }, 'down');
   process.exit(0);
 }
 
@@ -109,7 +117,7 @@ if (useMock) {
 
 // ── 4. 백엔드 실행 ────────────────────────────────────────────
 log('백엔드를 띄우는 중이에요 (처음에는 이미지 빌드로 몇 분 걸려요)…');
-const up = compose(envFile, 'up', '--build', '-d');
+const up = compose(envFile, { tunnel: useTunnel }, 'up', '--build', '-d');
 if (up.status !== 0) fail('docker compose up 이 실패했어요. 위 로그를 확인해 주세요.');
 
 const port = env.API_PORT || '8000';
@@ -163,12 +171,37 @@ const apiUrl = `http://${lanIp}:${port}`;
 log(`서버 준비 완료 → ${apiUrl}  (문서: ${local}/docs)`);
 log('폰이 PC와 같은 Wi-Fi 에 있어야 해요. 연결이 안 되면 Windows 방화벽에서 8000번 포트를 허용해 주세요.');
 
+// ── 6. 공개 주소 (ngrok) ──────────────────────────────────────
+async function checkPublic(timeoutMs) {
+  const started = Date.now();
+  while (Date.now() - started < timeoutMs) {
+    try {
+      const res = await fetch(`${publicUrl}/health`, { headers: { 'ngrok-skip-browser-warning': '1' } });
+      if (res.ok) return true;
+    } catch {
+      // 터널이 아직 연결 중
+    }
+    await new Promise((r) => setTimeout(r, 2000));
+  }
+  return false;
+}
+
+if (useTunnel) {
+  if (await checkPublic(60 * 1000)) {
+    log(`공개 주소 준비 완료 → ${publicUrl}  (APK는 이 주소로 접속, 이 PC가 켜져 있는 동안만)`);
+  } else {
+    log(`⚠ 공개 주소(${publicUrl})에 연결되지 않아요. NGROK_AUTHTOKEN·NGROK_DOMAIN 을 확인하고 로그를 보세요: docker compose -f backend/docker-compose.yml logs ngrok`);
+  }
+} else if (serverOnly) {
+  log('공개 주소 없이 띄웠어요 (.env 에 NGROK_AUTHTOKEN·NGROK_DOMAIN 이 없음) → APK는 같은 Wi-Fi 에서도 접속할 수 없어요.');
+}
+
 if (serverOnly) {
-  log(`APK 앱의 설정 → 서버 주소에 ${apiUrl} 을 넣으세요. 끌 때: npm run dev:stop`);
+  log('끌 때: npm run dev:stop');
   process.exit(0);
 }
 
-// ── 6. 앱 ────────────────────────────────────────────────────
+// ── 7. 앱 ────────────────────────────────────────────────────
 // VMware·WSL 같은 가상 어댑터가 있으면 Expo가 QR에 엉뚱한 주소(예: 192.168.44.1)를 넣어
 // 폰이 무한 로딩되다 끊긴다 → 서버와 같은 Wi-Fi 주소로 고정
 log(`Expo 개발 서버를 켜요… (폰 접속 주소: exp://${lanIp}:8081)`);

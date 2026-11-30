@@ -38,6 +38,18 @@ services:
       mysql:
         condition: service_healthy
 
+  # 공개 주소(APK용). .env 에 NGROK_AUTHTOKEN·NGROK_DOMAIN 이 있으면 scripts/dev.mjs 가 --profile tunnel 로 함께 띄운다.
+  # https://<NGROK_DOMAIN> → api:8000. 이 PC가 켜져 있는 동안만 접속된다.
+  ngrok:
+    image: ngrok/ngrok:3-alpine
+    profiles: ["tunnel"]
+    command: ["http", "api:8000", "--url", "${NGROK_DOMAIN:-}", "--log", "stdout"]
+    environment:
+      NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN:-}
+    depends_on:
+      - api
+    restart: unless-stopped
+
 volumes:
   mysql-data:
   tts-cache:

@@ -9,7 +9,8 @@
       "environment": "preview",
       "android": {
         "buildType": "apk"
-      }
+      },
+      "environment": "preview"
     }
   }
 }
