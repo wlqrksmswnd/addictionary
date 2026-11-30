@@ -143,9 +143,10 @@ Hugging Face Spaces는 Docker Space가 유료(PRO 월 $9)로 바뀌어 제외, C
 4. Google 로그인: `npx eas-cli credentials`로 SHA-1 → Google Cloud에 Android OAuth 클라이언트(`com.addictionary.app` + SHA-1). 서버 `.env`의 `GOOGLE_CLIENT_IDS`에 웹·Android ID, `JWT_SECRET` → `npm run server` 재시작
 5. **OAuth 동의 화면을 "앱 게시"(프로덕션)로** — 테스트 상태면 등록한 테스트 사용자만 로그인돼서 심사위원 계정이 막힘. 제출 안내에 "로그인이 안 되면 둘러보기로" 한 줄
 
-- [ ] Docker Desktop 설치 → `npm run server` (TTS 속도·프록시 수정 들어간 이미지로 재빌드)
-- [ ] ngrok 가입·토큰·도메인 → 모바일 데이터로 `/health` 확인
-- [ ] EAS 환경 변수 등록 → APK 빌드 → Android OAuth 클라이언트 등록 → 동의 화면 게시
+- [x] Docker Desktop 설치 → `npm run server` (TTS 속도·프록시 수정 들어간 이미지로 재빌드)
+- [x] ngrok 가입·토큰·도메인 → `/health` 바깥 주소로 확인 (`ready: true`, `audio_url` https)
+- [x] EAS 환경 변수 등록 → APK 빌드 → Android OAuth 클라이언트 등록 → 동의 화면 게시 (EAS 프로젝트 `@soonguhs-team/addictionary`)
+- `.easignore`: 루트 `.gitignore`만 읽혀서 체크포인트까지 697MB 업로드되던 문제로 추가. `backend/docs`는 남김(개발용 미리보기가 예시 JSON을 불러옴). EAS는 `!` 예외 규칙을 안 따라서 뺄 폴더를 하나씩 적음
 - [ ] APK로 바깥망 확인: Google 로그인, 녹음 채점, AI 음성·느리게 듣기, 말하기 게임
 
 ## 다음 할 일
@@ -222,3 +223,4 @@ Hugging Face Spaces는 Docker Space가 유료(PRO 월 $9)로 바뀌어 제외, C
 - **2026-11-30**: 듣기·느리게 버튼(`ListenControls`)이 배경 없이 아래 테두리만 보이던 문제 — `accentSoft`(#F4EFFF)가 흰·옅은 보라 바탕과 거의 같았음. 평평한 원 + 면 `primaryEdgeOnWhite`(#DCD0FA), 아이콘·0.7x 글자 `accentDeep`(5.4:1), 누르면 `lilac`, 재생 중 `accentDark`, 아래 테두리 제거(사용자 결정, Bottom-Edge Rule 예외). 설정 들어보기 버튼도 같은 면. `tsc` 통과, 웹 미리보기는 브라우저 창이 막혀 **확인 못 함**
 - **2026-11-30**: 심사위원이 각자 APK로 쓰도록 PC 서버 + ngrok 고정 도메인으로 공개하기로 함(HF Spaces Docker는 무료 불가). `backend/Dockerfile` uvicorn에 `--proxy-headers --forwarded-allow-ips='*'` 추가 — 프록시 뒤에서 `audio_url`이 http로 나가던 문제. 임시 앱으로 LAN 주소에서 X-Forwarded-Proto: https 요청 시 옵션 없으면 http, 있으면 https 확인. **Docker 미설치라 이미지 재빌드는 못 함** (`npm run server` 필요)
 - **2026-11-30**: PROGRESS.md에 심사용 배포 절차(PC 서버 + ngrok + APK) 정리, 다음 할 일 갱신
+- **2026-11-30**: APK 데모 로그인 원인 = EAS preview에 `EXPO_PUBLIC_API_BASE_URL` 없음(다른 EAS 프로젝트에 등록됨). 등록 + `eas.json` preview `environment` + `.easignore` 후 재빌드, APK 번들에 서버 주소·웹 클라이언트 ID, 서명 SHA-1이 등록값과 같음 확인. 설정 → 정보의 서버 주소 칸은 **데모 계정에서만** 보이게(일반 사용자는 빌드에 들어간 주소 사용). `tsc` 통과, 실기기 확인 전

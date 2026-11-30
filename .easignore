@@ -1,0 +1,51 @@
+# EAS Build 업로드에서 뺄 파일. 이 파일이 있으면 EAS는 .gitignore 대신 이것만 읽으므로
+# 루트 .gitignore 내용도 여기에 같이 둔다.
+
+# 앱 빌드에 필요 없는 폴더 (백엔드·모델 학습 — 체크포인트·가상환경·데이터 포함)
+# backend/docs 는 남김: 개발용 미리보기(DesignPreviewScreen)가 backend/docs/examples/evaluate_ok.json 을 불러옴
+# (EAS는 ! 예외 규칙을 적용하지 않아서 뺄 것을 하나씩 적음)
+/backend/.venv/
+/backend/.pytest_cache/
+/backend/.ruff_cache/
+/backend/app/
+/backend/checkpoints/
+/backend/configs/
+/backend/data/
+/backend/migrations/
+/backend/samples_local/
+/backend/scripts/
+/backend/tests/
+/backend/pronunciation_backend.egg-info/
+/backend/dev.db
+/backend/*.db
+/training/
+/.claude/
+/.impeccable/
+
+# 비밀값
+.env
+.env.*
+!.env.example
+*.jks
+*.p8
+*.p12
+*.key
+*.pem
+*.mobileprovision
+
+# dependencies / 생성물
+node_modules/
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+.kotlin/
+*.orig.*
+.metro-health-check*
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+.DS_Store
+*.tsbuildinfo
+/ios
+/android

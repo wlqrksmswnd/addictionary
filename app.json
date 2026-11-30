@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "Addictionary",
-    "slug": "Addictionary",
+    "slug": "addictionary",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -17,7 +17,13 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -42,6 +48,12 @@
         }
       ]
     ],
-    "scheme": "addictionary"
+    "scheme": "addictionary",
+    "extra": {
+      "eas": {
+        "projectId": "a47154f1-fe60-4e00-a60f-664c71cd40cb"
+      }
+    },
+    "owner": "soonguhs-team"
   }
 }

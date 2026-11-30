@@ -228,8 +228,13 @@ export function SettingsScreen() {
         <Row label="버전">
           <Text style={styles.value}>{Constants.expoConfig?.version ?? '-'}</Text>
         </Row>
-        <Divider />
-        <ServerAddressRow />
+        {/* 서버 주소는 빌드에 들어가 있어서 일반 사용자에겐 숨김. 데모 계정(Expo Go·개발용)에서만 바꿀 수 있게 */}
+        {user.demo ? (
+          <>
+            <Divider />
+            <ServerAddressRow />
+          </>
+        ) : null}
         {SHOW_DEV_TOOLS ? (
           <>
             <Divider />
