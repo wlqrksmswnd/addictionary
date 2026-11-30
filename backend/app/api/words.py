@@ -43,8 +43,8 @@ def get_word(word: str, request: Request, db: Annotated[Session, Depends(get_db)
 
 @router.post("/tts", response_model=TtsResponse, responses=_err(400, 429, 502, 503), summary="문장 → 음성 파일")
 def create_tts(body: TtsRequest, request: Request, db: Annotated[Session, Depends(get_db)]) -> TtsResponse:
-    res = synthesize_cached(body.text, body.voice, db)
-    return TtsResponse(text=res.text, voice=res.voice, cached=res.cached,
+    res = synthesize_cached(body.text, body.voice, db, speed=body.speed)
+    return TtsResponse(text=res.text, voice=res.voice, speed=res.speed, cached=res.cached,
                        audio_url=str(request.url_for("tts_audio", filename=res.filename)))
 
 

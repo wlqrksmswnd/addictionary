@@ -1,4 +1,4 @@
-# API 스키마 — `/evaluate`, `/words`, `/tts`, `/auth`, `/me`, `/game/speak` (초안 v0.13)
+# API 스키마 — `/evaluate`, `/words`, `/tts`, `/auth`, `/me`, `/game/speak` (초안 v0.14)
 
 > 앱 팀 전달용 문서. 백엔드의 모든 `/evaluate` 응답은 이 스키마를 따른다.
 > 스키마가 바뀌면 이 문서, 예시 JSON(`docs/examples/`), 서버 코드(`app/schemas/evaluate.py`)를 함께 수정한다.
@@ -265,18 +265,20 @@ curl -X POST http://localhost:8000/tts -H "Content-Type: application/json"      
 |---|---|---|---|
 | `text` | string | 예 | 영어 문장. 최대 20단어(서버 설정). 앞뒤·중복 공백은 정리된다 |
 | `voice` | `"male"` \| `"female"` | 아니오 | 목소리. 생략하면 서버 기본값(`female`) |
+| `speed` | number | 아니오 | 말하기 속도 0.25~2.0 (1.0 = 보통, 예: 0.7 = 느리게). 생략하면 1.0. 소수 둘째 자리로 반올림. Google TTS 가 음높이를 유지한 채 속도만 바꾼다. 범위 밖이면 400 `invalid_request` |
 
 응답
 
 ```json
-{"text": "How are you today?", "voice": "female", "audio_url": "http://localhost:8000/audio/tts/3f…a1.wav", "cached": false}
+{"text": "How are you today?", "voice": "female", "speed": 1.0, "audio_url": "http://localhost:8000/audio/tts/3f…a1.wav", "cached": false}
 ```
 
 | 필드 | 타입 | 설명 |
 |---|---|---|
 | `text` | string | 공백을 정리한 문장 |
 | `voice` | `"male"` \| `"female"` | 사용한 목소리 |
-| `audio_url` | string | WAV 파일 URL (16kHz, 모노, 16-bit). 같은 문장·목소리는 항상 같은 URL |
+| `speed` | number | 사용한 말하기 속도 (반올림한 값) |
+| `audio_url` | string | WAV 파일 URL (16kHz, 모노, 16-bit). 같은 문장·목소리·속도는 항상 같은 URL. 속도마다 따로 만들어지고, 각각 하루 한도에 1회씩 센다(캐시 재사용은 제외) |
 | `cached` | boolean | 이전에 만든 음성을 재사용했는지 (재사용은 하루 한도에 포함되지 않음) |
 
 에러: `missing_text`·`text_too_long`·`invalid_request`(400), `tts_daily_limit`(429), `tts_failed`(502), `tts_not_configured`(503).

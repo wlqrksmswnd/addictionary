@@ -236,3 +236,38 @@ def _today():
 
 def test_fake_audio_roundtrip():
     assert base64.b64decode(base64.b64encode(wav_bytes())) == wav_bytes()
+
+
+# ---------------------------------------------------------------------------
+# 말하기 속도 (speed → audioConfig.speakingRate)
+# ---------------------------------------------------------------------------
+def test_speed_is_sent_as_speaking_rate(db, mock_http, key):
+    mock_http.route(TTS_HOST, tts_handler())
+    res = synthesize_cached("Hello there.", "male", db, speed=0.7)
+    assert body(mock_http.calls_to(TTS_HOST)[0])["audioConfig"] == {
+        "audioEncoding": "LINEAR16", "sampleRateHertz": 16000, "speakingRate": 0.7,
+    }
+    assert res.speed == 0.7
+
+
+def test_speed_changes_cache_file_but_normal_speed_keeps_old_name(db, mock_http, key):
+    mock_http.route(TTS_HOST, tts_handler())
+    normal = synthesize_cached("Good morning.", None, db)
+    same = synthesize_cached("Good morning.", None, db, speed=1.0)
+    slow = synthesize_cached("Good morning.", None, db, speed=0.7)
+    slow_noise = synthesize_cached("Good morning.", None, db, speed=0.7000001)
+    assert normal.filename == same.filename and same.cached is True  # 1.0 은 생략과 같은 파일
+    assert slow.filename != normal.filename and slow.cached is False
+    assert slow_noise.filename == slow.filename and slow_noise.cached is True  # 반올림
+    assert "speakingRate" not in body(mock_http.calls_to(TTS_HOST)[0])["audioConfig"]
+    assert len(mock_http.calls_to(TTS_HOST)) == 2
+
+
+def test_tts_endpoint_speed(client, mock_http, key):
+    mock_http.route(TTS_HOST, tts_handler())
+    normal = client.post("/tts", json={"text": "How are you?"}).json()
+    slow = client.post("/tts", json={"text": "How are you?", "speed": 0.7}).json()
+    assert normal["speed"] == 1.0 and slow["speed"] == 0.7
+    assert normal["audio_url"] != slow["audio_url"]
+    assert client.post("/tts", json={"text": "How are you?", "speed": 0.1}).status_code == 400
+    assert client.post("/tts", json={"text": "How are you?", "speed": 3}).status_code == 400

@@ -1,6 +1,7 @@
 {
   "text": "How are you today?",
   "voice": "female",
+  "speed": 1.0,
   "audio_url": "http://localhost:8000/audio/tts/3f5c0a7d2b9e4c1a8f6d5e4b3a2c1d0e9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c.wav",
   "cached": false
 }

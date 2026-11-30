@@ -4,7 +4,9 @@
 - API 키는 GOOGLE_TTS_API_KEY(SecretStr) 로만 받고 로그·에러 메시지에 남기지 않는다 (app/services/http.py 참고).
 - 목소리: TTS_VOICE_MALE / TTS_VOICE_FEMALE (Google 목소리 이름). 비어 있으면 voice.name 없이 ssmlGender 만 보내
   Google 이 고른 기본 목소리를 쓴다. 실제 이름은 scripts/list_voices.py 로 확인 (추측하지 않음).
-- 캐시: (텍스트, 언어, 목소리, 인코딩, 샘플레이트) 해시를 파일 이름으로 TTS_CACHE_DIR 에 저장. 같은 요청은 Google 을
+- 속도: speed(0.25~2.0) → audioConfig.speakingRate. Google 이 음높이를 유지한 채 속도만 바꾼다.
+  1.0(보통)이면 보내지 않고 캐시 이름도 예전과 같다.
+- 캐시: (텍스트, 언어, 목소리, 인코딩, 샘플레이트, 속도≠1.0일 때만 속도) 해시를 파일 이름으로 TTS_CACHE_DIR 에 저장. 같은 요청은 Google 을
   다시 부르지 않고, 일일 상한에도 세지 않는다.
 - 일일 상한: tts_usage 테이블에 UTC 날짜별 호출 수를 기록 (재시작해도 유지). 호출 '시도' 를 센다(실패 포함).
 """
@@ -50,6 +52,7 @@ class VoiceSpec:
     language_code: str
     name: str  # 빈 문자열이면 엔진 기본 목소리
     gender: VoiceKind
+    speaking_rate: float = 1.0  # 말하기 속도 (Google audioConfig.speakingRate, 1.0 = 보통)
 
     def cache_token(self) -> str:
         return f"{self.language_code}|{self.name or 'default-' + self.gender}"
@@ -91,6 +94,8 @@ class GoogleTtsEngine(TtsEngine):
             "voice": voice_body,
             "audioConfig": {"audioEncoding": "LINEAR16", "sampleRateHertz": SAMPLE_RATE},
         }
+        if voice.speaking_rate != 1.0:
+            body["audioConfig"]["speakingRate"] = voice.speaking_rate
         try:
             resp = http.request_with_retry(
                 lambda c: c.post(self.s.TTS_API_URL, params={"key": key}, json=body),
@@ -145,6 +150,7 @@ class TtsResult:
     text: str
     voice: VoiceKind
     cached: bool
+    speed: float = 1.0
 
 
 def normalize_text(text: str, max_words: int) -> str:
@@ -156,9 +162,14 @@ def normalize_text(text: str, max_words: int) -> str:
     return clean
 
 
-def voice_spec(kind: VoiceKind, s: Settings) -> VoiceSpec:
+def normalize_speed(speed: float | None) -> float:
+    """소수 둘째 자리로 반올림 (0.7000001 같은 값이 다른 캐시 파일을 만들지 않게). 생략하면 1.0"""
+    return 1.0 if speed is None else round(float(speed), 2)
+
+
+def voice_spec(kind: VoiceKind, s: Settings, speed: float = 1.0) -> VoiceSpec:
     name = s.TTS_VOICE_MALE if kind == "male" else s.TTS_VOICE_FEMALE
-    return VoiceSpec(language_code=s.TTS_LANGUAGE_CODE, name=name.strip(), gender=kind)
+    return VoiceSpec(language_code=s.TTS_LANGUAGE_CODE, name=name.strip(), gender=kind, speaking_rate=speed)
 
 
 def cache_dir(s: Settings) -> Path:
@@ -167,8 +178,10 @@ def cache_dir(s: Settings) -> Path:
 
 
 def cache_filename(text: str, voice: VoiceSpec) -> str:
-    key = json.dumps({"text": text, "voice": voice.cache_token(), "enc": "LINEAR16", "sr": SAMPLE_RATE},
-                     ensure_ascii=False, sort_keys=True)
+    parts: dict[str, object] = {"text": text, "voice": voice.cache_token(), "enc": "LINEAR16", "sr": SAMPLE_RATE}
+    if voice.speaking_rate != 1.0:  # 보통 속도는 예전과 같은 파일 이름 (/evaluate 억양 기준 음성과 같은 캐시)
+        parts["rate"] = voice.speaking_rate
+    key = json.dumps(parts, ensure_ascii=False, sort_keys=True)
     return hashlib.sha256(key.encode("utf-8")).hexdigest() + ".wav"
 
 
@@ -183,7 +196,7 @@ def _reserve_daily_call(db: Session, s: Settings) -> None:
 
 
 def synthesize_cached(text: str, voice: VoiceKind | None, db: Session, settings: Settings | None = None,
-                      engine: TtsEngine | None = None) -> TtsResult:
+                      engine: TtsEngine | None = None, speed: float | None = None) -> TtsResult:
     """
     Raises:
         ApiError: missing_text / text_too_long(400), tts_daily_limit(429), tts_not_configured(503), tts_failed(502)
@@ -191,12 +204,13 @@ def synthesize_cached(text: str, voice: VoiceKind | None, db: Session, settings:
     s = settings or get_settings()
     kind: VoiceKind = voice or s.TTS_DEFAULT_VOICE
     clean = normalize_text(text, s.MAX_SENTENCE_WORDS)
-    spec = voice_spec(kind, s)
+    rate = normalize_speed(speed)
+    spec = voice_spec(kind, s, rate)
     filename = cache_filename(clean, spec)
     path = cache_dir(s) / filename
 
     if path.exists() and path.stat().st_size > 44:
-        return TtsResult(path=path, filename=filename, text=clean, voice=kind, cached=True)
+        return TtsResult(path=path, filename=filename, text=clean, voice=kind, cached=True, speed=rate)
 
     engine = engine or get_engine(s)
     if isinstance(engine, GoogleTtsEngine):
@@ -218,4 +232,4 @@ def synthesize_cached(text: str, voice: VoiceKind | None, db: Session, settings:
     tmp = path.with_suffix(".tmp")
     tmp.write_bytes(audio)
     tmp.replace(path)  # 쓰다 만 파일이 캐시로 쓰이지 않게
-    return TtsResult(path=path, filename=filename, text=clean, voice=kind, cached=False)
+    return TtsResult(path=path, filename=filename, text=clean, voice=kind, cached=False, speed=rate)
